@@ -5,12 +5,13 @@
  *
  * Penulis   : Rizlrad Fz
  * Lisensi   : GNU General Public License v3.0 (GPL-3.0)
- * Ringkasan : menulis model PaketPengadaan ini sebagai poros operasional paket pengadaan, auto-routing nominal 3 jalur, sinkronisasi atribut HPS/negosiasi, serta isolasi berkas RBAC PPK/PP.
+ * Ringkasan : Model PaketPengadaan sebagai poros operasional paket pengadaan, auto-routing nominal 3 jalur, sinkronisasi atribut kembar, dan trait scope RBAC.
  */
 
 namespace App\Models;
 
-use Illuminate\Database\Eloquent\Builder;
+use App\Models\Concerns\PaketLegacyAliases;
+use App\Models\Concerns\PaketRbacScope;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -20,8 +21,8 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 /**
  * Model Paket Pengadaan (PaketPengadaan)
  *
- * memusatkan aturan penentuan jalur nilai (`<=50jt`, `50-200jt`, `>200jt`), pewarisan otomatis PPK awal,
- * serta query scope isolasi berkas 4 akun PPK pada model ini agar tidak tersebar di banyak controller.
+ * Memusatkan skema atribut, event sinkronisasi nilai perkiraan/negosiasi & pewarisan PPK awal, penentuan jalur
+ * (`<=50jt`, `50-200jt`, `>200jt`), relasi Eloquent, serta isolasi berkas melalui trait `PaketRbacScope`.
  *
  * Parameter konstruktor: `$attributes` (opsional, diwarisi dari Eloquent Model).
  * Nilai kembali         : Instance model Eloquent yang terhubung ke tabel `paket_pengadaan` dengan primary key string `nomor_paket`.
@@ -31,7 +32,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  */
 class PaketPengadaan extends Model
 {
-    use HasFactory;
+    use HasFactory, PaketLegacyAliases, PaketRbacScope;
 
     /**
      * Nama tabel database.
@@ -158,9 +159,9 @@ class PaketPengadaan extends Model
     ];
 
     /**
-     * mengonversi kolom nominal HPS/pagu/negosiasi ke desimal 2 digit serta tanggal registrasi dan belanja ke Carbon.
+     * Mengonversi kolom nominal HPS/pagu/negosiasi ke desimal 2 digit serta tanggal registrasi dan belanja ke Carbon.
      *
-     * @return array<string, string> mengembalikan peta tipe cast atribut model.
+     * @return array<string, string> Peta tipe cast atribut model.
      *
      * Contoh pemanggilan:
      * `// Dipanggil otomatis oleh Eloquent saat mengakses $paket->nilai_hps atau $paket->tanggal_registrasi_paket.`
@@ -179,7 +180,7 @@ class PaketPengadaan extends Model
     }
 
     /**
-     * menyinkronkan kolom kembar (HPS vs harga perkiraan, harga akhir vs negosiasi), pewarisan PPK awal, dan aturan bebas memo PPBJ pada >200jt.
+     * Menyinkronkan kolom kembar (HPS vs harga perkiraan, harga akhir vs negosiasi), pewarisan PPK awal, dan aturan bebas memo PPBJ pada >200jt.
      *
      * @return void Tidak mengembalikan nilai.
      *
@@ -258,10 +259,10 @@ class PaketPengadaan extends Model
     }
 
     /**
-     * mengklasifikasikan jalur pengadaan berdasarkan ambang batas nominal pagu/HPS sesuai aturan domain PBJ.
+     * Mengklasifikasikan jalur pengadaan berdasarkan ambang batas nominal pagu/HPS sesuai aturan domain PBJ.
      *
-     * @param  float  $nominal  menerima nilai pagu atau HPS paket dalam Rupiah.
-     * @return string mengembalikan konstanta jalur routing (`langsung_sd_50jt`, `pp_50jt_sd_200jt`, atau `ppk_diatas_200jt`).
+     * @param  float  $nominal  Nilai pagu atau HPS paket dalam Rupiah.
+     * @return string Konstanta jalur routing (`langsung_sd_50jt`, `pp_50jt_sd_200jt`, atau `ppk_diatas_200jt`).
      *
      * Contoh pemanggilan:
      * `$jalur = PaketPengadaan::tentukanRouting(125000000);`
@@ -278,7 +279,7 @@ class PaketPengadaan extends Model
     }
 
     /**
-     * menyediakan utilitas untuk mengunci seluruh MAK yang terhubung ke permohonan asal paket ini.
+     * Menyediakan utilitas untuk mengunci seluruh MAK yang terhubung ke permohonan asal paket ini.
      *
      * @return void Tidak mengembalikan nilai.
      *
@@ -302,9 +303,9 @@ class PaketPengadaan extends Model
     }
 
     /**
-     * menghubungkan paket ke surat permohonan pengadaan asalnya.
+     * Menghubungkan paket ke surat permohonan pengadaan asalnya.
      *
-     * @return BelongsTo mengembalikan relasi BelongsTo ke model PermohonanPengadaan.
+     * @return BelongsTo Relasi BelongsTo ke model PermohonanPengadaan.
      *
      * Contoh pemanggilan:
      * `$surat = $paket->permohonan;`
@@ -315,9 +316,9 @@ class PaketPengadaan extends Model
     }
 
     /**
-     * menghubungkan paket ke petugas PPBJ yang mendaftarkan dan mengoordinasikan paket.
+     * Menghubungkan paket ke petugas PPBJ yang mendaftarkan dan mengoordinasikan paket.
      *
-     * @return BelongsTo mengembalikan relasi BelongsTo ke model User.
+     * @return BelongsTo Relasi BelongsTo ke model User.
      *
      * Contoh pemanggilan:
      * `$ppbj = $paket->ppbjUser;`
@@ -328,9 +329,9 @@ class PaketPengadaan extends Model
     }
 
     /**
-     * menghubungkan paket ke akun PPK yang ditugaskan mengawal paket ini.
+     * Menghubungkan paket ke akun PPK yang ditugaskan mengawal paket ini.
      *
-     * @return BelongsTo mengembalikan relasi BelongsTo ke model User.
+     * @return BelongsTo Relasi BelongsTo ke model User.
      *
      * Contoh pemanggilan:
      * `$ppk = $paket->ppkUser;`
@@ -341,9 +342,9 @@ class PaketPengadaan extends Model
     }
 
     /**
-     * menghubungkan paket ke akun Pejabat Pengadaan (PP) untuk jalur Rp50jt-200jt.
+     * Menghubungkan paket ke akun Pejabat Pengadaan (PP) untuk jalur Rp50jt-200jt.
      *
-     * @return BelongsTo mengembalikan relasi BelongsTo ke model User.
+     * @return BelongsTo Relasi BelongsTo ke model User.
      *
      * Contoh pemanggilan:
      * `$pp = $paket->ppUser;`
@@ -354,9 +355,9 @@ class PaketPengadaan extends Model
     }
 
     /**
-     * menghubungkan paket ke pengguna yang mengeksekusi proses belanja (PPBJ, PP, atau PPK).
+     * Menghubungkan paket ke pengguna yang mengeksekusi proses belanja (PPBJ, PP, atau PPK).
      *
-     * @return BelongsTo mengembalikan relasi BelongsTo ke model User.
+     * @return BelongsTo Relasi BelongsTo ke model User.
      *
      * Contoh pemanggilan:
      * `$eksekutor = $paket->pelaksanaBelanja;`
@@ -367,9 +368,9 @@ class PaketPengadaan extends Model
     }
 
     /**
-     * menghubungkan paket ke entitas Vendor rekanan setelah rekanan ditetapkan pada tahap perikatan/belanja.
+     * Menghubungkan paket ke entitas Vendor rekanan setelah rekanan ditetapkan pada tahap perikatan/belanja.
      *
-     * @return BelongsTo mengembalikan relasi BelongsTo ke model Vendor.
+     * @return BelongsTo Relasi BelongsTo ke model Vendor.
      *
      * Contoh pemanggilan:
      * `$rekanan = $paket->vendor;`
@@ -380,9 +381,9 @@ class PaketPengadaan extends Model
     }
 
     /**
-     * menghubungkan paket ke riwayat catatan reviu dokumen oleh PP maupun PPK.
+     * Menghubungkan paket ke riwayat catatan reviu dokumen oleh PP maupun PPK.
      *
-     * @return HasMany mengembalikan relasi HasMany ke model ReviuDokumen.
+     * @return HasMany Relasi HasMany ke model ReviuDokumen.
      *
      * Contoh pemanggilan:
      * `$daftarReviu = $paket->reviuDokumen;`
@@ -393,9 +394,9 @@ class PaketPengadaan extends Model
     }
 
     /**
-     * mengambil riwayat mutasi pengalihan PPK dari tabel `audit_log` agar tidak perlu tabel riwayat terpisah.
+     * Mengambil riwayat mutasi pengalihan PPK dari tabel `audit_log` agar tidak perlu tabel riwayat terpisah.
      *
-     * @return HasMany mengembalikan relasi HasMany ke model AuditLog khusus aksi `REASSIGN_PPK`.
+     * @return HasMany Relasi HasMany ke model AuditLog khusus aksi `REASSIGN_PPK`.
      *
      * Contoh pemanggilan:
      * `$riwayat = $paket->riwayatPpk;`
@@ -407,9 +408,9 @@ class PaketPengadaan extends Model
     }
 
     /**
-     * menghubungkan paket (>50jt) ke satu dokumen perikatan Kontrak/SPK/Surat Pesanan miliknya.
+     * Menghubungkan paket (>50jt) ke satu dokumen perikatan Kontrak/SPK/Surat Pesanan miliknya.
      *
-     * @return HasOne mengembalikan relasi HasOne ke model KontrakSPK.
+     * @return HasOne Relasi HasOne ke model KontrakSPK.
      *
      * Contoh pemanggilan:
      * `$spk = $paket->kontrakSpk;`
@@ -420,9 +421,9 @@ class PaketPengadaan extends Model
     }
 
     /**
-     * menyediakan relasi alias `kontrak` yang meneruskan ke `kontrakSpk()` demi kompatibilitas pemanggilan ringkas.
+     * Menyediakan relasi alias `kontrak` yang meneruskan ke `kontrakSpk()` demi kompatibilitas pemanggilan ringkas.
      *
-     * @return HasOne mengembalikan relasi HasOne ke model KontrakSPK.
+     * @return HasOne Relasi HasOne ke model KontrakSPK.
      *
      * Contoh pemanggilan:
      * `$spk = $paket->kontrak;`
@@ -433,9 +434,9 @@ class PaketPengadaan extends Model
     }
 
     /**
-     * menghubungkan paket ke rekaman inspeksi fisik dan penerbitan BAST oleh Unit Perlengkapan.
+     * Menghubungkan paket ke rekaman inspeksi fisik dan penerbitan BAST oleh Unit Perlengkapan.
      *
-     * @return HasMany mengembalikan relasi HasMany ke model PenerimaanBarang.
+     * @return HasMany Relasi HasMany ke model PenerimaanBarang.
      *
      * Contoh pemanggilan:
      * `$daftarBast = $paket->penerimaanBarang;`
@@ -446,9 +447,9 @@ class PaketPengadaan extends Model
     }
 
     /**
-     * menghubungkan paket ke pengajuan pembayaran termin beserta status pencairannya.
+     * Menghubungkan paket ke pengajuan pembayaran termin beserta status pencairannya.
      *
-     * @return HasMany mengembalikan relasi HasMany ke model Pembayaran.
+     * @return HasMany Relasi HasMany ke model Pembayaran.
      *
      * Contoh pemanggilan:
      * `$daftarTagihan = $paket->pembayaran;`
@@ -459,9 +460,9 @@ class PaketPengadaan extends Model
     }
 
     /**
-     * menghubungkan paket ke seluruh jadwal dan histori alarm pengingat pengiriman terkait.
+     * Menghubungkan paket ke seluruh jadwal dan histori alarm pengingat pengiriman terkait.
      *
-     * @return HasMany mengembalikan relasi HasMany ke model Reminder.
+     * @return HasMany Relasi HasMany ke model Reminder.
      *
      * Contoh pemanggilan:
      * `$alarmList = $paket->reminders;`
@@ -469,139 +470,5 @@ class PaketPengadaan extends Model
     public function reminders(): HasMany
     {
         return $this->hasMany(Reminder::class, 'nomor_paket', 'nomor_paket');
-    }
-
-    /**
-     * menyaring daftar paket berdasarkan izin RBAC dan aturan isolasi penugasan agar tidak terjadi kebocoran berkas lintas akun maupun peran tanpa izin.
-     *
-     * @param  Builder  $query  menerima query builder Eloquent PaketPengadaan.
-     * @param  User  $user  memeriksa kombinasi permission `paket.*`, `reviu.*`, `spk.create`, `pp.monitoring_aktivitas`, dan `permohonan.view_own`.
-     * @return Builder mengembalikan query yang sudah dibatasi sesuai hak akses pengguna.
-     *
-     * Contoh pemanggilan:
-     * `PaketPengadaan::forUser(auth()->user())->paginate(15);`
-     */
-    public function scopeForUser($query, User $user)
-    {
-        if ($user->hasAnyPermission(['paket.view_all', 'paket.reassign_ppk'])) {
-            return $query;
-        }
-
-        $canPpkScope = $user->hasPermission('reviu.ppk') || ($user->hasPermission('paket.view_assigned') && ! $user->hasPermission('reviu.pp'));
-        $canPpScope = $user->hasAnyPermission(['reviu.pp', 'pp.monitoring_aktivitas']);
-        $canPpbjScope = $user->hasAnyPermission(['paket.create', 'spk.create', 'permohonan.split_jenis']);
-        $canOwnScope = $user->hasPermission('permohonan.view_own') && ! $user->hasPermission('permohonan.view_all');
-
-        if (! $canPpkScope && ! $canPpScope && ! $canPpbjScope && ! $canOwnScope) {
-            // mencegah role tanpa izin modul paket (seperti keuangan atau perlengkapan) melihat seluruh baris paket secara bawaan.
-            return $query->whereRaw('1 = 0');
-        }
-
-        return $query->where(function (Builder $q) use ($user, $canPpkScope, $canPpScope, $canPpbjScope, $canOwnScope): void {
-            if ($canPpkScope) {
-                $q->orWhere('id_user_ppk', $user->id_user);
-            }
-
-            if ($canPpScope) {
-                $q->orWhere('jalur_routing', self::ROUTING_PP)
-                    ->orWhere('id_user_pp', $user->id_user);
-            }
-
-            if ($canPpbjScope) {
-                $q->orWhere('id_user_ppbj', $user->id_user);
-            }
-
-            if ($canOwnScope) {
-                $q->orWhereHas('permohonan', function ($pq) use ($user): void {
-                    $pq->where('id_user', $user->id_user);
-                });
-            }
-        });
-    }
-
-    /**
-     * menyediakan accessor `kode_paket` sebagai alias dari primary key `nomor_paket`.
-     *
-     * @return string|null mengembalikan nomor/kode paket atau null bila belum terisi.
-     *
-     * Contoh pemanggilan:
-     * `$kode = $paket->kode_paket;`
-     */
-    public function getKodePaketAttribute(): ?string
-    {
-        return $this->attributes['nomor_paket'] ?? $this->attributes['kode_paket'] ?? null;
-    }
-
-    /**
-     * menyelaraskan assignment atribut `kode_paket` ke kolom asli `nomor_paket` bila `nomor_paket` belum diisi.
-     *
-     * @param  string|null  $value  menerima nilai kode paket dari caller/seeder lama.
-     * @return void Tidak mengembalikan nilai.
-     *
-     * Contoh pemanggilan:
-     * `$paket->kode_paket = 'PKT-2026-001';`
-     */
-    public function setKodePaketAttribute(?string $value): void
-    {
-        if (! isset($this->attributes['nomor_paket']) && $value) {
-            $this->attributes['nomor_paket'] = $value;
-        }
-    }
-
-    /**
-     * menyediakan mutator alias `ppbj_user_id` untuk memetakan input lama langsung ke kolom `id_user_ppbj`.
-     *
-     * @param  int|null  $value  menerima ID user PPBJ penanggung jawab.
-     * @return void Tidak mengembalikan nilai.
-     *
-     * Contoh pemanggilan:
-     * `$paket->ppbj_user_id = 5;`
-     */
-    public function setPpbjUserIdAttribute(?int $value): void
-    {
-        $this->attributes['id_user_ppbj'] = $value;
-    }
-
-    /**
-     * menyediakan accessor `metode_pengadaan` yang membaca kolom basis data `mekanisme_pengadaan`.
-     *
-     * @return string|null mengembalikan metode pengadaan paket atau null.
-     *
-     * Contoh pemanggilan:
-     * `$metode = $paket->metode_pengadaan;`
-     */
-    public function getMetodePengadaanAttribute(): ?string
-    {
-        return $this->attributes['mekanisme_pengadaan'] ?? null;
-    }
-
-    /**
-     * menyelaraskan penulisan properti `metode_pengadaan` ke kolom `mekanisme_pengadaan` di tabel `paket_pengadaan`.
-     *
-     * @param  string|null  $value  menerima slug/nama metode pengadaan yang dipilih PPBJ.
-     * @return void Tidak mengembalikan nilai.
-     *
-     * Contoh pemanggilan:
-     * `$paket->metode_pengadaan = PaketPengadaan::METODE_NON_TENDER;`
-     */
-    public function setMetodePengadaanAttribute(?string $value): void
-    {
-        if ($value !== null) {
-            $this->attributes['mekanisme_pengadaan'] = $value;
-        }
-    }
-
-    /**
-     * menyediakan mutator no-op untuk `kode_mak` agar mass assignment lama yang masih mengirim kunci `kode_mak` tidak melempar MassAssignmentException.
-     *
-     * @param  string|null  $value  mengabaikan nilai ini karena MAK kini disimpan di tabel permohonan dan alokasi_mak.
-     * @return void Tidak mengembalikan nilai.
-     *
-     * Contoh pemanggilan:
-     * `PaketPengadaan::create(['nomor_paket' => '...', 'kode_mak' => '521211']);`
-     */
-    public function setKodeMakAttribute(?string $value): void
-    {
-        // biarkan kosong demi kompatibilitas ke belakang tanpa menyimpan kolom duplikat di paket_pengadaan.
     }
 }

@@ -2,16 +2,14 @@
   Informasi File
 
   Penulis   : DendyRafi, Rizlrad Fz
-  Lisensi   : GNU General Public License v3.0 (GPL-3.0) 
-  Ringkasan : View Blade ini kami buat untuk formulir pendaftaran akun pegawai baru PNJ yang
-              merekam NIP, username, nama, email resmi, kode unit/jurusan, jabatan, nomor HP,
-              dan konfirmasi kata sandi sebelum diverifikasi Administrator.
+  Lisensi   : GNU General Public License v3.0 (GPL-3.0)
+  Ringkasan : View Blade formulir pendaftaran akun pegawai baru PNJ yang mengomposisikan partial sidebar dan fields pendaftaran.
 --}}
 {{--
    Halaman Pendaftaran Akun Baru SIM-PBJ (`auth.register`).
 
-  Tujuan: Kami mengumpulkan seluruh atribut kepegawaian wajib dan mewajibkan konfirmasi sandi dengan
-          toggle lihat-sandi terpisah (`registerForm`) agar pendaftar bebas salah ketik sebelum menunggu ACC.
+  Tujuan: Mengumpulkan seluruh atribut kepegawaian wajib serta konfirmasi sandi dengan toggle `registerForm`
+          sebelum dikirim untuk diverifikasi oleh Administrator.
   Parameter (Session & Error Validation): Daftar error validasi field dan input `old(...)`.
   Nilai kembali: Dokumen HTML lengkap halaman pendaftaran mandiri pegawai baru PNJ.
   Contoh pemanggilan: `return view('auth.register');`
@@ -44,29 +42,7 @@
 
         <!-- Main Card Container -->
         <div class="relative z-10 flex w-full max-w-[1356px] flex-col overflow-hidden rounded-[10px] shadow-[0_0_25px_rgba(0,0,0,0.25)] lg:flex-row">
-            
-            <!-- Sidebar / Left Panel -->
-            <aside class="flex flex-col items-start justify-between gap-10 bg-[radial-gradient(203%_267%_at_187%_-91%,rgba(35,76,144,0.85)_0%,rgba(59,130,246,0.85)_100%)] p-8 text-white lg:w-[485px] lg:shrink-0 lg:px-[52px] lg:pb-[16px] lg:pt-[95px]">
-                <div class="flex w-full flex-col">
-                    <div class="flex items-center gap-3">
-                        <img
-                            src="{{ asset('favicon.ico') }}"
-                            alt="Logo SIM-PBJ"
-                            class="size-[77px] shrink-0 object-contain"
-                        />
-                        <span class="text-[28px] font-medium">SIM-PBJ</span>
-                    </div>
-                    <h2 class="mt-[43px] max-w-[382px] text-[30px] font-medium leading-snug">
-                        Aplikasi administratif Politeknik Negeri Jakarta
-                    </h2>
-                    <p class="mt-6 max-w-[382px] text-lg font-medium leading-[30px]">
-                        Sistem pengadaan barang dan jasa Politeknik Negeri Jakarta
-                    </p>
-                </div>
-                <p class="w-full text-center text-xs font-medium leading-[30px] text-white/50 lg:mt-[200px]">
-                    &copy; {{ date('Y') }} SIM-PBJ Politeknik Negeri Jakarta
-                </p>
-            </aside>
+            @include('auth.partials.register-sidebar')
 
             <!-- Main Form Content -->
             <main class="flex-1 bg-white/[0.92] p-6 sm:p-10 lg:px-[67px] lg:py-[42px]">
@@ -77,7 +53,6 @@
                     </p>
                 </div>
 
-                <!-- Menampilkan Pesan Error Umum/Flash Status -->
                 @if ($errors->any())
                     <div class="mt-4 p-4 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 text-sm">
                         <strong class="font-bold">Terjadi kesalahan input:</strong>
@@ -95,302 +70,8 @@
                     class="mt-[30px] grid grid-cols-1 gap-x-6 gap-y-[18px] sm:grid-cols-2"
                 >
                     @csrf
+                    @include('auth.partials.register-fields')
 
-                    <!-- NIP Pegawai -->
-                    <label class="flex flex-col gap-[8px]">
-                        <span class="text-base font-medium text-black">
-                            NIP Pegawai <span class="text-red-600">*</span>
-                        </span>
-                        <input
-                            type="text"
-                            name="nip"
-                            value="{{ old('nip') }}"
-                            placeholder="Contoh: 199001012020011001"
-                            required
-                            class="h-[55px] w-full rounded-[5px] border border-[#D2D2D2] bg-[#F5F6FF] px-[22px] text-base text-black outline-none placeholder:text-[#AAA] focus:border-[#3B82F6]"
-                        />
-                        @error('nip')
-                            <span class="text-xs text-rose-600 font-medium">{{ $message }}</span>
-                        @enderror
-                    </label>
-
-                    <!-- Username -->
-                    <label class="flex flex-col gap-[8px]">
-                        <span class="text-base font-medium text-black">
-                            Username <span class="text-red-600">*</span>
-                        </span>
-                        <input
-                            type="text"
-                            name="username"
-                            value="{{ old('username') }}"
-                            placeholder="Contoh: budi_santoso"
-                            required
-                            class="h-[55px] w-full rounded-[5px] border border-[#D2D2D2] bg-[#F5F6FF] px-[22px] text-base text-black outline-none placeholder:text-[#AAA] focus:border-[#3B82F6]"
-                        />
-                        @error('username')
-                            <span class="text-xs text-rose-600 font-medium">{{ $message }}</span>
-                        @enderror
-                    </label>
-
-                    <!-- Nama Lengkap -->
-                    <label class="flex flex-col gap-[8px] sm:col-span-2">
-                        <span class="text-base font-medium text-black">
-                            Nama Lengkap <span class="text-red-600">*</span>
-                        </span>
-                        <input
-                            type="text"
-                            name="nama"
-                            value="{{ old('nama') }}"
-                            placeholder="Contoh: Budi Santoso"
-                            required
-                            class="h-[55px] w-full rounded-[5px] border border-[#D2D2D2] bg-[#F5F6FF] px-[22px] text-base text-black outline-none placeholder:text-[#AAA] focus:border-[#3B82F6]"
-                        />
-                        @error('nama')
-                            <span class="text-xs text-rose-600 font-medium">{{ $message }}</span>
-                        @enderror
-                    </label>
-
-                    <!-- Email Kampus / Resmi -->
-                    <label class="flex flex-col gap-[8px] sm:col-span-2">
-                        <span class="text-base font-medium text-black">
-                            Email Kampus / Resmi <span class="text-red-600">*</span>
-                        </span>
-                        <input
-                            type="email"
-                            name="email"
-                            value="{{ old('email') }}"
-                            placeholder="nama@instansi.ac.id"
-                            required
-                            class="h-[55px] w-full rounded-[5px] border border-[#D2D2D2] bg-[#F5F6FF] px-[22px] text-base text-black outline-none placeholder:text-[#AAA] focus:border-[#3B82F6]"
-                        />
-                        @error('email')
-                            <span class="text-xs text-rose-600 font-medium">{{ $message }}</span>
-                        @enderror
-                    </label>
-
-                   
-<!-- Unit Kerja / Jurusan -->
-<label class="flex flex-col gap-[8px]">
-    <span class="text-base font-medium text-black">
-        Unit Kerja / Jurusan <span class="text-red-600">*</span>
-    </span>
-
-    <select
-        id="kode_unit"
-        name="kode_unit"
-        required
-        class="h-[55px] w-full rounded-[5px] border border-[#D2D2D2] bg-[#F5F6FF] px-[22px] text-base text-black outline-none focus:border-[#3B82F6]"
-    >
-        <option value="" disabled {{ old('kode_unit', old('unit_kerja')) ? '' : 'selected' }}>
-            Pilih unit kerja / jurusan
-        </option>
-
-        <option value="TIK"
-            {{ old('kode_unit', old('unit_kerja')) == 'TIK' ? 'selected' : '' }}>
-            [TIK] Jurusan Teknik Informatika dan Komputer
-        </option>
-
-        <option value="TM"
-            {{ old('kode_unit', old('unit_kerja')) == 'TM' ? 'selected' : '' }}>
-            [TM] Jurusan Teknik Mesin
-        </option>
-
-        <option value="TS"
-            {{ old('kode_unit', old('unit_kerja')) == 'TS' ? 'selected' : '' }}>
-            [TS] Jurusan Teknik Sipil
-        </option>
-
-        <option value="TE"
-            {{ old('kode_unit', old('unit_kerja')) == 'TE' ? 'selected' : '' }}>
-            [TE] Jurusan Teknik Elektro
-        </option>
-
-        <option value="TGP"
-            {{ old('kode_unit', old('unit_kerja')) == 'TGP' ? 'selected' : '' }}>
-            [TGP] Jurusan Teknik Grafika Penerbitan
-        </option>
-
-        <option value="AK"
-            {{ old('kode_unit', old('unit_kerja')) == 'AK' ? 'selected' : '' }}>
-            [AK] Jurusan Akuntansi
-        </option>
-
-        <option value="AN"
-            {{ old('kode_unit', old('unit_kerja')) == 'AN' ? 'selected' : '' }}>
-            [AN] Jurusan Administrasi Niaga
-        </option>
-
-        <option value="LKP"
-            {{ old('kode_unit', old('unit_kerja')) == 'LKP' ? 'selected' : '' }}>
-            [LKP] Unit Perlengkapan
-        </option>
-
-        <option value="KEU"
-            {{ old('kode_unit', old('unit_kerja')) == 'KEU' ? 'selected' : '' }}>
-            [KEU] Unit Keuangan
-        </option>
-
-        <option value="REN"
-            {{ old('kode_unit', old('unit_kerja')) == 'REN' ? 'selected' : '' }}>
-            [REN] Subbagian Perencanaan &amp; Anggaran
-        </option>
-
-        <option value="PPBJ"
-            {{ old('kode_unit', old('unit_kerja')) == 'PPBJ' ? 'selected' : '' }}>
-            Unit Pengadaan Barang dan Jasa
-        </option>
-
-        <option value="PPK"
-            {{ old('kode_unit', old('unit_kerja')) == 'PPK' ? 'selected' : '' }}>
-            [PPK] Pejabat Pembuat Komitmen
-        </option>
-
-        <option value="PST"
-            {{ old('kode_unit', old('unit_kerja')) == 'PST' ? 'selected' : '' }}>
-            [PST] Pusat Komputer &amp; TI
-        </option>
-
-        <option value="B1"
-            {{ old('kode_unit', old('unit_kerja')) == 'B1' ? 'selected' : '' }}>
-            [B1] Bidang I (Akademik)
-        </option>
-
-        <option value="B2"
-            {{ old('kode_unit', old('unit_kerja')) == 'B2' ? 'selected' : '' }}>
-            [B2] Bidang II (Umum dan Keuangan)
-        </option>
-
-        <option value="B3"
-            {{ old('kode_unit', old('unit_kerja')) == 'B3' ? 'selected' : '' }}>
-            [B3] Bidang III (Kemahasiswaan)
-        </option>
-    </select>
-
-    @error('kode_unit')
-        <span class="text-xs text-rose-600 font-medium">{{ $message }}</span>
-    @enderror
-    @error('unit_kerja')
-        <span class="text-xs text-rose-600 font-medium">{{ $message }}</span>
-    @enderror
-</label>
-
-
-                    <!-- Jabatan Kedinasan -->
-                    <label class="flex flex-col gap-[8px]">
-                        <span class="text-base font-medium text-black">
-                            Jabatan Struktural / Akademik <span class="text-red-600">*</span>
-                        </span>
-                        <input
-                            type="text"
-                            name="jabatan"
-                            value="{{ old('jabatan') }}"
-                            placeholder="Masukkan jabatan"
-                            required
-                            class="h-[55px] w-full rounded-[5px] border border-[#D2D2D2] bg-[#F5F6FF] px-[22px] text-base text-black outline-none placeholder:text-[#AAA] focus:border-[#3B82F6]"
-                        />
-                        @error('jabatan')
-                            <span class="text-xs text-rose-600 font-medium">{{ $message }}</span>
-                        @enderror
-                    </label>
-
-                    <!-- Nomor HP / WhatsApp (Penyesuaian nama="no_hp") -->
-                    <label class="flex flex-col gap-[8px]">
-                        <span class="text-base font-medium text-black">
-                            Nomor HP / WhatsApp <span class="text-red-600">*</span>
-                        </span>
-                        <input
-                            type="tel"
-                            name="no_hp"
-                            value="{{ old('no_hp', old('phone')) }}"
-                            placeholder="08xxxxxxxxxxx"
-                            required
-                            class="h-[55px] w-full rounded-[5px] border border-[#D2D2D2] bg-[#F5F6FF] px-[22px] text-base text-black outline-none placeholder:text-[#AAA] focus:border-[#3B82F6]"
-                        />
-                        @error('no_hp')
-                            <span class="text-xs text-rose-600 font-medium">{{ $message }}</span>
-                        @enderror
-                    </label>
-
-
-                    <!-- Password -->
-                    <label class="flex flex-col gap-[8px]">
-                        <span class="text-base font-medium text-black">
-                            Password <span class="text-red-600">*</span>
-                        </span>
-                        <div class="relative flex items-center">
-                            <input
-                                name="password"
-                                :type="showPassword ? 'text' : 'password'"
-                                placeholder="Minimal 6 karakter"
-                                minlength="6"
-                                required
-                                class="h-[55px] w-full rounded-[5px] border border-[#D2D2D2] bg-[#F5F6FF] pl-[22px] pr-14 text-base text-black outline-none placeholder:text-[#AAA] focus:border-[#3B82F6] [&::-ms-reveal]:hidden"
-                            />
-                            <button
-                                type="button"
-                                @click="showPassword = !showPassword"
-                                :aria-label="showPassword ? 'Sembunyikan password' : 'Tampilkan password'"
-                                class="absolute right-[22px] flex items-center justify-center text-[#787878] hover:text-black transition-colors"
-                            >
-                                <template x-if="showPassword">
-                                    <svg class="size-5" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-                                        <path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .698 10.747 10.747 0 0 1-5.003 5.487"/>
-                                        <path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/>
-                                        <path d="M17.479 17.499A10.75 10.75 0 0 1 12 19c-4.664 0-8.8-2.903-10.938-6.65a1 1 0 0 1 0-.7 10.733 10.733 0 0 1 3.528-4.238"/>
-                                        <line x1="2" x2="22" y1="2" y2="22"/>
-                                    </svg>
-                                </template>
-                                <template x-if="!showPassword">
-                                    <svg class="size-5" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-                                        <path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/>
-                                        <circle cx="12" cy="12" r="3"/>
-                                    </svg>
-                                </template>
-                            </button>
-                        </div>
-                        @error('password')
-                            <span class="text-xs text-rose-600 font-medium">{{ $message }}</span>
-                        @enderror
-                    </label>
-
-                    <!-- Konfirmasi Password -->
-                    <label class="flex flex-col gap-[8px]">
-                        <span class="text-base font-medium text-black">
-                            Konfirmasi Password <span class="text-red-600">*</span>
-                        </span>
-                        <div class="relative flex items-center">
-                            <input
-                                name="password_confirmation"
-                                :type="showPasswordConfirm ? 'text' : 'password'"
-                                placeholder="Ulangi password"
-                                required
-                                class="h-[55px] w-full rounded-[5px] border border-[#D2D2D2] bg-[#F5F6FF] pl-[22px] pr-14 text-base text-black outline-none placeholder:text-[#AAA] focus:border-[#3B82F6] [&::-ms-reveal]:hidden"
-                            />
-                            <button
-                                type="button"
-                                @click="showPasswordConfirm = !showPasswordConfirm"
-                                :aria-label="showPasswordConfirm ? 'Sembunyikan password' : 'Tampilkan password'"
-                                class="absolute right-[22px] flex items-center justify-center text-[#787878] hover:text-black transition-colors"
-                            >
-                                <template x-if="showPasswordConfirm">
-                                    <svg class="size-5" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-                                        <path d="M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .698 10.747 10.747 0 0 1-5.003 5.487"/>
-                                        <path d="M14.084 14.158a3 3 0 0 1-4.242-4.242"/>
-                                        <path d="M17.479 17.499A10.75 10.75 0 0 1 12 19c-4.664 0-8.8-2.903-10.938-6.65a1 1 0 0 1 0-.7 10.733 10.733 0 0 1 3.528-4.238"/>
-                                        <line x1="2" x2="22" y1="2" y2="22"/>
-                                    </svg>
-                                </template>
-                                <template x-if="!showPasswordConfirm">
-                                    <svg class="size-5" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-                                        <path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/>
-                                        <circle cx="12" cy="12" r="3"/>
-                                    </svg>
-                                </template>
-                            </button>
-                        </div>
-                    </label>
-
-                    <!-- Submit Button -->
                     <button
                         type="submit"
                         class="mt-[15px] h-[55px] rounded-[5px] bg-[#3B82F6] text-lg font-semibold text-white hover:bg-[#2f6fd8] transition-colors sm:col-span-2 shadow-sm"

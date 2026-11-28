@@ -5,13 +5,14 @@
  *
  * Penulis   : DendyRafi, Rizlrad Fz
  * Lisensi   : GNU General Public License v3.0 (GPL-3.0)
- * Ringkasan : menulis model User ini sebagai entitas autentikasi utama SIM-PBJ dengan sumber peran tunggal via `id_role` (`roles`), dukungan Google OAuth, serta helper otorisasi RBAC.
+ * Ringkasan : Model User sebagai entitas autentikasi utama SIM-PBJ dengan sumber peran tunggal via `id_role` (`roles`), dukungan Google OAuth, dan trait RBAC.
  */
 
 namespace App\Models;
 
+use App\Models\Concerns\UserLegacyAliases;
+use App\Models\Concerns\UserRbacHelpers;
 use App\Notifications\ResetPasswordNotification;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -21,8 +22,8 @@ use Illuminate\Notifications\Notifiable;
 /**
  * Model Akun Pengguna (User)
  *
- * memodelkan pengguna SIM-PBJ tanpa kolom teks role usang—seluruh pengecekan peran dan izin
- * bersumber tunggal dari relasi `roleEntity` (`id_role` -> `roles.id`) agar RBAC dinamis tetap konsisten.
+ * Memodelkan pengguna SIM-PBJ tanpa kolom teks role usang—seluruh pengecekan peran dan izin
+ * bersumber tunggal dari relasi `roleEntity` (`id_role` -> `roles.id`) melalui trait `UserRbacHelpers`.
  *
  * Parameter konstruktor: `$attributes` (opsional, diwarisi dari Authenticatable).
  * Nilai kembali         : Instance model pengguna terautentikasi yang terhubung ke tabel `users` dengan primary key `id_user`.
@@ -32,7 +33,7 @@ use Illuminate\Notifications\Notifiable;
  */
 class User extends Authenticatable
 {
-    use HasFactory, Notifiable;
+    use HasFactory, Notifiable, UserLegacyAliases, UserRbacHelpers;
 
     /**
      * Nama tabel database.
@@ -123,9 +124,9 @@ class User extends Authenticatable
     ];
 
     /**
-     * mengonversi password ke hash otomatis, status boolean, serta stempel waktu persetujuan dan penautan Google ke Carbon.
+     * Mengonversi password ke hash otomatis, status boolean, serta stempel waktu persetujuan dan penautan Google ke Carbon.
      *
-     * @return array<string, string> mengembalikan peta tipe cast atribut model.
+     * @return array<string, string> Peta tipe cast atribut model.
      *
      * Contoh pemanggilan:
      * `// Dipanggil otomatis oleh Eloquent saat menyimpan $user->password = 'rahasia' atau membaca $user->status_aktif.`
@@ -142,7 +143,7 @@ class User extends Authenticatable
     }
 
     /**
-     * melengkapi fallback username, nama, dan `id_role` default saat pembuatan user baru serta menghapus cache relasi role ketika `id_role` diubah.
+     * Melengkapi fallback username, nama, dan `id_role` default saat pembuatan user baru serta menghapus cache relasi role ketika `id_role` diubah.
      *
      * @return void Tidak mengembalikan nilai.
      *
@@ -185,68 +186,9 @@ class User extends Authenticatable
     }
 
     /**
-     * menyediakan accessor `name` sebagai alias konvensi Laravel dari kolom `nama`.
+     * Menghubungkan pengguna ke unit kerja tempat ia bertugas.
      *
-     * @return string|null mengembalikan nama lengkap pengguna atau null.
-     *
-     * Contoh pemanggilan:
-     * `$nama = $user->name;`
-     */
-    public function getNameAttribute(): ?string
-    {
-        return $this->attributes['nama'] ?? null;
-    }
-
-    /**
-     * menyelaraskan penulisan atribut `name` langsung ke kolom `nama`.
-     *
-     * @param  string|null  $value  menerima nama lengkap pengguna dari factory/Auth bawaan Laravel.
-     * @return void Tidak mengembalikan nilai.
-     *
-     * Contoh pemanggilan:
-     * `$user->name = 'Budi Santoso';`
-     */
-    public function setNameAttribute(?string $value): void
-    {
-        $this->attributes['nama'] = $value;
-    }
-
-    /**
-     * menyediakan accessor `unit_kerja` yang mengutamakan nama unit dari relasi lalu fallback ke `kode_unit`.
-     *
-     * @return string|null mengembalikan nama unit kerja atau kode unit pengguna.
-     *
-     * Contoh pemanggilan:
-     * `$unit = $user->unit_kerja;`
-     */
-    public function getUnitKerjaAttribute(): ?string
-    {
-        return $this->unit?->nama_unit ?? ($this->attributes['kode_unit'] ?? null);
-    }
-
-    /**
-     * memetakan input teks `unit_kerja` menjadi `kode_unit` yang valid dengan mencocokkan kode atau nama unit di database.
-     *
-     * @param  string|null  $value  menerima kode unit atau potongan nama unit kerja.
-     * @return void Tidak mengembalikan nilai.
-     *
-     * Contoh pemanggilan:
-     * `$user->unit_kerja = 'TIK';`
-     */
-    public function setUnitKerjaAttribute(?string $value): void
-    {
-        if (! empty($value)) {
-            $unit = Unit::where('kode_unit', $value)->orWhere('nama_unit', 'like', "%{$value}%")->first();
-            if ($unit) {
-                $this->attributes['kode_unit'] = $unit->kode_unit;
-            }
-        }
-    }
-
-    /**
-     * menghubungkan pengguna ke unit kerja tempat ia bertugas.
-     *
-     * @return BelongsTo mengembalikan relasi BelongsTo ke model Unit.
+     * @return BelongsTo Relasi BelongsTo ke model Unit.
      *
      * Contoh pemanggilan:
      * `$unit = $user->unit;`
@@ -257,9 +199,9 @@ class User extends Authenticatable
     }
 
     /**
-     * menghubungkan pengguna ke seluruh permohonan pengadaan yang ia ajukan.
+     * Menghubungkan pengguna ke seluruh permohonan pengadaan yang ia ajukan.
      *
-     * @return HasMany mengembalikan relasi HasMany ke model PermohonanPengadaan.
+     * @return HasMany Relasi HasMany ke model PermohonanPengadaan.
      *
      * Contoh pemanggilan:
      * `$usulanSaya = $user->permohonanPengadaan;`
@@ -270,9 +212,9 @@ class User extends Authenticatable
     }
 
     /**
-     * menghubungkan pengguna (Perencanaan) ke daftar MAK yang ia buat atau tetapkan.
+     * Menghubungkan pengguna (Perencanaan) ke daftar MAK yang ia buat atau tetapkan.
      *
-     * @return HasMany mengembalikan relasi HasMany ke model AnggaranMAK.
+     * @return HasMany Relasi HasMany ke model AnggaranMAK.
      *
      * Contoh pemanggilan:
      * `$daftarMak = $user->anggaranMak;`
@@ -283,9 +225,9 @@ class User extends Authenticatable
     }
 
     /**
-     * menghubungkan pengguna PPBJ ke seluruh paket pengadaan yang ia registrasikan.
+     * Menghubungkan pengguna PPBJ ke seluruh paket pengadaan yang ia registrasikan.
      *
-     * @return HasMany mengembalikan relasi HasMany ke model PaketPengadaan (`id_user_ppbj`).
+     * @return HasMany Relasi HasMany ke model PaketPengadaan (`id_user_ppbj`).
      *
      * Contoh pemanggilan:
      * `$paket = $user->paketPpbj;`
@@ -296,9 +238,9 @@ class User extends Authenticatable
     }
 
     /**
-     * menghubungkan pengguna Pejabat Pengadaan (PP) ke paket jalur 50-200jt yang ditugaskan padanya.
+     * Menghubungkan pengguna Pejabat Pengadaan (PP) ke paket jalur 50-200jt yang ditugaskan padanya.
      *
-     * @return HasMany mengembalikan relasi HasMany ke model PaketPengadaan (`id_user_pp`).
+     * @return HasMany Relasi HasMany ke model PaketPengadaan (`id_user_pp`).
      *
      * Contoh pemanggilan:
      * `$paketPp = $user->paketPp;`
@@ -309,9 +251,9 @@ class User extends Authenticatable
     }
 
     /**
-     * menghubungkan pengguna PPK ke paket-paket yang menjadi tanggung jawab komitmennya.
+     * Menghubungkan pengguna PPK ke paket-paket yang menjadi tanggung jawab komitmennya.
      *
-     * @return HasMany mengembalikan relasi HasMany ke model PaketPengadaan (`id_user_ppk`).
+     * @return HasMany Relasi HasMany ke model PaketPengadaan (`id_user_ppk`).
      *
      * Contoh pemanggilan:
      * `$paketPpk = $user->paketPpk;`
@@ -322,9 +264,9 @@ class User extends Authenticatable
     }
 
     /**
-     * menghubungkan pengguna verifikator ke catatan keputusan verifikasi awal yang pernah dibuatnya.
+     * Menghubungkan pengguna verifikator ke catatan keputusan verifikasi awal yang pernah dibuatnya.
      *
-     * @return HasMany mengembalikan relasi HasMany ke model VerifikasiParalel.
+     * @return HasMany Relasi HasMany ke model VerifikasiParalel.
      *
      * Contoh pemanggilan:
      * `$catatanVerifikasi = $user->verifikasiParalel;`
@@ -335,9 +277,9 @@ class User extends Authenticatable
     }
 
     /**
-     * menghubungkan pengguna penelaah (PP/PPK) ke riwayat reviu dokumen yang telah ditulisnya.
+     * Menghubungkan pengguna penelaah (PP/PPK) ke riwayat reviu dokumen yang telah ditulisnya.
      *
-     * @return HasMany mengembalikan relasi HasMany ke model ReviuDokumen.
+     * @return HasMany Relasi HasMany ke model ReviuDokumen.
      *
      * Contoh pemanggilan:
      * `$reviu = $user->reviuDokumen;`
@@ -348,9 +290,9 @@ class User extends Authenticatable
     }
 
     /**
-     * menghubungkan pengguna (Wadir 2/PPK) ke daftar memo pembayaran yang disetujuinya.
+     * Menghubungkan pengguna (Wadir 2/PPK) ke daftar memo pembayaran yang disetujuinya.
      *
-     * @return HasMany mengembalikan relasi HasMany ke model MemoBayar.
+     * @return HasMany Relasi HasMany ke model MemoBayar.
      *
      * Contoh pemanggilan:
      * `$memo = $user->memoBayar;`
@@ -361,9 +303,9 @@ class User extends Authenticatable
     }
 
     /**
-     * menghubungkan staf Keuangan ke daftar transaksi pencairan SP2D yang dieksekusinya.
+     * Menghubungkan staf Keuangan ke daftar transaksi pencairan SP2D yang dieksekusinya.
      *
-     * @return HasMany mengembalikan relasi HasMany ke model TransaksiPencairan.
+     * @return HasMany Relasi HasMany ke model TransaksiPencairan.
      *
      * Contoh pemanggilan:
      * `$transaksi = $user->transaksiPencairan;`
@@ -374,9 +316,9 @@ class User extends Authenticatable
     }
 
     /**
-     * menghubungkan pengguna ke kotak masuk notifikasi personal miliknya.
+     * Menghubungkan pengguna ke kotak masuk notifikasi personal miliknya.
      *
-     * @return HasMany mengembalikan relasi HasMany ke model NotifikasiUser.
+     * @return HasMany Relasi HasMany ke model NotifikasiUser.
      *
      * Contoh pemanggilan:
      * `$notifs = $user->notifikasiUser()->where('is_read', false)->get();`
@@ -387,9 +329,9 @@ class User extends Authenticatable
     }
 
     /**
-     * menghubungkan pengguna ke seluruh jejak audit aktivitas yang dilakukannya.
+     * Menghubungkan pengguna ke seluruh jejak audit aktivitas yang dilakukannya.
      *
-     * @return HasMany mengembalikan relasi HasMany ke model AuditLog.
+     * @return HasMany Relasi HasMany ke model AuditLog.
      *
      * Contoh pemanggilan:
      * `$logs = $user->auditLogs;`
@@ -400,9 +342,9 @@ class User extends Authenticatable
     }
 
     /**
-     * menghubungkan pengguna ke entitas Role sebagai sumber tunggal peran dan matriks izin RBAC.
+     * Menghubungkan pengguna ke entitas Role sebagai sumber tunggal peran dan matriks izin RBAC.
      *
-     * @return BelongsTo mengembalikan relasi BelongsTo ke model Role.
+     * @return BelongsTo Relasi BelongsTo ke model Role.
      *
      * Contoh pemanggilan:
      * `$labelRole = $user->roleEntity?->label;`
@@ -413,9 +355,9 @@ class User extends Authenticatable
     }
 
     /**
-     * menghubungkan akun pengguna ke Administrator yang menyetujui atau menolak pendaftarannya.
+     * Menghubungkan akun pengguna ke Administrator yang menyetujui atau menolak pendaftarannya.
      *
-     * @return BelongsTo mengembalikan relasi BelongsTo rekursif ke model User (admin penyetuju).
+     * @return BelongsTo Relasi BelongsTo rekursif ke model User (admin penyetuju).
      *
      * Contoh pemanggilan:
      * `$adminPenyetuju = $user->adminApproval;`
@@ -426,154 +368,9 @@ class User extends Authenticatable
     }
 
     /**
-     * memfilter pengguna berdasarkan satu atau lebih slug peran pada relasi `roleEntity` tanpa mengandalkan kolom teks role usang.
+     * Mengecek apakah akun pengguna sudah ditautkan ke Google OAuth untuk login sekali klik.
      *
-     * @param  Builder  $query  menerima query builder Eloquent User.
-     * @param  string|array<int, string>  $roles  menerima slug peran tunggal atau array slug peran sasaran.
-     * @return Builder mengembalikan query yang sudah difilter melalui `whereHas('roleEntity', ...)`.
-     *
-     * Contoh pemanggilan:
-     * `$ppkList = User::withRole([User::ROLE_PPK])->where('status_aktif', true)->get();`
-     */
-    public function scopeWithRole(Builder $query, string|array $roles): Builder
-    {
-        $roleList = is_array($roles) ? $roles : [$roles];
-
-        return $query->whereHas('roleEntity', fn (Builder $q) => $q->whereIn('nama_role', $roleList));
-    }
-
-    /**
-     * memeriksa apakah slug peran aktif pengguna cocok dengan salah satu peran yang diminta.
-     *
-     * @param  string|array<int, string>  $roles  menerima slug peran atau daftar slug peran pembanding.
-     * @return bool mengembalikan true jika peran pengguna cocok secara ketat.
-     *
-     * Contoh pemanggilan:
-     * `if ($user->hasRole(User::ROLE_ADMIN)) { ... }`
-     */
-    public function hasRole(string|array $roles): bool
-    {
-        $roleList = is_array($roles) ? $roles : [$roles];
-        $roleSlug = $this->roleEntity?->nama_role;
-
-        return $roleSlug !== null && in_array($roleSlug, $roleList, true);
-    }
-
-    /**
-     * mendelegasikan pengecekan satu izin fitur granular ke entitas Role milik pengguna.
-     *
-     * @param  string  $permissionSlug  menerima slug permission RBAC seperti 'paket.create' atau 'anggaran.mak_lock'.
-     * @return bool mengembalikan true bila role pengguna memegang izin tersebut, atau false jika belum punya role/izin.
-     *
-     * Contoh pemanggilan:
-     * `if ($user->hasPermission('dokumen.unduh_pdf')) { ... }`
-     */
-    public function hasPermission(string $permissionSlug): bool
-    {
-        return $this->roleEntity ? $this->roleEntity->hasPermission($permissionSlug) : false;
-    }
-
-    /**
-     * memeriksa apakah pengguna memiliki minimal satu dari daftar izin RBAC yang diberikan.
-     *
-     * @param  array<int, string>  $permissions  menerima array slug permission yang dianggap sah.
-     * @return bool mengembalikan true segera setelah satu permission cocok (short-circuit).
-     *
-     * Contoh pemanggilan:
-     * `if ($user->hasAnyPermission(['reviu.pp', 'reviu.ppk'])) { ... }`
-     */
-    public function hasAnyPermission(array $permissions): bool
-    {
-        foreach ($permissions as $perm) {
-            if ($this->hasPermission($perm)) {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    /**
-     * memeriksa hak akses pemantauan aktivitas Pejabat Pengadaan secara murni berbasis izin fitur.
-     *
-     * @return bool mengembalikan true jika pengguna memiliki `pp.monitoring_aktivitas`.
-     *
-     * Contoh pemanggilan:
-     * `if ($user->canMonitorPp()) { ... }`
-     */
-    public function canMonitorPp(): bool
-    {
-        return $this->hasPermission('pp.monitoring_aktivitas');
-    }
-
-    /**
-     * menyaring pengguna aktif dan disetujui berdasarkan kepemilikan izin fitur PPK maupun peran bawaan `ppk`.
-     *
-     * Tujuan: memungkinkan Perencanaan maupun PPBJ memilih dan menugaskan user dari peran kustom apa pun
-     * yang memegang izin persetujuan awal, reviu paket, atau memo pembayaran PPK.
-     *
-     * @param  Builder  $query  menerima query builder model User.
-     * @return Builder mengembalikan query terfilter kandidat PPK aktif.
-     *
-     * Contoh pemanggilan:
-     * `$ppkList = User::eligibleForPpk()->get();`
-     */
-    public function scopeEligibleForPpk(Builder $query): Builder
-    {
-        return $query->where('status_aktif', true)
-            ->where('status_registrasi', self::STATUS_REGISTRASI_DISETUJUI)
-            ->whereHas('roleEntity', function (Builder $roleQuery): void {
-                // menyertakan peran kustom yang diberi izin PPK agar pemilihan penanggung jawab tidak terpaku ke akun role bawaan.
-                $roleQuery->where('nama_role', self::ROLE_PPK)
-                    ->orWhereHas('permissions', fn (Builder $pq) => $pq->whereIn('nama_permission', [
-                        'verifikasi.ppk_approve',
-                        'reviu.ppk',
-                        'pembayaran.memo_ppk',
-                    ]));
-            });
-    }
-
-    /**
-     * memeriksa apakah pengguna memenuhi syarat untuk ditugaskan sebagai penanggung jawab PPK.
-     *
-     * @return bool mengembalikan true jika pengguna memegang peran `ppk` atau salah satu izin PPK terkait.
-     *
-     * Contoh pemanggilan:
-     * `if (! $target->isEligiblePpk()) { ... }`
-     */
-    public function isEligiblePpk(): bool
-    {
-        return $this->hasRole(self::ROLE_PPK)
-            || $this->hasAnyPermission(['verifikasi.ppk_approve', 'reviu.ppk', 'pembayaran.memo_ppk']);
-    }
-
-    /**
-     * menyaring pengguna aktif yang memiliki salah satu izin sasaran atau peran bawaan cadangan.
-     *
-     * @param  Builder  $query  menerima query builder model User.
-     * @param  array<int, string>  $permissions  daftar slug izin RBAC target.
-     * @param  string|null  $fallbackRole  slug peran bawaan opsional bila diperlukan kompatibilitas.
-     * @return Builder mengembalikan query terfilter pengguna aktif dan disetujui.
-     *
-     * Contoh pemanggilan:
-     * `$ppUsers = User::eligibleForPermissions(['reviu.pp'], User::ROLE_PP)->get();`
-     */
-    public function scopeEligibleForPermissions(Builder $query, array $permissions, ?string $fallbackRole = null): Builder
-    {
-        return $query->where('status_aktif', true)
-            ->where('status_registrasi', self::STATUS_REGISTRASI_DISETUJUI)
-            ->whereHas('roleEntity', function (Builder $roleQuery) use ($permissions, $fallbackRole): void {
-                $roleQuery->whereHas('permissions', fn (Builder $pq) => $pq->whereIn('nama_permission', $permissions));
-                if ($fallbackRole !== null) {
-                    $roleQuery->orWhere('nama_role', $fallbackRole);
-                }
-            });
-    }
-
-    /**
-     * mengecek apakah akun pengguna sudah ditautkan ke Google OAuth untuk login sekali klik.
-     *
-     * @return bool mengembalikan true jika `google_id` terisi.
+     * @return bool True jika `google_id` terisi.
      *
      * Contoh pemanggilan:
      * `$terhubungGoogle = auth()->user()->isGoogleLinked();`
@@ -584,9 +381,9 @@ class User extends Authenticatable
     }
 
     /**
-     * mengganti email reset kata sandi bawaan Laravel berbahasa Inggris dengan notifikasi SIM-PBJ berbahasa Indonesia.
+     * Mengganti email reset kata sandi bawaan Laravel berbahasa Inggris dengan notifikasi SIM-PBJ berbahasa Indonesia.
      *
-     * @param  string  $token  menerima token pemulihan kata sandi dari PasswordBroker.
+     * @param  string  $token  Token pemulihan kata sandi dari PasswordBroker.
      * @return void Tidak mengembalikan nilai.
      *
      * Contoh pemanggilan:

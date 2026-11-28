@@ -264,8 +264,8 @@
                         @php
                             $kode = $pkt->kode_paket ?? $pkt->nomor_paket;
                             $jalur = match ($pkt->jalur_routing) {
-                                'langsung_sd_50jt' => '<= 50 Jt',
-                                'pp_50jt_sd_200jt', 'pp_50_sd_200jt' => 'Pejabat Pengadaan',
+                                'langsung_sd_50jt' => 'Belanja Langsung',
+                                'pp_50jt_sd_200jt', 'Jalur PP' => 'Pejabat Pengadaan',
                                 'ppk_diatas_200jt' => 'Jalur PPK',
                                 default => ucwords(str_replace('_', ' ', $pkt->jalur_routing ?? '-')),
                             };

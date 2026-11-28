@@ -9,52 +9,52 @@
  */
 
 import Alpine from 'alpinejs';
-import { browserNotificationControl, desktopNotificationManager } from './modules/desktop_notification.js';
-import { trackingManager } from './modules/tracking.js';
-import { splitMakManager } from './modules/split_mak.js';
-import { laporanApp } from './modules/laporan.js';
+import { browserNotificationControl, desktopNotificationManager } from './modules/notifikasi/app.js';
+import {
+    permohonanCreateModalUpload,
+    permohonanCreatePage,
+    permohonanQuickModal,
+    rupiahField,
+    trackingManager,
+} from './modules/permohonan/app.js';
+import {
+    ppkPersetujuanDokumen,
+    splitMakManager,
+    verifikasiKeputusanPpk,
+    verifikasiKeputusanWadir2,
+    verifikasiMakForm,
+} from './modules/verifikasi/app.js';
+import { laporanApp } from './modules/laporan/app.js';
 import {
     docPreviewModal,
     dropdownMenu,
     initGlobalDomHandlers,
     lightboxViewer,
     modalDialog,
-} from './modules/ui_helpers.js';
-import { appShell, headerNotificationBar } from './modules/layout.js';
-import { loginForm, registerForm, resetPasswordForm } from './modules/auth.js';
+} from './modules/shared/app.js';
+import { appShell, headerNotificationBar } from './modules/layout/app.js';
+import { loginForm, registerForm, resetPasswordForm } from './modules/auth/app.js';
 import {
     adminDashboardApproval,
     adminRoleRow,
     adminRolesPage,
     adminUsers,
     ppbjDashboard,
-} from './modules/admin.js';
+} from './modules/admin/app.js';
 import {
     profileDeleteForm,
     profilePage,
     profilePasswordForm,
     profilePhotoUpload,
     profileReminderToggle,
-} from './modules/profile.js';
-import {
-    permohonanCreateModalUpload,
-    permohonanCreatePage,
-    permohonanQuickModal,
-    rupiahField,
-} from './modules/permohonan_form.js';
-import {
-    ppkPersetujuanDokumen,
-    verifikasiKeputusanPpk,
-    verifikasiKeputusanWadir2,
-    verifikasiMakForm,
-} from './modules/verifikasi.js';
-import { paketCreate, paketEdit, paketIndexPage } from './modules/paket.js';
-import { kontrakManager } from './modules/kontrak.js';
+} from './modules/profile/app.js';
+import { paketCreate, paketEdit, paketIndexPage } from './modules/paket/app.js';
+import { kontrakManager } from './modules/kontrak/app.js';
 import {
     initPembayaranPencairan,
     pembayaranPengajuan,
     pembayaranRejectRow,
-} from './modules/pembayaran.js';
+} from './modules/pembayaran/app.js';
 
 /**
  * Peta registrasi komponen Alpine.js lintas halaman SIM-PBJ.
