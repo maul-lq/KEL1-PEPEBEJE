@@ -103,7 +103,7 @@ it('keeps permohonan at stage 2 while waiting wadir and ppk approval even after 
         'nomor_pembayaran' => 'BYR-2026-0001',
         'nomor_paket' => $paket->nomor_paket,
         'id_user_pengaju' => $ppbj->id_user,
-        'tahap_termin' => 'termin_1',
+        'tahap_termin' => 1,
         'nominal_pengajuan' => 120000000,
         'tanggal_pengajuan' => now(),
         'status_pembayaran' => 'spp_terbit',

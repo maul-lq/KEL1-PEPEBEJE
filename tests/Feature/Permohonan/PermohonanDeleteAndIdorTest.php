@@ -290,7 +290,7 @@ it('blocks idor and mid-process delete by regular user while allowing owner dele
         'nomor_pembayaran' => 'BYR-CASC-001',
         'nomor_paket' => $paket->nomor_paket,
         'id_user_pengaju' => $ppbj->id_user,
-        'tahap_termin' => 'lunas',
+        'tahap_termin' => 1,
         'nominal_pengajuan' => 150000000,
         'tanggal_pengajuan' => now(),
         'status_pembayaran' => 'spp_terbit',
