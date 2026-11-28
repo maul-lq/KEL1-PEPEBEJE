@@ -30,6 +30,9 @@ This project has domain-specific skills available in `**/skills/**`. You MUST ac
 ## Application Structure & Architecture
 
 - Stick to existing directory structure; don't create new base folders without approval.
+- Never create `app/Domains/`. Place domain-specific logic under existing Laravel directories: `app/Services/<Domain>/`, `app/Models/Concerns/`, `app/Console/Commands/<Domain>/`, `app/Observers/`, `app/Policies/`, `app/Rules/`, `app/Notifications/`, `resources/js/modules/<domain>/`, `resources/views/<domain>/partials/`, and `tests/Feature/<Domain>/`.
+- Enforce modularity across all components (Controllers, Services, Models, Console, Observers, Policies, Rules, Notifications): keep files between ~100–400 lines (hard cap 700 lines max before refactoring). Cohesive single-concept modules (300–550 lines) may remain intact with justification.
+- Maintain single entrypoint barrel files (`app.php` for service domains, `app.js` for JS modules).
 - Do not change the application's dependencies without approval.
 
 ## Frontend Bundling

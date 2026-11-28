@@ -5,6 +5,7 @@ Before planning or editing, find the row whose globs match the file's path and r
 | Applies to | Rule file |
 | --- | --- |
 | ** | .ai/rules/general.md |
+| app/**, resources/**, tests/** | .ai/rules/modularization.md |
 | resources/views/laporan/**, app/Http/Controllers/LaporanController.php, resources/js/modules/laporan.js, app/Http/Controllers/HomeController.php, routes/web.php | .ai/rules/laporan.md |
 | database/migrations/** | .ai/rules/migrations.md |
 | app/**, routes/**, database/**, resources/**, tests/** | .ai/rules/pbj-domain-workflow.md |
