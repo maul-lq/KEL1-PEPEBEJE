@@ -120,10 +120,35 @@
                     <span class="text-xs font-normal text-slate-400 font-mono">(Pejabat Pengadaan &amp; PPK)</span>
                 </h3>
             </div>
-            <span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-100 text-slate-700">
-                {{ $paket->reviuDokumen->count() }} Catatan Reviu
-            </span>
+            <div class="flex items-center gap-2">
+                <span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-blue-50 text-[#0969da] border border-blue-200 font-mono">
+                    Putaran Aktif #{{ $paket->putaranReviuAktif() }}
+                </span>
+                <span class="px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-100 text-slate-700">
+                    {{ $paket->reviuDokumen->count() }} Catatan Reviu
+                </span>
+            </div>
         </div>
+
+        @php
+            $reviuTerakhirShow = $paket->reviuDokumen->sortBy('putaran_ke')->last();
+            $sedangMenungguReviuUlang = $reviuTerakhirShow
+                && $reviuTerakhirShow->status_reviu === 'perlu_perbaikan'
+                && in_array($paket->status_paket, ['terdaftar', 'reviu_dokumen', 'menunggu_approval_ppk'], true);
+        @endphp
+        @if($sedangMenungguReviuUlang)
+            <div class="p-3.5 rounded-xl border border-blue-200 bg-blue-50/70 text-xs text-blue-900 flex items-center justify-between gap-3">
+                <span>
+                    <strong>Putaran #{{ $paket->putaranReviuAktif() }} (Menunggu Telaah Ulang):</strong>
+                    Dokumen perbaikan telah dikirim ulang oleh Unit Pengadaan ke antrean penelaah terkait.
+                </span>
+                @if($paket->file_dokumen_pengadaan)
+                    <a href="{{ asset('storage/' . $paket->file_dokumen_pengadaan) }}" target="_blank" class="font-bold text-[#0969da] hover:underline shrink-0">
+                        Lihat Berkas Revisi &rarr;
+                    </a>
+                @endif
+            </div>
+        @endif
 
         @if($paket->reviuDokumen->isEmpty())
             <div class="text-center py-6 text-xs text-slate-400 bg-slate-50 rounded-xl border border-dashed border-slate-200">
@@ -179,7 +204,7 @@
                                 </td>
                                 <td class="px-4 py-3 text-slate-600">{{ $rw->ppkLama->nama ?? 'Awal' }}</td>
                                 <td class="px-4 py-3 font-semibold text-emerald-700">{{ $rw->ppkBaru->nama ?? '-' }}</td>
-                                <td class="px-4 py-3 text-slate-700">{{ $rw->userPenetap->nama ?? ($rw->diubahOleh->nama ?? 'Sistem') }}</td>
+                                <td class="px-4 py-3 text-slate-700">{{ $rw->user->nama ?? ($rw->userPenetap->nama ?? 'Sistem') }}</td>
                                 <td class="px-4 py-3 text-slate-600">{{ $rw->alasan_pengalihan ?? ($rw->alasan_perubahan ?? '-') }}</td>
                             </tr>
                         @endforeach

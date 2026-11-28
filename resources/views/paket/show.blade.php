@@ -91,9 +91,13 @@
                             <svg class="size-4 text-teal-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
                             Kwitansi Sah: {{ $paket->nomor_kwitansi_belanja }}
                         </span>
-                    @elseif(Auth::user() && Auth::user()->hasPermission('paket.create'))
+                    @elseif($paket->status_paket === \App\Models\PaketPengadaan::STATUS_MENUNGGU_APPROVAL_PPK)
+                        <span class="px-3.5 py-2 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold inline-flex items-center gap-1.5">
+                            Menunggu Persetujuan Dokumen PPK
+                        </span>
+                    @elseif(Auth::user() && Auth::user()->hasPermission('paket.create') && in_array($paket->status_paket, [\App\Models\PaketPengadaan::STATUS_SIAP_UPLOAD_DOKUMEN_PPBJ, 'disetujui']))
                         <a
-                            href="{{ route('paket.index') }}"
+                            href="{{ route('paket.index', ['selected' => $paket->nomor_paket, 'action' => 'belanja-langsung']) }}"
                             class="px-4 py-2 rounded-xl bg-teal-600 text-xs font-bold text-white hover:bg-teal-700 shadow-sm transition inline-flex items-center gap-1.5"
                         >
                             <span>Eksekusi Belanja Langsung</span>
@@ -151,6 +155,16 @@
                             {{ $paket->nomor_memo_ppbj ?? '(Tanpa Memo Pengadaan)' }}
                         </dd>
                     </div>
+                    @if($paket->file_dokumen_pengadaan)
+                        <div>
+                            <dt class="text-slate-400">Dokumen Pengadaan:</dt>
+                            <dd class="mt-0.5">
+                                <a href="{{ asset('storage/' . $paket->file_dokumen_pengadaan) }}" target="_blank" class="font-semibold text-[#0969da] hover:underline font-mono text-[11px]">
+                                    {{ basename($paket->file_dokumen_pengadaan) }}
+                                </a>
+                            </dd>
+                        </div>
+                    @endif
                 </dl>
             </div>
 

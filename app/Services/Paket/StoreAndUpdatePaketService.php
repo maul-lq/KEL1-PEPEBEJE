@@ -17,9 +17,11 @@ use App\Models\PaketPengadaan;
 use App\Models\PermohonanPengadaan;
 use App\Models\User;
 use App\Models\Vendor;
+use App\Rules\DokumenUploadRule;
 use App\Services\PengadaanNotificationService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Str;
 
 /**
@@ -61,13 +63,18 @@ class StoreAndUpdatePaketService
      */
     public function storePaket(Request $request, User $user): RedirectResponse
     {
+        // menyelaraskan alias nomor_paket ke kode_paket agar pengiriman form maupun klien uji tetap tervalidasi seragam.
+        if (! $request->filled('kode_paket') && $request->filled('nomor_paket')) {
+            $request->merge(['kode_paket' => $request->input('nomor_paket')]);
+        }
+
         $validated = $request->validate([
             'kode_paket' => ['required', 'string', 'max:100', 'unique:paket_pengadaan,nomor_paket'],
             'nama_paket' => ['required', 'string', 'max:255'],
             'nomor_surat' => ['required', 'exists:permohonan_pengadaan,nomor_surat'],
             'jenis_pengadaan' => ['required', 'string'],
             'metode_pengadaan' => ['required', 'string'],
-            'nilai_hps' => ['required', 'numeric', 'gt:0'],
+            'nilai_hps' => ['required', 'numeric', 'min:1'],
             'nominal_harga_perkiraan' => ['nullable', 'numeric', 'min:0'],
             'nominal_harga_akhir' => ['nullable', 'numeric', 'min:0'],
             'nama_vendor' => ['nullable', 'string', 'max:255'],
@@ -75,6 +82,10 @@ class StoreAndUpdatePaketService
             'nomor_memo_ppbj' => ['nullable', 'string', 'max:100'],
             'id_user_ppk' => ['nullable', 'exists:users,id_user'],
             'id_user_pp' => ['nullable', 'exists:users,id_user'],
+            'file_dokumen_pengadaan' => ['nullable', DokumenUploadRule::pdfOrImage()],
+        ], [], [
+            'kode_paket' => 'nomor paket',
+            'nilai_hps' => 'nilai hps',
         ]);
 
         $permohonan = PermohonanPengadaan::with('anggaranMak')->findOrFail($validated['nomor_surat']);
@@ -146,10 +157,12 @@ class StoreAndUpdatePaketService
             $idVendor = $v->id;
         }
 
-        // jalur 50-200jt masuk ke verifikasi teknis PP terlebih dahulu; jalur lainnya langsung ke antrean Approval PPK.
+        // jalur 50-200jt masuk ke antrean reviu dokumen PP; jalur lainnya langsung ke antrean persetujuan dokumen PPK.
         $statusAwal = ($jalur === PaketPengadaan::ROUTING_PP)
-            ? 'terdaftar'
+            ? PaketPengadaan::STATUS_REVIU_DOKUMEN
             : PaketPengadaan::STATUS_MENUNGGU_APPROVAL_PPK;
+
+        $dokumenPengadaanPath = $this->simpanBerkasDokumenPaket($request->file('file_dokumen_pengadaan'));
 
         $paket = PaketPengadaan::create([
             'kode_paket' => $validated['kode_paket'],
@@ -165,6 +178,7 @@ class StoreAndUpdatePaketService
             'nominal_harga_perkiraan' => $hargaPerkiraan,
             'nominal_harga_akhir' => $hargaAkhir,
             'nilai_hasil_negosiasi' => $hargaAkhir,
+            'file_dokumen_pengadaan' => $dokumenPengadaanPath,
             'id_vendor' => $idVendor,
             'jalur_routing' => $jalur,
             'nomor_memo_ppbj' => $nomorMemoPpbj,
@@ -206,13 +220,13 @@ class StoreAndUpdatePaketService
      */
     public function updatePaket(Request $request, string $nomorPaket, User $user): RedirectResponse
     {
-        $paket = PaketPengadaan::with('permohonan.anggaranMak')->where('nomor_paket', $nomorPaket)->firstOrFail();
+        $paket = PaketPengadaan::with(['permohonan.anggaranMak', 'reviuDokumen'])->where('nomor_paket', $nomorPaket)->firstOrFail();
 
         $validated = $request->validate([
             'nama_paket' => ['required', 'string', 'max:255'],
             'jenis_pengadaan' => ['required', 'string'],
             'metode_pengadaan' => ['required', 'string'],
-            'nilai_hps' => ['required', 'numeric', 'gt:0'],
+            'nilai_hps' => ['required', 'numeric', 'min:1'],
             'nominal_harga_perkiraan' => ['nullable', 'numeric', 'min:0'],
             'nominal_harga_akhir' => ['nullable', 'numeric', 'min:0'],
             'nama_vendor' => ['nullable', 'string', 'max:255'],
@@ -220,6 +234,9 @@ class StoreAndUpdatePaketService
             'id_user_ppk' => ['nullable', 'exists:users,id_user'],
             'id_user_pp' => ['nullable', 'exists:users,id_user'],
             'catatan_perbaikan_ppbj' => ['nullable', 'string'],
+            'file_dokumen_pengadaan' => ['nullable', DokumenUploadRule::pdfOrImage()],
+        ], [], [
+            'nilai_hps' => 'nilai hps',
         ]);
 
         $hps = (float) $validated['nilai_hps'];
@@ -267,10 +284,12 @@ class StoreAndUpdatePaketService
 
         $platform = $this->resolvePlatform($validated['metode_pengadaan']);
 
-        // jalur 50-200jt kembali ke verifikasi PP (terdaftar); jalur Belanja Langsung & Tender langsung kembali ke persetujuan PPK.
+        // jalur 50-200jt kembali ke reviu dokumen PP; jalur Belanja Langsung & Tender kembali ke persetujuan dokumen PPK.
         $statusBaru = ($jalur === PaketPengadaan::ROUTING_PP)
-            ? 'terdaftar'
+            ? PaketPengadaan::STATUS_REVIU_DOKUMEN
             : PaketPengadaan::STATUS_MENUNGGU_APPROVAL_PPK;
+
+        $dokumenPengadaanBaru = $this->simpanBerkasDokumenPaket($request->file('file_dokumen_pengadaan'));
 
         $paket->update([
             'nama_paket' => $validated['nama_paket'],
@@ -282,12 +301,20 @@ class StoreAndUpdatePaketService
             'alokasi_pagu_paket' => $hps,
             'nominal_harga_perkiraan' => $validated['nominal_harga_perkiraan'] ?? $hps,
             'nominal_harga_akhir' => $validated['nominal_harga_akhir'] ?? null,
+            'file_dokumen_pengadaan' => $dokumenPengadaanBaru ?? $paket->file_dokumen_pengadaan,
             'id_vendor' => $idVendor,
             'jalur_routing' => $jalur,
             'id_user_ppk' => $idUserPpk,
             'id_user_pp' => $idUserPp,
             'status_paket' => $statusBaru,
         ]);
+
+        if ($paket->permohonan) {
+            $paket->permohonan->estimasi_total_pagu = $hps;
+            $paket->permohonan->save();
+        }
+
+        $putaranBerikut = $paket->putaranReviuAktif();
 
         AuditLog::catat(
             $user->id_user,
@@ -296,15 +323,33 @@ class StoreAndUpdatePaketService
             $paket->nomor_paket,
             'perlu_perbaikan',
             $statusBaru,
-            'Unit Pengadaan memperbaiki dokumen paket dengan Perkiraan Harga Rp '.number_format($hps).': '.($validated['catatan_perbaikan_ppbj'] ?? 'Dokumen telah diperbaiki')
+            "Unit Pengadaan memperbaiki dokumen paket (Putaran ke-{$putaranBerikut}) dengan Perkiraan Harga Rp ".number_format($hps).': '.($validated['catatan_perbaikan_ppbj'] ?? 'Dokumen telah diperbaiki')
         );
 
         $this->notificationService->notifyPendaftaranPaket($paket);
 
         return redirect()->route('paket.index')->with(
             'success',
-            "Dokumen paket {$paket->nomor_paket} berhasil diperbaiki dan diteruskan kembali."
+            "Dokumen paket {$paket->nomor_paket} berhasil diperbaiki dan diteruskan kembali ke penelaah terkait (Putaran ke-{$putaranBerikut})."
         );
+    }
+
+    /**
+     * Menyimpan berkas unggahan dokumen pengadaan ke disk publik bila pengguna melampirkan file baru.
+     *
+     * @param  UploadedFile|null  $file  Berkas PDF atau gambar dokumen pengadaan.
+     * @return string|null Path relatif di disk `public` atau null jika tidak ada unggahan baru.
+     *
+     * Contoh pemanggilan:
+     * `$path = $this->simpanBerkasDokumenPaket($request->file('file_dokumen_pengadaan'));`
+     */
+    private function simpanBerkasDokumenPaket(?UploadedFile $file): ?string
+    {
+        if (! $file) {
+            return null;
+        }
+
+        return $file->store('dokumen_pengadaan', 'public');
     }
 
     /**

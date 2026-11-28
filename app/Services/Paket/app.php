@@ -14,5 +14,6 @@ return [
     'query' => QueryPaketPengadaanService::class,
     'store_update' => StoreAndUpdatePaketService::class,
     'workflow_actions' => ManagePaketWorkflowActionsService::class,
+    'split_jenis' => SplitPermohonanJenisService::class,
     'reminder_schedule' => SyncPengadaanReminderScheduleService::class,
 ];

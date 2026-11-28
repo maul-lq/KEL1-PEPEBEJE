@@ -48,7 +48,7 @@ import {
     profilePhotoUpload,
     profileReminderToggle,
 } from './modules/profile/app.js';
-import { paketCreate, paketEdit, paketIndexPage } from './modules/paket/app.js';
+import { paketCreate, paketEdit, paketIndexPage, paketSplitJenis } from './modules/paket/app.js';
 import { kontrakManager } from './modules/kontrak/app.js';
 import {
     initPembayaranPencairan,
@@ -101,6 +101,7 @@ const alpineComponents = {
     paketCreate,
     paketEdit,
     paketIndexPage,
+    paketSplitJenis,
     kontrakManager,
     pembayaranPengajuan,
     pembayaranRejectRow,

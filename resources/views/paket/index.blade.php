@@ -22,7 +22,22 @@
   Contoh pemanggilan: `return view('paket.index', compact('paketList', 'stats', ...));`
 --}}
 @section('content')
-<div x-data="paketIndexPage" class="space-y-6">
+<div
+    x-data="paketIndexPage"
+    data-selected-paket="{{ old('nomor_paket', old('kode_paket', request('selected', ''))) }}"
+    class="space-y-6"
+>
+
+    @if($errors->any())
+        <div class="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs shadow-xs">
+            <p class="font-bold mb-1">Perhatian: Terjadi kesalahan validasi pada formulir tindakan paket:</p>
+            <ul class="list-disc list-inside space-y-0.5">
+                @foreach($errors->all() as $err)
+                    <li>{{ $err }}</li>
+                @endforeach
+            </ul>
+        </div>
+    @endif
 
     {{-- 1. Header & Quick Actions --}}
     <div class="rounded-2xl bg-white p-6 shadow-sm border border-slate-200/80">
@@ -124,7 +139,10 @@
                 <option value="">Semua Status Paket</option>
                 <option value="terdaftar" {{ request('status') === 'terdaftar' ? 'selected' : '' }}>Terdaftar</option>
                 <option value="reviu_dokumen" {{ request('status') === 'reviu_dokumen' ? 'selected' : '' }}>Reviu Dokumen</option>
-                <option value="reviu_dokumen_disetujui" {{ request('status') === 'reviu_dokumen_disetujui' ? 'selected' : '' }}>Reviu Disetujui</option>
+                <option value="menunggu_approval_ppk" {{ request('status') === 'menunggu_approval_ppk' ? 'selected' : '' }}>Menunggu Persetujuan PPK</option>
+                <option value="perlu_perbaikan" {{ request('status') === 'perlu_perbaikan' ? 'selected' : '' }}>Perlu Perbaikan</option>
+                <option value="siap_upload_dokumen_ppbj" {{ request('status') === 'siap_upload_dokumen_ppbj' ? 'selected' : '' }}>Siap Kontrak / Belanja</option>
+                <option value="belanja_langsung_selesai" {{ request('status') === 'belanja_langsung_selesai' ? 'selected' : '' }}>Kwitansi Sah (Belanja Langsung)</option>
                 <option value="spk_terbit" {{ request('status') === 'spk_terbit' ? 'selected' : '' }}>Kontrak Terbit</option>
                 <option value="selesai" {{ request('status') === 'selesai' ? 'selected' : '' }}>Selesai</option>
             </select>

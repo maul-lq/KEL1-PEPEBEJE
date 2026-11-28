@@ -278,6 +278,9 @@
                                             {{ $pr->nomor_paket }}
                                         </a>
                                         <span class="text-xs font-semibold text-slate-800 line-clamp-1 mt-0.5">{{ $pr->nama_paket }}</span>
+                                        <span class="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-blue-50 text-[#0969da] font-mono mt-1">
+                                            Putaran #{{ $pr->putaranReviuAktif() }}
+                                        </span>
                                     </td>
                                     <td class="px-5 py-3.5 font-mono font-bold text-emerald-600">
                                         Rp {{ number_format($pr->nilai_hps, 0, ',', '.') }}

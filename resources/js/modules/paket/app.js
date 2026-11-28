@@ -7,3 +7,4 @@
  */
 
 export { paketCreate, paketEdit, paketIndexPage } from './paketForms.js';
+export { paketSplitJenis } from './paketSplitJenis.js';

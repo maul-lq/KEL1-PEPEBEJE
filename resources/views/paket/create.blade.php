@@ -112,7 +112,7 @@
         @endif
 
         {{-- 4. Form Registrasi Paket --}}
-        <form action="{{ route('paket.store') }}" method="POST" class="space-y-6">
+        <form action="{{ route('paket.store') }}" method="POST" enctype="multipart/form-data" class="space-y-6">
             @csrf
 
             <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -357,6 +357,23 @@
                             </option>
                         @endforeach
                     </select>
+                </div>
+
+                {{-- Unggah Dokumen Pengadaan / Spesifikasi (Opsional) --}}
+                <div class="md:col-span-2">
+                    <label for="file_dokumen_pengadaan" class="block text-xs font-bold text-slate-700 mb-1">
+                        Unggah Dokumen Pengadaan / Spesifikasi Teknis (PDF/Gambar, Opsional)
+                    </label>
+                    <input
+                        type="file"
+                        id="file_dokumen_pengadaan"
+                        name="file_dokumen_pengadaan"
+                        accept=".pdf,.jpg,.jpeg,.png,image/*"
+                        class="w-full text-xs text-slate-600 rounded-xl border border-slate-200 bg-white p-2 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-[#0969da] hover:file:bg-blue-100"
+                    />
+                    @error('file_dokumen_pengadaan')
+                        <p class="text-[11px] text-rose-600 mt-1 font-medium">{{ $message }}</p>
+                    @enderror
                 </div>
 
             </div>

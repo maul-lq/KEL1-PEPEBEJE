@@ -13,14 +13,15 @@ namespace App\Services\Paket;
 use App\Models\AuditLog;
 use App\Models\MemoBayar;
 use App\Models\PaketPengadaan;
-use App\Models\PermohonanPengadaan;
 use App\Models\User;
 use App\Models\Vendor;
 use App\Rules\DokumenUploadRule;
 use App\Services\PengadaanNotificationService;
 use App\Services\PengadaanRoutingService;
+use Closure;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -51,75 +52,18 @@ class ManagePaketWorkflowActionsService
     ) {}
 
     /**
-     * Memecah satu surat permohonan disetujui menjadi surat anak baru berdasarkan jenis pengadaan sambil mengurangi pagu induk.
+     * Mendelegasikan pemecahan surat permohonan berdasarkan jenis pengadaan ke `SplitPermohonanJenisService`.
      *
-     * @param  Request  $request  Payload surat induk, nomor baru, judul, jenis split, pagu pecahan, dan alasan.
+     * @param  Request  $request  Payload surat induk, alasan pemecahan, dan rincian sub-berkas pecahan.
      * @param  User  $user  Pengguna PPBJ pemegang izin `permohonan.split_jenis`.
-     * @return RedirectResponse Redirect ke `paket.index` setelah berkas pecahan dibuat.
+     * @return RedirectResponse Redirect ke `paket.index` setelah berkas pecahan dibuat atau kembali dengan error pagu.
      *
      * Contoh pemanggilan:
      * `return $actions->splitJenisPpbj($request, Auth::user());`
      */
     public function splitJenisPpbj(Request $request, User $user): RedirectResponse
     {
-        $nomorInduk = $request->input('nomor_surat_induk');
-        if (! $request->filled('nomor_surat_baru') && $nomorInduk) {
-            $countChild = PermohonanPengadaan::where('nomor_surat_induk_split', $nomorInduk)->count();
-            $request->merge(['nomor_surat_baru' => $nomorInduk.'.PBJ.'.($countChild + 1)]);
-        }
-
-        $validated = $request->validate([
-            'nomor_surat_induk' => ['required', 'exists:permohonan_pengadaan,nomor_surat'],
-            'nomor_surat_baru' => ['required', 'string', 'max:100', 'unique:permohonan_pengadaan,nomor_surat'],
-            'judul_pengadaan' => ['required', 'string', 'max:255'],
-            'jenis_pengadaan_split' => ['required', 'string', 'in:barang,jasa,konstruksi,jasa_lainnya,jasa_konsultansi,pekerjaan_konstruksi'],
-            'estimasi_total_pagu' => ['required', 'numeric', 'min:1'],
-            'alasan_pemecahan' => ['required', 'string'],
-        ]);
-
-        $induk = PermohonanPengadaan::findOrFail($validated['nomor_surat_induk']);
-
-        $nominalSplit = (float) $validated['estimasi_total_pagu'];
-        $induk->estimasi_total_pagu = max(0, (float) ($induk->estimasi_total_pagu ?? 0) - $nominalSplit);
-        $induk->save();
-
-        $anak = PermohonanPengadaan::create([
-            'nomor_surat' => $validated['nomor_surat_baru'],
-            'judul_pengadaan' => $validated['judul_pengadaan'],
-            'perihal' => $validated['judul_pengadaan'],
-            'tujuan_pengadaan_ringkas' => $induk->tujuan_pengadaan_ringkas,
-            'file_permohonan' => $induk->file_permohonan,
-            'status_permohonan' => PermohonanPengadaan::STATUS_DISETUJUI,
-            'status_anggaran' => $induk->status_anggaran ?? 'tersedia',
-            'revisi_ke' => 0,
-            'estimasi_total_pagu' => $validated['estimasi_total_pagu'],
-            'anggaran_diajukan' => $validated['estimasi_total_pagu'],
-            'kode_unit' => $induk->kode_unit,
-            'id_user' => $induk->id_user,
-            'id_user_ppk_awal' => $induk->id_user_ppk_awal,
-            'nomor_memo_cek_mak' => $induk->nomor_memo_cek_mak,
-            'nomor_memo_ketersediaan_mak' => $induk->nomor_memo_ketersediaan_mak,
-            'nomor_surat_induk_split' => $induk->nomor_surat,
-            'tanggal_pemecahan' => now(),
-            'alasan_pemecahan' => $validated['alasan_pemecahan'],
-            'kode_mak' => $induk->kode_mak,
-            'jenis_pengadaan_split' => $validated['jenis_pengadaan_split'],
-        ]);
-
-        AuditLog::catat(
-            $user->id_user,
-            'SPLIT_BERKAS_JENIS_PPBJ',
-            'permohonan_pengadaan',
-            $anak->nomor_surat,
-            $induk->nomor_surat,
-            PermohonanPengadaan::STATUS_DISETUJUI,
-            'Pemecahan berkas oleh PPBJ berdasarkan jenis pengadaan '.$validated['jenis_pengadaan_split'].': '.$validated['alasan_pemecahan']
-        );
-
-        return redirect()->route('paket.index')->with(
-            'success',
-            "Berkas berhasil dipecah menjadi surat baru {$anak->nomor_surat} untuk jenis pengadaan ".strtoupper($validated['jenis_pengadaan_split']).'.'
-        );
+        return app(SplitPermohonanJenisService::class)->handle($request, $user);
     }
 
     /**
@@ -142,7 +86,22 @@ class ManagePaketWorkflowActionsService
             'file_dokumen_legalitas' => ['nullable', DokumenUploadRule::pdfOrImage()],
             'id_vendor' => ['nullable'],
             'jadwal_pengiriman' => ['nullable', 'date'],
-            'file_kwitansi_belanja' => ['nullable', DokumenUploadRule::pdfOrImage()],
+            'file_kwitansi_belanja' => [
+                'nullable',
+                // menyampaikan pesan Bahasa Indonesia yang lugas saat berkas kwitansi berformat di luar PDF/gambar sebelum memeriksa batas ukuran 10 MB.
+                function (string $attribute, mixed $value, Closure $fail): void {
+                    if ($value instanceof UploadedFile) {
+                        $ext = strtolower($value->getClientOriginalExtension());
+                        if (! in_array($ext, ['pdf', 'jpg', 'jpeg', 'png'], true)) {
+                            $fail('File kwitansi belanja harus berupa dokumen PDF atau gambar (PDF, JPG, JPEG, PNG).');
+
+                            return;
+                        }
+                    }
+
+                    DokumenUploadRule::pdfOrImage()->validate($attribute, $value, $fail);
+                },
+            ],
         ]);
 
         $paket = PaketPengadaan::with('permohonan')->where('nomor_paket', $validated['nomor_paket'])->firstOrFail();
@@ -262,7 +221,7 @@ class ManagePaketWorkflowActionsService
     public function reassignPpk(Request $request, User $user): RedirectResponse
     {
         $validated = $request->validate([
-            'kode_paket' => ['required'],
+            'kode_paket' => ['required', 'exists:paket_pengadaan,nomor_paket'],
             'id_user_ppk_baru' => ['required', 'exists:users,id_user'],
             'alasan_pengalihan' => ['required', 'string'],
         ]);
@@ -271,7 +230,9 @@ class ManagePaketWorkflowActionsService
 
         $ppkBaru = User::findOrFail($validated['id_user_ppk_baru']);
         if (! $ppkBaru->isEligiblePpk()) {
-            return back()->withErrors(['id_user_ppk_baru' => 'User tujuan pengalihan harus memiliki hak akses PPK.']);
+            return back()->withErrors([
+                'id_user_ppk_baru' => 'Pejabat yang ditugaskan harus memiliki peran Pejabat Pembuat Komitmen (PPK).',
+            ])->withInput();
         }
 
         $ppkLama = $paket->id_user_ppk;

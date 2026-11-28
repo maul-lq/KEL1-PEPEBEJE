@@ -101,6 +101,10 @@ class PaketPengadaan extends Model
 
     public const STATUS_REGISTRASI_PPBJ = 'terdaftar';
 
+    public const STATUS_REVIU_DOKUMEN = 'reviu_dokumen';
+
+    public const STATUS_PERLU_PERBAIKAN = 'perlu_perbaikan';
+
     public const STATUS_BELANJA_LANGSUNG_SELESAI = 'belanja_langsung_selesai';
 
     public const STATUS_MENUNGGU_APPROVAL_PPK = 'menunggu_approval_ppk';
@@ -391,6 +395,39 @@ class PaketPengadaan extends Model
     public function reviuDokumen(): HasMany
     {
         return $this->hasMany(ReviuDokumen::class, 'nomor_paket', 'nomor_paket');
+    }
+
+    /**
+     * Menghitung nomor putaran reviu aktif saat ini (+1 otomatis ketika berkas perbaikan telah dikirim ulang PPBJ).
+     *
+     * @return int Nomor putaran reviu aktif (dimulai dari 1).
+     *
+     * Contoh pemanggilan:
+     * `$putaran = $paket->putaranReviuAktif();`
+     */
+    public function putaranReviuAktif(): int
+    {
+        $daftarReviu = $this->relationLoaded('reviuDokumen')
+            ? $this->reviuDokumen
+            : $this->reviuDokumen()->get();
+
+        if ($daftarReviu->isEmpty()) {
+            return 1;
+        }
+
+        $reviuTerakhir = $daftarReviu->sortBy('putaran_ke')->last();
+        $maxPutaran = (int) ($daftarReviu->max('putaran_ke') ?? 1);
+
+        // menaikkan putaran aktif (+1) begitu PPBJ selesai memperbaiki dan mengirim ulang paket yang sebelumnya dikembalikan.
+        if (
+            $reviuTerakhir
+            && $reviuTerakhir->status_reviu === 'perlu_perbaikan'
+            && in_array($this->status_paket, [self::STATUS_TERDAFTAR, self::STATUS_REVIU_DOKUMEN, self::STATUS_MENUNGGU_APPROVAL_PPK], true)
+        ) {
+            return $maxPutaran + 1;
+        }
+
+        return max(1, $maxPutaran);
     }
 
     /**

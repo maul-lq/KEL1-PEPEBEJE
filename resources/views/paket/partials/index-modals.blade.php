@@ -10,7 +10,8 @@
   Partial Kumpulan Modal Interaktif Daftar Paket (`paket.index`).
 
   Tujuan: mengisolasi markup form modal (`modal-split-jenis`, `modal-reassign-ppk`,
-          `modal-belanja-langsung`) agar tidak membebani pembacaan tabel utama.
+          `modal-belanja-langsung`) sekaligus membuka ulang modal terkait secara otomatis
+          ketika terjadi kegagalan validasi server maupun navigasi langsung dari detail paket.
   Parameter:
     - `$permohonanDisetujui` (Collection<PermohonanPengadaan>) : pilihan surat induk pemecahan jenis.
     - `$paketList` (LengthAwarePaginator<PaketPengadaan>) : daftar paket untuk modal alih tugas PPK.
@@ -19,116 +20,91 @@
   Nilai kembali: Blok HTML tiga komponen `<x-modal>` di dalam ruang lingkup `paketIndexPage`.
   Contoh pemanggilan: `@include('paket.partials.index-modals')`
 --}}
+@php
+    // membuka kembali modal yang baru saja gagal validasi agar pengguna langsung melihat letak kesalahan per kolom.
+    $openSplitModal = (bool) old('from_modal_split_jenis')
+        || $errors->hasAny(['nomor_surat_induk', 'estimasi_total_pagu', 'alasan_pemecahan', 'items']);
+    $openReassignModal = (bool) old('from_modal_reassign_ppk')
+        || $errors->hasAny(['id_user_ppk_baru', 'alasan_pengalihan']);
+    $openBelanjaModal = (bool) old('from_modal_belanja_langsung')
+        || $errors->hasAny(['nomor_kwitansi_belanja', 'file_kwitansi_belanja', 'file_dokumen_legalitas', 'nominal_harga_akhir'])
+        || (request('action') === 'belanja-langsung' && request()->filled('selected'));
+@endphp
+
     {{-- Modal: Pecah Jenis Pengadaan --}}
-    <x-modal id="modal-split-jenis" title="Pecah Jenis Pengadaan" subtitle="Pisahkan usulan berdasarkan Barang, Jasa, atau Konstruksi" maxWidth="2xl">
-        <form action="{{ route('paket.split-jenis') }}" method="POST" class="space-y-4">
-            @csrf
-
-            <div>
-                <label for="modal_nomor_surat_induk" class="block text-xs font-bold text-slate-700 mb-1">
-                    Pilih Surat Permohonan Induk <span class="text-rose-500">*</span>
-                </label>
-                <select id="modal_nomor_surat_induk" name="nomor_surat_induk" required class="w-full h-10 rounded-xl border border-slate-200 bg-white px-3 text-xs text-slate-800 focus:border-[#0969da] focus:ring-2 focus:ring-[#0969da]/20">
-                    <option value="">-- Pilih Berkas Permohonan Induk Disetujui --</option>
-                    @foreach($permohonanDisetujui as $p)
-                        <option value="{{ $p->nomor_surat }}">
-                            [{{ $p->nomor_surat }}] {{ $p->perihal }} (Pagu: Rp {{ number_format($p->anggaran_diajukan ?? $p->estimasi_total_pagu, 0, ',', '.') }})
-                        </option>
-                    @endforeach
-                </select>
-            </div>
-
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                    <label for="modal_nomor_surat_baru" class="block text-xs font-bold text-slate-700 mb-1">
-                        Nomor Surat Baru <span class="text-rose-500">*</span>
-                    </label>
-                    <input type="text" id="modal_nomor_surat_baru" name="nomor_surat_baru" required placeholder="Contoh: 123/PNJ/2026.PBJ.1" class="w-full h-10 rounded-xl border border-slate-200 bg-white px-3 text-xs text-slate-800 font-mono focus:border-[#0969da] focus:ring-2 focus:ring-[#0969da]/20">
-                </div>
-
-                <div>
-                    <label for="modal_jenis_pengadaan_split" class="block text-xs font-bold text-slate-700 mb-1">
-                        Jenis Pengadaan Pecahan <span class="text-rose-500">*</span>
-                    </label>
-                    <select id="modal_jenis_pengadaan_split" name="jenis_pengadaan_split" required class="w-full h-10 rounded-xl border border-slate-200 bg-white px-3 text-xs text-slate-800 focus:border-[#0969da] focus:ring-2 focus:ring-[#0969da]/20">
-                        <option value="barang">Pengadaan Barang</option>
-                        <option value="jasa">Pengadaan Jasa Lainnya</option>
-                        <option value="konstruksi">Pekerjaan Konstruksi</option>
-                        <option value="jasa_konsultansi">Jasa Konsultansi</option>
-                    </select>
-                </div>
-            </div>
-
-            <div>
-                <label for="modal_judul_pengadaan" class="block text-xs font-bold text-slate-700 mb-1">
-                    Judul Pengadaan Paket Hasil Pemecahan <span class="text-rose-500">*</span>
-                </label>
-                <input type="text" id="modal_judul_pengadaan" name="judul_pengadaan" required placeholder="Contoh: Pengadaan Komputer Server AI (Pecahan Barang)" class="w-full h-10 rounded-xl border border-slate-200 bg-white px-3 text-xs text-slate-800 focus:border-[#0969da] focus:ring-2 focus:ring-[#0969da]/20">
-            </div>
-
-            <div>
-                <label for="modal_estimasi_total_pagu" class="block text-xs font-bold text-slate-700 mb-1">
-                    Nominal Pagu Pecahan (Rupiah) <span class="text-rose-500">*</span>
-                </label>
-                <input type="number" id="modal_estimasi_total_pagu" name="estimasi_total_pagu" step="0.01" min="1" required placeholder="Contoh: 45000000" class="w-full h-10 rounded-xl border border-slate-200 bg-white px-3 text-xs text-slate-800 font-mono focus:border-[#0969da] focus:ring-2 focus:ring-[#0969da]/20">
-            </div>
-
-            <div>
-                <label for="modal_alasan_pemecahan" class="block text-xs font-bold text-slate-700 mb-1">
-                    Alasan Pemecahan Jenis Pengadaan <span class="text-rose-500">*</span>
-                </label>
-                <textarea id="modal_alasan_pemecahan" name="alasan_pemecahan" rows="3" required placeholder="Jelaskan kebutuhan pemisahan jenis pengadaan (misal: pemisahan belanja modal komputer server dan belanja jasa instalasi jaringan)..." class="w-full rounded-xl border border-slate-200 bg-white p-3 text-xs text-slate-800 focus:border-[#0969da] focus:ring-2 focus:ring-[#0969da]/20"></textarea>
-            </div>
-
-            <div class="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-100">
-                <button type="button" @click="$dispatch('close-modal', 'modal-split-jenis')" class="px-4 py-2 rounded-xl border border-slate-200 bg-white text-xs font-semibold text-slate-600 hover:bg-slate-50 transition">
-                    Batal
-                </button>
-                <button type="submit" class="px-5 py-2 rounded-xl bg-[#0969da] text-xs font-bold text-white hover:bg-blue-700 shadow-sm transition">
-                    Proses Pemecahan Berkas
-                </button>
-            </div>
-        </form>
+    <x-modal id="modal-split-jenis" :show="$openSplitModal" title="Pecah Jenis Pengadaan" subtitle="Pisahkan usulan menjadi beberapa sub-berkas berdasarkan jenis pengadaan" maxWidth="3xl">
+        @include('paket.partials.split-jenis-form', [
+            'isModal' => true,
+            'idPrefix' => 'modal_split',
+        ])
     </x-modal>
 
     {{-- Modal: Alih Tugas Penugasan PPK --}}
-    <x-modal id="modal-reassign-ppk" title="Alih Tugas Penugasan PPK" subtitle="Pengalihan paket pengadaan ke PPK pengganti" maxWidth="lg">
+    <x-modal id="modal-reassign-ppk" :show="$openReassignModal" title="Alih Tugas Penugasan PPK" subtitle="Pengalihan paket pengadaan ke PPK pengganti" maxWidth="lg">
         <form action="{{ route('paket.reassign-ppk') }}" method="POST" class="space-y-4">
             @csrf
+            <input type="hidden" name="from_modal_reassign_ppk" value="1">
 
             <div>
                 <label for="modal_kode_paket" class="block text-xs font-bold text-slate-700 mb-1">
                     Pilih Paket Pengadaan <span class="text-rose-500">*</span>
                 </label>
-                <select id="modal_kode_paket" name="kode_paket" x-model="selectedPaket" required class="w-full h-10 rounded-xl border border-slate-200 bg-white px-3 text-xs text-slate-800 font-mono focus:border-[#0969da] focus:ring-2 focus:ring-[#0969da]/20">
+                <select
+                    id="modal_kode_paket"
+                    name="kode_paket"
+                    x-model="selectedPaket"
+                    required
+                    class="w-full h-10 rounded-xl border {{ $errors->has('kode_paket') ? 'border-rose-400 bg-rose-50/40' : 'border-slate-200 bg-white' }} px-3 text-xs text-slate-800 font-mono focus:border-[#0969da] focus:ring-2 focus:ring-[#0969da]/20"
+                >
                     <option value="">-- Pilih Paket Pengadaan --</option>
                     @foreach($paketList as $pkt)
-                        <option value="{{ $pkt->nomor_paket }}">
+                        <option value="{{ $pkt->nomor_paket }}" {{ old('kode_paket') === $pkt->nomor_paket ? 'selected' : '' }}>
                             [{{ $pkt->kode_paket ?? $pkt->nomor_paket }}] {{ $pkt->nama_paket }} (PPK saat ini: {{ $pkt->ppkUser->nama ?? 'Belum Ditugaskan' }})
                         </option>
                     @endforeach
                 </select>
+                @error('kode_paket')
+                    <p class="text-[11px] text-rose-600 mt-1 font-medium">{{ $message }}</p>
+                @enderror
             </div>
 
             <div>
                 <label for="modal_id_user_ppk_baru" class="block text-xs font-bold text-slate-700 mb-1">
                     Pilih Akun PPK Pengganti <span class="text-rose-500">*</span>
                 </label>
-                <select id="modal_id_user_ppk_baru" name="id_user_ppk_baru" required class="w-full h-10 rounded-xl border border-slate-200 bg-white px-3 text-xs text-slate-800 focus:border-[#0969da] focus:ring-2 focus:ring-[#0969da]/20">
+                <select
+                    id="modal_id_user_ppk_baru"
+                    name="id_user_ppk_baru"
+                    required
+                    class="w-full h-10 rounded-xl border {{ $errors->has('id_user_ppk_baru') ? 'border-rose-400 bg-rose-50/40' : 'border-slate-200 bg-white' }} px-3 text-xs text-slate-800 focus:border-[#0969da] focus:ring-2 focus:ring-[#0969da]/20"
+                >
                     <option value="">-- Pilih PPK Aktif --</option>
                     @foreach($ppkUsers as $ppk)
-                        <option value="{{ $ppk->id_user }}">
+                        <option value="{{ $ppk->id_user }}" {{ (string) old('id_user_ppk_baru') === (string) $ppk->id_user ? 'selected' : '' }}>
                             {{ $ppk->nama }} &bull; {{ $ppk->jabatan ?? 'Pejabat Pembuat Komitmen' }}
                         </option>
                     @endforeach
                 </select>
+                @error('id_user_ppk_baru')
+                    <p class="text-[11px] text-rose-600 mt-1 font-medium">{{ $message }}</p>
+                @enderror
             </div>
 
             <div>
                 <label for="modal_alasan_pengalihan" class="block text-xs font-bold text-slate-700 mb-1">
                     Alasan Perubahan / Alih Tugas Penugasan PPK <span class="text-rose-500">*</span>
                 </label>
-                <textarea id="modal_alasan_pengalihan" name="alasan_pengalihan" rows="3" required placeholder="Tuliskan alasan resmi alih tugas (misal: rotasi tugas dinas, beban kerja paket, atau penugasan surat perintah pimpinan)..." class="w-full rounded-xl border border-slate-200 bg-white p-3 text-xs text-slate-800 focus:border-[#0969da] focus:ring-2 focus:ring-[#0969da]/20"></textarea>
+                <textarea
+                    id="modal_alasan_pengalihan"
+                    name="alasan_pengalihan"
+                    rows="3"
+                    required
+                    placeholder="Tuliskan alasan resmi alih tugas (misal: rotasi tugas dinas, beban kerja paket, atau penugasan surat perintah pimpinan)..."
+                    class="w-full rounded-xl border {{ $errors->has('alasan_pengalihan') ? 'border-rose-400 bg-rose-50/40' : 'border-slate-200 bg-white' }} p-3 text-xs text-slate-800 focus:border-[#0969da] focus:ring-2 focus:ring-[#0969da]/20"
+                >{{ old('alasan_pengalihan') }}</textarea>
+                @error('alasan_pengalihan')
+                    <p class="text-[11px] text-rose-600 mt-1 font-medium">{{ $message }}</p>
+                @enderror
             </div>
 
             <div class="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-100">
@@ -143,16 +119,33 @@
     </x-modal>
 
     {{-- Modal: Belanja Langsung <= 50jt (PPBJ) --}}
-    <x-modal id="modal-belanja-langsung" title=" Belanja Langsung" subtitle="Pembelian langsung dengan bukti kwitansi tanpa kontrak kerja" maxWidth="lg">
+    <x-modal id="modal-belanja-langsung" :show="$openBelanjaModal" title="Eksekusi Belanja Langsung" subtitle="Pembelian langsung dengan bukti kwitansi tanpa kontrak kerja" maxWidth="lg">
         <form action="{{ route('paket.belanja-langsung') }}" method="POST" enctype="multipart/form-data" class="space-y-4">
             @csrf
+            <input type="hidden" name="from_modal_belanja_langsung" value="1">
             <input type="hidden" name="nomor_paket" x-model="selectedPaket">
+
+            @error('nomor_paket')
+                <div class="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-medium">
+                    {{ $message }}
+                </div>
+            @enderror
 
             <div>
                 <label for="modal_nomor_kwitansi" class="block text-xs font-bold text-slate-700 mb-1">
                     Nomor Kwitansi Pembelian Langsung <span class="text-rose-500">*</span>
                 </label>
-                <input type="text" id="modal_nomor_kwitansi" name="nomor_kwitansi_belanja" required value="KWT/PL/{{ date('Ymd') }}/{{ rand(100, 999) }}" class="w-full h-10 rounded-xl border border-slate-200 bg-white px-3 text-xs text-slate-800 font-mono focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20">
+                <input
+                    type="text"
+                    id="modal_nomor_kwitansi"
+                    name="nomor_kwitansi_belanja"
+                    required
+                    value="{{ old('from_modal_belanja_langsung') ? old('nomor_kwitansi_belanja') : ('KWT/PL/' . date('Ymd') . '/' . rand(100, 999)) }}"
+                    class="w-full h-10 rounded-xl border {{ $errors->has('nomor_kwitansi_belanja') ? 'border-rose-400 bg-rose-50/40' : 'border-slate-200 bg-white' }} px-3 text-xs text-slate-800 font-mono focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20"
+                >
+                @error('nomor_kwitansi_belanja')
+                    <p class="text-[11px] text-rose-600 mt-1 font-medium">{{ $message }}</p>
+                @enderror
             </div>
 
             <div>
@@ -160,7 +153,20 @@
                     Nominal Harga Akhir Realisasi (Rupiah)
                 </label>
                 {{-- mempertahankan batas atas HTML `max="50000000"` karena jalur belanja langsung dilarang melewati ambang Rp 50 juta. --}}
-                <input type="number" id="modal_nominal_harga_akhir" name="nominal_harga_akhir" step="0.01" min="1" max="50000000" placeholder="Kosongkan jika sama dengan perkiraan harga" class="w-full h-10 rounded-xl border border-slate-200 bg-white px-3 text-xs text-slate-800 font-mono focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20">
+                <input
+                    type="number"
+                    id="modal_nominal_harga_akhir"
+                    name="nominal_harga_akhir"
+                    value="{{ old('nominal_harga_akhir') }}"
+                    step="0.01"
+                    min="1"
+                    max="50000000"
+                    placeholder="Kosongkan jika sama dengan perkiraan harga"
+                    class="w-full h-10 rounded-xl border {{ $errors->has('nominal_harga_akhir') ? 'border-rose-400 bg-rose-50/40' : 'border-slate-200 bg-white' }} px-3 text-xs text-slate-800 font-mono focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20"
+                >
+                @error('nominal_harga_akhir')
+                    <p class="text-[11px] text-rose-600 mt-1 font-medium">{{ $message }}</p>
+                @enderror
                 <p class="text-[11px] text-slate-500 mt-1">
                     Maksimal Rp 50.000.000 dan tidak melebihi Perkiraan Harga paket; selisih hemat otomatis dikembalikan ke pos anggaran.
                 </p>
@@ -175,6 +181,7 @@
                         type="text"
                         id="modal_nama_vendor_bl"
                         name="nama_vendor"
+                        value="{{ old('nama_vendor') }}"
                         list="bl-vendor-list"
                         placeholder="Contoh: Toko Buku &amp; ATK Mitra Kampus"
                         class="w-full h-10 rounded-xl border border-slate-200 bg-white px-3 text-xs text-slate-800 focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20"
@@ -197,6 +204,9 @@
                         accept=".pdf,image/*"
                         class="w-full text-xs text-slate-600 file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-teal-50 file:text-teal-700"
                     />
+                    @error('file_dokumen_legalitas')
+                        <p class="text-[11px] text-rose-600 mt-1 font-medium">{{ $message }}</p>
+                    @enderror
                 </div>
             </div>
 
@@ -204,14 +214,29 @@
                 <label for="modal_jadwal_pengiriman_bl" class="block text-xs font-bold text-slate-700 mb-1">
                     Target Tanggal Pengiriman Barang / Jasa
                 </label>
-                <input type="date" id="modal_jadwal_pengiriman_bl" name="jadwal_pengiriman" value="{{ date('Y-m-d', strtotime('+7 days')) }}" class="w-full h-10 rounded-xl border border-slate-200 bg-white px-3 text-xs text-slate-800 focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20">
+                <input
+                    type="date"
+                    id="modal_jadwal_pengiriman_bl"
+                    name="jadwal_pengiriman"
+                    value="{{ old('jadwal_pengiriman', date('Y-m-d', strtotime('+7 days'))) }}"
+                    class="w-full h-10 rounded-xl border border-slate-200 bg-white px-3 text-xs text-slate-800 focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20"
+                >
             </div>
 
             <div>
                 <label for="modal_file_kwitansi" class="block text-xs font-bold text-slate-700 mb-1">
                     Unggah Berkas Kwitansi / Nota Pembelian (PDF/Gambar)
                 </label>
-                <input type="file" id="modal_file_kwitansi" name="file_kwitansi_belanja" accept=".pdf,image/*" class="w-full text-xs text-slate-600 file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-teal-50 file:text-teal-700">
+                <input
+                    type="file"
+                    id="modal_file_kwitansi"
+                    name="file_kwitansi_belanja"
+                    accept=".pdf,image/*"
+                    class="w-full text-xs text-slate-600 file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-teal-50 file:text-teal-700"
+                >
+                @error('file_kwitansi_belanja')
+                    <p class="text-[11px] text-rose-600 mt-1 font-medium">{{ $message }}</p>
+                @enderror
             </div>
 
             <div class="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-100">
@@ -219,7 +244,7 @@
                     Batal
                 </button>
                 <button type="submit" class="px-5 py-2 rounded-xl bg-teal-600 text-xs font-bold text-white hover:bg-teal-700 shadow-sm transition">
-                    Simpan Belanja Langsung
+                    Simpan Bukti Belanja
                 </button>
             </div>
         </form>

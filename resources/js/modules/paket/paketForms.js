@@ -275,8 +275,9 @@ export function paketIndexPage() {
          * Contoh pemanggilan: Dipanggil otomatis oleh Alpine saat halaman `paket.index` dimuat.
          */
         init() {
+            const initialDataset = this.$el?.dataset?.selectedPaket || '';
             const params = new URLSearchParams(window.location.search);
-            const selected = params.get('selected');
+            const selected = initialDataset || params.get('selected');
             if (selected) {
                 this.selectedPaket = selected;
             }

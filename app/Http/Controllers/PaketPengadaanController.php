@@ -10,7 +10,6 @@
 
 namespace App\Http\Controllers;
 
-use App\Models\PermohonanPengadaan;
 use App\Services\Paket\ManagePaketWorkflowActionsService;
 use App\Services\Paket\QueryPaketPengadaanService;
 use App\Services\Paket\StoreAndUpdatePaketService;
@@ -356,9 +355,7 @@ class PaketPengadaanController extends Controller
             abort(403, 'Akses Ditolak: Anda tidak memiliki izin memecah usulan berdasarkan jenis pengadaan.');
         }
 
-        $permohonanDisetujui = PermohonanPengadaan::where('status_permohonan', PermohonanPengadaan::STATUS_DISETUJUI)->get();
-
-        return view('paket.split_jenis', compact('permohonanDisetujui'));
+        return view('paket.split_jenis', $this->queryService->splitJenisViewData());
     }
 
     /**

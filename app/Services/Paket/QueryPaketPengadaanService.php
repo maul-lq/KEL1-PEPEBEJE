@@ -107,6 +107,7 @@ class QueryPaketPengadaanService
                     PermohonanPengadaan::STATUS_DISETUJUI,
                     PermohonanPengadaan::STATUS_DIPROSES_PPBJ,
                 ])
+                ->where('estimasi_total_pagu', '>', 0)
                 ->whereDoesntHave('paketPengadaan')
                 ->latest('tanggal_pengajuan')
                 ->get()
@@ -152,6 +153,8 @@ class QueryPaketPengadaanService
                 PermohonanPengadaan::STATUS_DISETUJUI,
                 PermohonanPengadaan::STATUS_DIPROSES_PPBJ,
             ])
+            ->where('estimasi_total_pagu', '>', 0)
+            ->whereDoesntHave('paketPengadaan')
             ->get();
 
         $ppkUsers = User::eligibleForPpk()->get();
@@ -242,6 +245,31 @@ class QueryPaketPengadaanService
         $ppkUsers = User::eligibleForPpk()->get();
 
         return compact('paketList', 'ppkUsers');
+    }
+
+    /**
+     * Menyiapkan daftar surat permohonan induk yang telah disetujui dan belum dipaketkan untuk halaman split jenis.
+     *
+     * @return array<string, mixed> Array `permohonanDisetujui`.
+     *
+     * Contoh pemanggilan:
+     * `$data = $queryService->splitJenisViewData();`
+     */
+    public function splitJenisViewData(): array
+    {
+        $this->syncAllPermohonanDisetujuiParalel();
+
+        $permohonanDisetujui = PermohonanPengadaan::with(['unit', 'anggaranMak'])
+            ->whereIn('status_permohonan', [
+                PermohonanPengadaan::STATUS_DISETUJUI,
+                PermohonanPengadaan::STATUS_DIPROSES_PPBJ,
+            ])
+            ->where('estimasi_total_pagu', '>', 0)
+            ->whereDoesntHave('paketPengadaan')
+            ->latest('tanggal_pengajuan')
+            ->get();
+
+        return compact('permohonanDisetujui');
     }
 
     /**

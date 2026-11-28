@@ -49,6 +49,9 @@
                     <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200">
                         Status: Perlu Perbaikan
                     </span>
+                    <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-bold bg-blue-50 text-[#0969da] border border-blue-200 font-mono">
+                        Putaran Reviu #{{ ($paket->reviuDokumen->max('putaran_ke') ?? 0) + 1 }}
+                    </span>
                     <span class="text-xs text-slate-400 font-mono">{{ $paket->nomor_paket }}</span>
                 </div>
                 <h1 class="text-2xl font-bold text-[#213153] mt-2">Penyusunan Ulang Dokumen Pengadaan</h1>
@@ -97,8 +100,19 @@
         </div>
     @endif
 
+    @if($errors->any())
+        <div class="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs">
+            <p class="font-bold mb-1">Perhatian: Terjadi kesalahan validasi data perbaikan:</p>
+            <ul class="list-disc list-inside space-y-0.5">
+                @foreach($errors->all() as $err)
+                    <li>{{ $err }}</li>
+                @endforeach
+            </ul>
+        </div>
+    @endif
+
     {{-- 3. Form Perbaikan Dokumen Pengadaan --}}
-    <form action="{{ route('paket.update', $paket->nomor_paket) }}" method="POST" class="space-y-6">
+    <form action="{{ route('paket.update', $paket->nomor_paket) }}" method="POST" enctype="multipart/form-data" class="space-y-6">
         @csrf
         @method('PUT')
 
@@ -194,8 +208,8 @@
                                 name="nilai_hps"
                                 x-model="hps"
                                 @input="syncMetodeWithRouting()"
-                                min="1000"
-                                step="1000"
+                                min="1"
+                                step="0.01"
                                 required
                                 class="w-full h-11 pl-9 pr-3 rounded-xl border border-slate-200 text-xs font-mono font-bold text-slate-800 focus:border-[#0969da] focus:ring-2 focus:ring-[#0969da]/20"
                             >
@@ -289,6 +303,31 @@
                                 <option value="{{ $v->nama_vendor }}"></option>
                             @endforeach
                         </datalist>
+                    </div>
+
+                    {{-- Unggah Revisi Dokumen Pengadaan --}}
+                    <div>
+                        <label for="file_dokumen_pengadaan" class="block text-xs font-bold text-slate-700 mb-1">
+                            Unggah Revisi Dokumen Pengadaan / Spesifikasi (PDF/Gambar)
+                        </label>
+                        @if($paket->file_dokumen_pengadaan)
+                            <div class="mb-2 text-[11px] text-slate-600 flex items-center gap-2">
+                                <span>Berkas saat ini:</span>
+                                <a href="{{ asset('storage/' . $paket->file_dokumen_pengadaan) }}" target="_blank" class="font-bold text-[#0969da] hover:underline font-mono">
+                                    {{ basename($paket->file_dokumen_pengadaan) }}
+                                </a>
+                            </div>
+                        @endif
+                        <input
+                            type="file"
+                            id="file_dokumen_pengadaan"
+                            name="file_dokumen_pengadaan"
+                            accept=".pdf,.jpg,.jpeg,.png,image/*"
+                            class="w-full text-xs text-slate-600 rounded-xl border border-slate-200 bg-white p-2 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-[#0969da] hover:file:bg-blue-100"
+                        >
+                        @error('file_dokumen_pengadaan')
+                            <p class="text-[11px] text-rose-500 mt-1">{{ $message }}</p>
+                        @enderror
                     </div>
 
                     {{-- Catatan Perbaikan Unit Pengadaan --}}
