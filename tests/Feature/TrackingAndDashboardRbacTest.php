@@ -1732,3 +1732,54 @@ it('displays validation warning on /profil when uploaded foto_profil exceeds 204
         ->assertSee('The foto profil field must not be greater than 2048 kilobytes.')
         ->assertSee('data-edit-modal-open="0"', false);
 });
+
+it('rejects duplicate kode_mak on /verifikasi/perencanaan/mak/store and renders validation error with modal reopened', function (): void {
+    $perencanaan = User::where('username', 'perencanaan')->firstOrFail();
+
+    AnggaranMAK::create([
+        'kode_mak' => '521211.TIK.2026',
+        'uraian_mak' => 'Belanja Bahan Operasional TIK',
+        'sumber_dana' => 'BOPTN',
+        'tahun_anggaran' => 2026,
+        'pagu_anggaran' => 200000000,
+        'sisa_pagu_mak' => 200000000,
+        'is_locked' => false,
+    ]);
+
+    $response = $this->actingAs($perencanaan)
+        ->from(route('verifikasi.perencanaan'))
+        ->post(route('verifikasi.perencanaan.mak.store'), [
+            'from_tambah_mak_modal' => '1',
+            'kode_mak' => '521211.TIK.2026',
+            'sumber_dana' => 'PNBP',
+            'uraian_mak' => 'Duplikat Pos Anggaran TIK',
+            'tahun_anggaran' => 2026,
+            'pagu_anggaran' => 150000000,
+            'catatan_mak' => 'Uji duplikat kode MAK',
+        ]);
+
+    $response->assertRedirect(route('verifikasi.perencanaan'))
+        ->assertSessionHasErrors([
+            'kode_mak' => 'The kode mak has already been taken.',
+        ]);
+
+    expect(AnggaranMAK::where('kode_mak', '521211.TIK.2026')->count())->toBe(1);
+
+    $this->actingAs($perencanaan)
+        ->followingRedirects()
+        ->from(route('verifikasi.perencanaan'))
+        ->post(route('verifikasi.perencanaan.mak.store'), [
+            'from_tambah_mak_modal' => '1',
+            'kode_mak' => '521211.TIK.2026',
+            'sumber_dana' => 'PNBP',
+            'uraian_mak' => 'Duplikat Pos Anggaran TIK',
+            'tahun_anggaran' => 2026,
+            'pagu_anggaran' => 150000000,
+            'catatan_mak' => 'Uji duplikat kode MAK',
+        ])
+        ->assertOk()
+        ->assertSee('The kode mak has already been taken.')
+        ->assertSee('Duplikat Pos Anggaran TIK')
+        ->assertSee('id="modal-tambah-mak"', false)
+        ->assertSee('data-show="1"', false);
+});

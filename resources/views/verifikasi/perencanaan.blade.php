@@ -25,6 +25,16 @@
 <div class="mx-auto max-w-[1650px] space-y-8">
 
     <!-- 1. HEADER HALAMAN & ROLE PILL (Figma 565:17450) -->
+    @if($errors->any())
+        <div class="rounded-xl border border-rose-200 bg-rose-50 p-4 text-rose-800 shadow-xs">
+            <ul class="list-disc list-inside space-y-1 text-xs font-medium">
+                @foreach($errors->all() as $errorMessage)
+                    <li>{{ $errorMessage }}</li>
+                @endforeach
+            </ul>
+        </div>
+    @endif
+
     <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
             <div class="flex items-center gap-2.5">
@@ -739,61 +749,84 @@
     </div>
 
     <!-- 7. MODAL TAMBAH REKENING MAK DIPA BARU -->
-    <x-modal id="modal-tambah-mak" title="Tambah Pos Anggaran" subtitle="Pendaftaran pos anggaran baru Kampus PNJ" maxWidth="2xl">
+    <x-modal id="modal-tambah-mak"
+             title="Tambah Pos Anggaran"
+             subtitle="Pendaftaran pos anggaran baru Kampus PNJ"
+             maxWidth="2xl"
+             :show="old('from_tambah_mak_modal') === '1' || $errors->hasAny(['kode_mak', 'uraian_mak', 'pagu_anggaran', 'sumber_dana', 'tahun_anggaran', 'catatan_mak'])">
         <form action="{{ route('verifikasi.perencanaan.mak.store') }}" method="POST" class="space-y-4">
             @csrf
+            <input type="hidden" name="from_tambah_mak_modal" value="1">
 
             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div class="space-y-1">
                     <label class="text-xs font-bold text-slate-700">Kode Pos Anggaran <span class="text-rose-500">*</span></label>
                     <input type="text" 
                            name="kode_mak" 
+                           value="{{ old('from_tambah_mak_modal') === '1' ? old('kode_mak') : '' }}"
                            required 
                            placeholder="Contoh: MAK-TIK-2026-004 atau 023.17.WA.521211"
-                           class="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2 text-xs font-mono font-medium focus:border-[#0969da] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0969da]/20">
+                           class="w-full rounded-xl border {{ $errors->has('kode_mak') ? 'border-rose-400 bg-rose-50/40' : 'border-slate-200 bg-slate-50/50' }} px-3.5 py-2 text-xs font-mono font-medium focus:border-[#0969da] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0969da]/20">
+                    @error('kode_mak')
+                        <p class="mt-1 text-xs font-medium text-rose-600">{{ $message }}</p>
+                    @enderror
                 </div>
 
                 <div class="space-y-1">
                     <label class="text-xs font-bold text-slate-700">Sumber Dana <span class="text-rose-500">*</span></label>
                     <select name="sumber_dana" 
                             required 
-                            class="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2 text-xs font-medium focus:border-[#0969da] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0969da]/20">
-                        <option value="BOPTN">Dana BOPTN</option>
-                        <option value="PNBP">Dana Mandiri Kampus (PNBP)</option>
-                        <option value="Rupiah Murni">Rupiah Murni (APBN)</option>
-                        <option value="Hibah / Kerjasama">Hibah / Kerjasama</option>
+                            class="w-full rounded-xl border {{ $errors->has('sumber_dana') ? 'border-rose-400 bg-rose-50/40' : 'border-slate-200 bg-slate-50/50' }} px-3.5 py-2 text-xs font-medium focus:border-[#0969da] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0969da]/20">
+                        <option value="BOPTN" {{ old('sumber_dana') === 'BOPTN' ? 'selected' : '' }}>Dana BOPTN</option>
+                        <option value="PNBP" {{ old('sumber_dana') === 'PNBP' ? 'selected' : '' }}>Dana Mandiri Kampus (PNBP)</option>
+                        <option value="Rupiah Murni" {{ old('sumber_dana') === 'Rupiah Murni' ? 'selected' : '' }}>Rupiah Murni (APBN)</option>
+                        <option value="Hibah / Kerjasama" {{ old('sumber_dana') === 'Hibah / Kerjasama' ? 'selected' : '' }}>Hibah / Kerjasama</option>
                     </select>
+                    @error('sumber_dana')
+                        <p class="mt-1 text-xs font-medium text-rose-600">{{ $message }}</p>
+                    @enderror
                 </div>
 
                 <div class="space-y-1 md:col-span-2">
                     <label class="text-xs font-bold text-slate-700">Uraian Kegiatan <span class="text-rose-500">*</span></label>
                     <input type="text" 
                            name="uraian_mak" 
+                           value="{{ old('uraian_mak') }}"
                            required 
                            placeholder="Contoh: Belanja Bahan Penunjang Laboratorium Komputer dan Cloud AI"
-                           class="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2 text-xs font-medium focus:border-[#0969da] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0969da]/20">
+                           class="w-full rounded-xl border {{ $errors->has('uraian_mak') ? 'border-rose-400 bg-rose-50/40' : 'border-slate-200 bg-slate-50/50' }} px-3.5 py-2 text-xs font-medium focus:border-[#0969da] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0969da]/20">
+                    @error('uraian_mak')
+                        <p class="mt-1 text-xs font-medium text-rose-600">{{ $message }}</p>
+                    @enderror
                 </div>
 
                 <div class="space-y-1">
                     <label class="text-xs font-bold text-slate-700">Tahun Anggaran <span class="text-rose-500">*</span></label>
                     <input type="number" 
                            name="tahun_anggaran" 
-                           value="{{ date('Y') }}" 
+                           value="{{ old('tahun_anggaran', date('Y')) }}" 
                            min="2020" 
                            max="2035" 
                            required
-                           class="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2 text-xs font-mono font-medium focus:border-[#0969da] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0969da]/20">
+                           class="w-full rounded-xl border {{ $errors->has('tahun_anggaran') ? 'border-rose-400 bg-rose-50/40' : 'border-slate-200 bg-slate-50/50' }} px-3.5 py-2 text-xs font-mono font-medium focus:border-[#0969da] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0969da]/20">
+                    @error('tahun_anggaran')
+                        <p class="mt-1 text-xs font-medium text-rose-600">{{ $message }}</p>
+                    @enderror
                 </div>
 
                 <div class="space-y-1">
                     <label class="text-xs font-bold text-slate-700">Pagu Awal Anggaran (Rp) <span class="text-rose-500">*</span></label>
                     <input type="number" 
                            name="pagu_anggaran" 
+                           value="{{ old('pagu_anggaran') }}"
                            min="1" 
                            step="0.01" 
                            required 
                            placeholder="Contoh: 150000000"
-                           class="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2 text-xs font-mono font-medium focus:border-[#0969da] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0969da]/20">
+                           class="w-full rounded-xl border {{ $errors->has('pagu_anggaran') ? 'border-rose-400 bg-rose-50/40' : 'border-slate-200 bg-slate-50/50' }} px-3.5 py-2 text-xs font-mono font-medium focus:border-[#0969da] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0969da]/20">
+                    @error('pagu_anggaran')
+                        <p class="mt-1 text-xs font-medium text-rose-600">{{ $message }}</p>
+                    @enderror
                 </div>
 
                 <div class="space-y-1 md:col-span-2">
@@ -801,7 +834,7 @@
                     <textarea name="catatan_mak" 
                               rows="2" 
                               placeholder="Keterangan alokasi anggaran atau pos penunjang..."
-                              class="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2 text-xs font-medium focus:border-[#0969da] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0969da]/20"></textarea>
+                              class="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2 text-xs font-medium focus:border-[#0969da] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0969da]/20">{{ old('catatan_mak') }}</textarea>
                 </div>
             </div>
 
