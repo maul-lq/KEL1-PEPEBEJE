@@ -225,6 +225,7 @@
                         </div>
 
                         <!-- Form Alokasi MAK (POST /verifikasi/perencanaan/mak) with Live Pagu Calculation -->
+                        @if(Auth::user()?->hasPermission('anggaran.mak_alokasi'))
                         <form action="{{ route('verifikasi.perencanaan.mak') }}" 
                               method="POST" 
                               x-data="verifikasiMakForm"
@@ -375,6 +376,11 @@
                                 </button>
                             </div>
                         </form>
+                        @else
+                            <div class="rounded-xl border border-blue-100 bg-blue-50/70 p-3.5 text-xs text-blue-900">
+                                Pemantauan antrean anggaran aktif. Penentuan pos anggaran dan pemilihan PPK dilakukan oleh pemegang izin alokasi anggaran.
+                            </div>
+                        @endif
 
                     </div>
                 @endforeach
@@ -382,11 +388,12 @@
         @endif
     </div>
 
-    <!-- 4b. SECTION 1B: DAFTAR USULAN YANG TELAH MEMILIKI MAK -->
-    <div class="rounded-2xl border border-slate-200/80 bg-white p-6 md:p-7 shadow-xs space-y-6" x-data="verifikasiMakList">
+    <!-- 4b. SECTION 1B: DAFTAR USULAN YANG TELAH MEMILIKI MAK (RIWAYAT TERKUNCI) -->
+    <div class="rounded-2xl border border-slate-200/80 bg-white p-6 md:p-7 shadow-xs space-y-6">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-slate-100">
             <div>
                 <h2 class="text-lg font-bold text-[#213153]">Usulan Sudah Memilih Pos Anggaran</h2>
+                <p class="text-xs text-slate-500 mt-0.5">Daftar usulan yang pos anggarannya sudah ditetapkan (perubahan terkunci kecuali usulan kembali melalui revisi).</p>
             </div>
             <span class="rounded-full bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800 self-start sm:self-auto">
                 {{ $permohonanSudahMak->count() }} usulan
@@ -406,16 +413,20 @@
                             <th class="px-4 py-3">Unit Pengusul</th>
                             <th class="px-4 py-3">Perihal Pengadaan</th>
                             <th class="px-4 py-3">Pos Anggaran</th>
+                            <th class="px-4 py-3">PPK Terpilih</th>
                             <th class="px-4 py-3 text-right">Nilai Alokasi</th>
                             <th class="px-4 py-3 text-center">Status</th>
-                            <th class="px-4 py-3 text-center">Aksi</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100">
                         @foreach($permohonanSudahMak as $sm)
                             <tr class="hover:bg-slate-50/50 transition-colors">
                                 <td class="px-4 py-3 font-mono font-bold text-[#0969da] whitespace-nowrap">
-                                    {{ $sm->nomor_surat }}
+                                    @if(Auth::user()?->hasPermission('permohonan.view_all'))
+                                        <a href="{{ route('permohonan.show', $sm->nomor_surat) }}" class="hover:underline">{{ $sm->nomor_surat }}</a>
+                                    @else
+                                        {{ $sm->nomor_surat }}
+                                    @endif
                                 </td>
                                 <td class="px-4 py-3 whitespace-nowrap text-slate-700">
                                     {{ $sm->unit->nama_unit ?? $sm->kode_unit }}
@@ -427,72 +438,14 @@
                                     <span class="font-mono font-bold text-indigo-700">[{{ $sm->kode_mak }}]</span>
                                     <div class="text-[11px] text-slate-500 truncate max-w-xs">{{ $sm->anggaranMak?->uraian_mak ?? '-' }}</div>
                                 </td>
+                                <td class="px-4 py-3 whitespace-nowrap text-slate-700 font-medium">
+                                    {{ $sm->ppkAwal?->nama ?? '-' }}
+                                </td>
                                 <td class="px-4 py-3 text-right font-mono font-bold text-emerald-700 whitespace-nowrap">
                                     Rp {{ number_format($sm->anggaran_diajukan ?? $sm->estimasi_total_pagu ?? 0, 0, ',', '.') }}
                                 </td>
                                 <td class="px-4 py-3 text-center whitespace-nowrap">
                                     <x-status-badge :status="$sm->status_permohonan ?? $sm->status" size="sm" />
-                                </td>
-                                <td class="px-4 py-3 text-center whitespace-nowrap">
-                                    <button type="button" 
-                                            @click="expandedSurat = (expandedSurat === '{{ $sm->nomor_surat }}' ? null : '{{ $sm->nomor_surat }}')"
-                                            class="inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-[11px] font-bold text-indigo-700 hover:bg-indigo-100 transition-colors cursor-pointer">
-                                        <svg class="size-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
-                                        <span x-text="expandedSurat === '{{ $sm->nomor_surat }}' ? 'Tutup' : 'Ubah Pos'"></span>
-                                    </button>
-                                </td>
-                            </tr>
-                            <tr x-show="expandedSurat === '{{ $sm->nomor_surat }}'" x-cloak class="bg-indigo-50/40">
-                                <td colspan="7" class="p-4 border-b border-indigo-100">
-                                    <form action="{{ route('verifikasi.perencanaan.mak') }}" method="POST" class="bg-white p-4 rounded-xl border border-indigo-200 space-y-4">
-                                        @csrf
-                                        <input type="hidden" name="nomor_surat" value="{{ $sm->nomor_surat }}">
-                                        <div class="flex items-center justify-between pb-2 border-b border-slate-100">
-                                            <h4 class="font-bold text-xs text-[#213153]">Penyesuaian Pos Anggaran (Nomor Surat: {{ $sm->nomor_surat }})</h4>
-                                            <span class="text-[11px] text-slate-500">Pagu saat ini: Rp {{ number_format($sm->anggaran_diajukan ?? $sm->estimasi_total_pagu ?? 0, 0, ',', '.') }}</span>
-                                        </div>
-                                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                            <div>
-                                                <label class="block text-xs font-bold text-slate-700 mb-1">Ganti Pos Anggaran <span class="text-rose-500">*</span></label>
-                                                <select name="kode_mak" required class="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-mono font-medium focus:border-[#0969da] focus:outline-none">
-                                                    @foreach($makList as $mak)
-                                                        <option value="{{ $mak->kode_mak }}" {{ $sm->kode_mak === $mak->kode_mak ? 'selected' : '' }} {{ $mak->is_locked ? 'disabled' : '' }}>
-                                                            [{{ $mak->kode_mak }}] {{ $mak->uraian_mak }} (Sisa: Rp {{ number_format($mak->sisa_pagu_mak, 0, ',', '.') }})
-                                                        </option>
-                                                    @endforeach
-                                                </select>
-                                            </div>
-                                            <div>
-                                                <label class="block text-xs font-bold text-slate-700 mb-1">Nominal Alokasi (Rp) <span class="text-rose-500">*</span></label>
-                                                <input type="number" name="nominal_alokasi" step="0.01" min="1" required value="{{ (float) ($sm->anggaran_diajukan ?? $sm->estimasi_total_pagu ?? 0) }}" class="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-mono font-medium focus:border-[#0969da] focus:outline-none">
-                                            </div>
-                                            <div>
-                                                <label class="block text-xs font-bold text-slate-700 mb-1">Pilih PPK Penerima Memo</label>
-                                                <select name="id_user_ppk_awal" class="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium focus:border-[#0969da] focus:outline-none">
-                                                    @foreach($ppkUsers ?? [] as $ppk)
-                                                        <option value="{{ $ppk->id_user }}" {{ (int) $sm->id_user_ppk_awal === (int) $ppk->id_user ? 'selected' : '' }}>
-                                                            {{ $ppk->nama }} ({{ $ppk->jabatan ?? 'PPK' }})
-                                                        </option>
-                                                    @endforeach
-                                                </select>
-                                            </div>
-                                            <div>
-                                                <label class="block text-xs font-bold text-slate-700 mb-1">Keputusan</label>
-                                                <select name="keputusan_anggaran" required class="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-emerald-700 focus:border-[#0969da] focus:outline-none">
-                                                    <option value="setuju">Setujui &amp; Simpan Pos Anggaran</option>
-                                                    <option value="tahan">Tahan Anggaran</option>
-                                                </select>
-                                            </div>
-                                            <div class="md:col-span-2">
-                                                <label class="block text-xs font-bold text-slate-700 mb-1">Catatan Penyesuaian Anggaran</label>
-                                                <input type="text" name="catatan_anggaran" placeholder="Alasan penyesuaian pos anggaran..." class="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs focus:border-[#0969da] focus:outline-none">
-                                            </div>
-                                        </div>
-                                        <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
-                                            <button type="button" @click="expandedSurat = null" class="px-4 py-2 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50">Batal</button>
-                                            <button type="submit" class="px-5 py-2 rounded-xl bg-indigo-600 text-xs font-bold text-white hover:bg-indigo-700 shadow-sm">Simpan Perubahan Anggaran</button>
-                                        </div>
-                                    </form>
                                 </td>
                             </tr>
                         @endforeach
@@ -503,6 +456,7 @@
     </div>
 
     <!-- 5. SECTION 2: FORM PEMOTONGAN / PEMECAHAN (SPLIT MAK) BERDASARKAN POS REKENING -->
+    @if(Auth::user()?->hasPermission('permohonan.split_mak'))
     <div class="rounded-2xl border border-slate-200/80 bg-white p-6 md:p-7 shadow-xs space-y-6"
          x-data="splitMakManager"
          data-config="{{ json_encode(['permohonanList' => $permohonanAntrean, 'makList' => $makList], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) }}">
@@ -663,6 +617,7 @@
         </form>
 
     </div>
+    @endif
 
     <!-- 6. SECTION 3: KATALOG MASTER REKENING MAK DIPA & MODAL TAMBAH MAK -->
     <div class="rounded-2xl border border-slate-200/80 bg-white p-6 md:p-7 shadow-xs space-y-6">
@@ -671,12 +626,14 @@
                 <h2 class="text-lg font-bold text-[#213153]">Daftar Pos Anggaran</h2>
             </div>
 
-            <button type="button" 
-                    @click="$dispatch('open-modal', 'modal-tambah-mak')"
-                    class="inline-flex items-center gap-2 rounded-xl bg-[#0969da] px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-blue-700 transition-all cursor-pointer self-start sm:self-auto">
-                <svg class="size-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
-                <span>+ Tambah Pos Anggaran</span>
-            </button>
+            @if(Auth::user()?->hasPermission('anggaran.mak_manage'))
+                <button type="button" 
+                        @click="$dispatch('open-modal', 'modal-tambah-mak')"
+                        class="inline-flex items-center gap-2 rounded-xl bg-[#0969da] px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-blue-700 transition-all cursor-pointer self-start sm:self-auto">
+                    <svg class="size-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/></svg>
+                    <span>+ Tambah Pos Anggaran</span>
+                </button>
+            @endif
         </div>
 
         <!-- Tabel Pos Anggaran -->
@@ -719,26 +676,30 @@
                                 @endif
                             </td>
                             <td class="px-4 py-3 text-center whitespace-nowrap">
-                                @if($mak->is_locked)
-                                    <form action="{{ route('verifikasi.perencanaan.mak.unlock', $mak->kode_mak) }}" method="POST" class="inline">
-                                        @csrf
-                                        <button type="submit" 
-                                                title="Buka Kunci Pos Anggaran"
-                                                class="inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-700 hover:bg-emerald-100 hover:border-emerald-400 transition-colors cursor-pointer">
-                                            <svg class="size-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 11V7a4 4 0 118 0m-4 8v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2z"/></svg>
-                                            <span>Buka Kunci</span>
-                                        </button>
-                                    </form>
+                                @if(Auth::user()?->hasPermission('anggaran.mak_lock'))
+                                    @if($mak->is_locked)
+                                        <form action="{{ route('verifikasi.perencanaan.mak.unlock', $mak->kode_mak) }}" method="POST" class="inline">
+                                            @csrf
+                                            <button type="submit" 
+                                                    title="Buka Kunci Pos Anggaran"
+                                                    class="inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-700 hover:bg-emerald-100 hover:border-emerald-400 transition-colors cursor-pointer">
+                                                <svg class="size-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 11V7a4 4 0 118 0m-4 8v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2z"/></svg>
+                                                <span>Buka Kunci</span>
+                                            </button>
+                                        </form>
+                                    @else
+                                        <form action="{{ route('verifikasi.perencanaan.mak.lock', $mak->kode_mak) }}" method="POST" class="inline">
+                                            @csrf
+                                            <button type="submit" 
+                                                    title="Kunci Pos Anggaran"
+                                                    class="inline-flex items-center gap-1 rounded-lg border border-rose-300 bg-rose-50 px-2.5 py-1 text-[11px] font-bold text-rose-700 hover:bg-rose-100 hover:border-rose-400 transition-colors cursor-pointer">
+                                                <svg class="size-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+                                                <span>Kunci</span>
+                                            </button>
+                                        </form>
+                                    @endif
                                 @else
-                                    <form action="{{ route('verifikasi.perencanaan.mak.lock', $mak->kode_mak) }}" method="POST" class="inline">
-                                        @csrf
-                                        <button type="submit" 
-                                                title="Kunci Pos Anggaran"
-                                                class="inline-flex items-center gap-1 rounded-lg border border-rose-300 bg-rose-50 px-2.5 py-1 text-[11px] font-bold text-rose-700 hover:bg-rose-100 hover:border-rose-400 transition-colors cursor-pointer">
-                                            <svg class="size-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
-                                            <span>Kunci</span>
-                                        </button>
-                                    </form>
+                                    <span class="text-slate-400">-</span>
                                 @endif
                             </td>
                         </tr>
@@ -749,6 +710,7 @@
     </div>
 
     <!-- 7. MODAL TAMBAH REKENING MAK DIPA BARU -->
+    @if(Auth::user()?->hasPermission('anggaran.mak_manage'))
     <x-modal id="modal-tambah-mak"
              title="Tambah Pos Anggaran"
              subtitle="Pendaftaran pos anggaran baru Kampus PNJ"
@@ -851,6 +813,7 @@
             </div>
         </form>
     </x-modal>
+    @endif
 
 </div>
 @endsection

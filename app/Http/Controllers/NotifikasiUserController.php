@@ -67,14 +67,7 @@ class NotifikasiUserController extends Controller
         $tabCounts = [
             'semua' => NotifikasiUser::where('id_user', $user->id_user)->count(),
             'belum_dibaca' => NotifikasiUser::where('id_user', $user->id_user)->where('is_read', false)->count(),
-            'perlu_tindakan' => NotifikasiUser::where('id_user', $user->id_user)
-                ->whereHas('reminder', function ($q): void {
-                    $q->where('tipe_reminder', 'verifikasi')
-                        ->orWhere('judul_alert', 'like', '%revisi%')
-                        ->orWhere('judul_alert', 'like', '%tindakan%')
-                        ->orWhere('pesan_alert', 'like', '%tindak lanjut%')
-                        ->orWhere('pesan_alert', 'like', '%revisi%');
-                })->count(),
+            'perlu_tindakan' => $this->applyPerluTindakanFilter(NotifikasiUser::where('id_user', $user->id_user))->count(),
             'pengingat' => NotifikasiUser::where('id_user', $user->id_user)
                 ->whereHas('reminder', function ($q) use ($scheduledTypes): void {
                     $q->whereIn('tipe_reminder', $scheduledTypes)
@@ -121,13 +114,7 @@ class NotifikasiUserController extends Controller
         if ($currentTab === 'belum_dibaca') {
             $query->where('is_read', false);
         } elseif ($currentTab === 'perlu_tindakan') {
-            $query->whereHas('reminder', function ($q): void {
-                $q->where('tipe_reminder', 'verifikasi')
-                    ->orWhere('judul_alert', 'like', '%revisi%')
-                    ->orWhere('judul_alert', 'like', '%tindakan%')
-                    ->orWhere('pesan_alert', 'like', '%tindak lanjut%')
-                    ->orWhere('pesan_alert', 'like', '%revisi%');
-            });
+            $this->applyPerluTindakanFilter($query);
         } elseif ($currentTab === 'pengingat') {
             $query->whereHas('reminder', function ($q) use ($scheduledTypes): void {
                 $q->whereIn('tipe_reminder', $scheduledTypes)
@@ -163,12 +150,7 @@ class NotifikasiUserController extends Controller
                         ->orWhere('judul_alert', 'like', '%pengingat%');
                 });
             } elseif ($jenis === 'perlu_tindakan') {
-                $query->whereHas('reminder', function ($q): void {
-                    $q->where('tipe_reminder', 'verifikasi')
-                        ->orWhere('judul_alert', 'like', '%revisi%')
-                        ->orWhere('judul_alert', 'like', '%tindakan%')
-                        ->orWhere('pesan_alert', 'like', '%tindak lanjut%');
-                });
+                $this->applyPerluTindakanFilter($query);
             } elseif ($jenis === 'verifikasi') {
                 $query->whereHas('reminder', function ($q): void {
                     $q->where('tipe_reminder', 'verifikasi')
@@ -439,6 +421,31 @@ class NotifikasiUserController extends Controller
                 ->orWhere('id_user_ppbj', $user->id_user)
                 ->orWhereHas('permohonan', function ($prq) use ($user): void {
                     $prq->where('id_user', $user->id_user);
+                });
+        });
+    }
+
+    /**
+     * menyaring kueri NotifikasiUser agar hanya memuat pemberitahuan yang benar-benar membutuhkan tindak lanjut aktif dari pengguna.
+     *
+     * @param  Builder  $query  kueri dasar NotifikasiUser milik pengguna aktif.
+     * @return Builder kueri NotifikasiUser yang telah difilter tanpa notifikasi penolakan permanen maupun pemantauan pasif.
+     *
+     * Contoh pemanggilan:
+     * `$this->applyPerluTindakanFilter($query);`
+     */
+    private function applyPerluTindakanFilter(Builder $query): Builder
+    {
+        // mengeluarkan pemberitahuan penolakan permanen Wadir II dan pemantauan baca-saja agar tidak bercampur di tab Perlu Tindakan.
+        return $query->whereHas('reminder', function ($q): void {
+            $q->whereRaw('LOWER(judul_alert) NOT LIKE ?', ['%ditolak wadir 2%'])
+                ->whereRaw('LOWER(judul_alert) NOT LIKE ?', ['pemantauan %'])
+                ->where(function ($actionQ): void {
+                    $actionQ->where('tipe_reminder', 'verifikasi')
+                        ->orWhereRaw('LOWER(judul_alert) LIKE ?', ['%revisi%'])
+                        ->orWhereRaw('LOWER(judul_alert) LIKE ?', ['%tindakan%'])
+                        ->orWhereRaw('LOWER(pesan_alert) LIKE ?', ['%tindak lanjut%'])
+                        ->orWhereRaw('LOWER(pesan_alert) LIKE ?', ['%revisi%']);
                 });
         });
     }

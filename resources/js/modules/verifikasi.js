@@ -56,21 +56,6 @@ export function verifikasiMakForm() {
 }
 
 /**
- * Mengelola state baris ekspansi antrean usulan pada halaman verifikasi Bagian Perencanaan.
- *
- * Tujuan: melacak nomor surat yang sedang diperluas (`expandedSurat`) sehingga panel form
- * alokasi hanya terbuka pada satu baris antrean pada satu waktu.
- * Parameter: Tidak menerima argumen.
- * Nilai kembali: Objek state Alpine.js berisi `expandedSurat`.
- * Contoh pemanggilan: `<div x-data="verifikasiMakList()">`
- */
-export function verifikasiMakList() {
-    return {
-        expandedSurat: null,
-    };
-}
-
-/**
  * Mengelola state keputusan persetujuan awal usulan oleh akun PPK terpilih.
  *
  * Tujuan: menandai kolom catatan alasan sebagai wajib (`isMandatory`) hanya ketika PPK
@@ -82,6 +67,20 @@ export function verifikasiMakList() {
 export function verifikasiKeputusanPpk() {
     return {
         keputusan: 'disetujui',
+
+        /**
+         * Memulihkan opsi radio keputusan PPK dari atribut `data-initial-keputusan` pasca gagal validasi.
+         *
+         * Tujuan: menjaga pilihan `ditolak` tetap terpilih saat halaman dimuat ulang akibat alasan kosong.
+         * Parameter: Tidak menerima argumen.
+         * Nilai kembali: Tidak mengembalikan nilai.
+         * Contoh pemanggilan: Dipanggil otomatis oleh Alpine saat form keputusan PPK diinisialisasi.
+         */
+        init() {
+            if (this.$el?.dataset?.initialKeputusan) {
+                this.keputusan = this.$el.dataset.initialKeputusan;
+            }
+        },
 
         /**
          * Menentukan apakah kolom catatan penolakan wajib diisi untuk keputusan PPK saat ini.
@@ -110,6 +109,20 @@ export function verifikasiKeputusanPpk() {
 export function verifikasiKeputusanWadir2() {
     return {
         keputusan: 'disetujui',
+
+        /**
+         * Memulihkan opsi radio keputusan Wadir II dari atribut `data-initial-keputusan` pasca gagal validasi.
+         *
+         * Tujuan: menjaga pilihan `ditolak` atau `revisi` tetap terpilih saat pengembalian pesan error validasi.
+         * Parameter: Tidak menerima argumen.
+         * Nilai kembali: Tidak mengembalikan nilai.
+         * Contoh pemanggilan: Dipanggil otomatis oleh Alpine saat form keputusan Wadir II diinisialisasi.
+         */
+        init() {
+            if (this.$el?.dataset?.initialKeputusan) {
+                this.keputusan = this.$el.dataset.initialKeputusan;
+            }
+        },
 
         /**
          * Menentukan kewajiban pengisian alasan berdasarkan keputusan Wadir II.

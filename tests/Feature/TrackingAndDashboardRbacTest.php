@@ -1783,3 +1783,869 @@ it('rejects duplicate kode_mak on /verifikasi/perencanaan/mak/store and renders 
         ->assertSee('id="modal-tambah-mak"', false)
         ->assertSee('data-show="1"', false);
 });
+
+it('renders wadir 2 missing rejection reason validation message and preserves selected radio decision', function (): void {
+    $pengaju = User::where('username', 'user_pengaju')->firstOrFail();
+    $wadir = User::where('username', 'wadir2')->firstOrFail();
+    $ppk1 = User::where('username', 'ppk_1')->firstOrFail();
+
+    AnggaranMAK::create([
+        'kode_mak' => 'MAK-TIK-2026-012',
+        'uraian_mak' => 'Belanja Peralatan Jaringan Lab',
+        'sumber_dana' => 'RM',
+        'tahun_anggaran' => 2026,
+        'pagu_anggaran' => 150000000,
+        'sisa_pagu_mak' => 65000000,
+        'is_locked' => false,
+    ]);
+
+    $permohonan = PermohonanPengadaan::create([
+        'nomor_surat' => '012/PL4.TIK/PPBJ/2026',
+        'perihal' => 'Pengadaan Peralatan Jaringan Lab',
+        'judul_pengadaan' => 'Pengadaan Peralatan Jaringan Lab',
+        'anggaran_diajukan' => 85000000,
+        'estimasi_total_pagu' => 85000000,
+        'status' => PermohonanPengadaan::STATUS_MENUNGGU_ACC_WADIR_PPK,
+        'status_permohonan' => PermohonanPengadaan::STATUS_MENUNGGU_ACC_WADIR_PPK,
+        'status_anggaran' => 'tersedia',
+        'kode_mak' => 'MAK-TIK-2026-012',
+        'id_user_ppk_awal' => $ppk1->id_user,
+        'tanggal_pengajuan' => now(),
+        'kode_unit' => $pengaju->kode_unit,
+        'id_user' => $pengaju->id_user,
+    ]);
+
+    $expectedError = 'Catatan alasan penolakan/revisi wajib diisi saat Wadir 2 menolak atau meminta revisi usulan.';
+
+    $this->actingAs($wadir)
+        ->from(route('verifikasi.wadir-2'))
+        ->post(route('verifikasi.wadir-2.keputusan'), [
+            'nomor_surat' => $permohonan->nomor_surat,
+            'keputusan' => 'ditolak',
+            'catatan_alasan' => '',
+        ])
+        ->assertRedirect(route('verifikasi.wadir-2'))
+        ->assertSessionHasErrors([
+            'catatan_alasan' => $expectedError,
+        ]);
+
+    expect($permohonan->fresh()->status_permohonan)->toBe(PermohonanPengadaan::STATUS_MENUNGGU_ACC_WADIR_PPK);
+    $this->assertDatabaseMissing('audit_log', [
+        'nama_entitas' => 'permohonan_pengadaan',
+        'id_entitas' => $permohonan->nomor_surat,
+        'jenis_aksi' => 'WADIR2_TOLAK_USULAN',
+    ]);
+
+    $this->actingAs($wadir)
+        ->followingRedirects()
+        ->from(route('verifikasi.wadir-2'))
+        ->post(route('verifikasi.wadir-2.keputusan'), [
+            'nomor_surat' => $permohonan->nomor_surat,
+            'keputusan' => 'ditolak',
+            'catatan_alasan' => '',
+        ])
+        ->assertSee($expectedError)
+        ->assertSee('data-initial-keputusan="ditolak"', false)
+        ->assertDontSee(':required="isMandatory"', false);
+});
+
+it('stores wadir 2 rejection, restores mak balance, blocks applicant revision, and notifies rbac-permitted actors', function (): void {
+    $pengaju = User::where('username', 'user_pengaju')->firstOrFail();
+    $perencanaan = User::where('username', 'perencanaan')->firstOrFail();
+    $wadir = User::where('username', 'wadir2')->firstOrFail();
+    $ppk1 = User::where('username', 'ppk_1')->firstOrFail();
+    $ppk2 = User::where('username', 'ppk_2')->firstOrFail();
+
+    $makViewOnlyRole = Role::create([
+        'nama_role' => 'lihat_anggaran_saja',
+        'label' => 'Pemantau Anggaran Saja',
+    ]);
+    $makViewOnlyRole->permissions()->attach(
+        Permission::where('nama_permission', 'anggaran.mak_view')->value('id')
+    );
+    $makViewerOnly = User::factory()->withRole($makViewOnlyRole->nama_role)->create([
+        'kode_unit' => $pengaju->kode_unit,
+    ]);
+
+    AnggaranMAK::create([
+        'kode_mak' => 'MAK-TIK-2026-013',
+        'uraian_mak' => 'Belanja Perangkat Audio Ruang Rapat',
+        'sumber_dana' => 'RM',
+        'tahun_anggaran' => 2026,
+        'pagu_anggaran' => 100000000,
+        'sisa_pagu_mak' => 40000000,
+        'is_locked' => false,
+    ]);
+
+    $permohonan = PermohonanPengadaan::create([
+        'nomor_surat' => '013/PL4.TIK/PPBJ/2026',
+        'perihal' => 'Pengadaan Perangkat Audio Ruang Rapat',
+        'judul_pengadaan' => 'Pengadaan Perangkat Audio Ruang Rapat',
+        'anggaran_diajukan' => 60000000,
+        'estimasi_total_pagu' => 60000000,
+        'status' => PermohonanPengadaan::STATUS_MENUNGGU_ACC_WADIR_PPK,
+        'status_permohonan' => PermohonanPengadaan::STATUS_MENUNGGU_ACC_WADIR_PPK,
+        'status_anggaran' => 'tersedia',
+        'kode_mak' => 'MAK-TIK-2026-013',
+        'id_user_ppk_awal' => $ppk1->id_user,
+        'tanggal_pengajuan' => now(),
+        'kode_unit' => $pengaju->kode_unit,
+        'id_user' => $pengaju->id_user,
+    ]);
+
+    AlokasiMAK::create([
+        'nomor_surat' => $permohonan->nomor_surat,
+        'kode_mak' => 'MAK-TIK-2026-013',
+        'nominal_alokasi' => 60000000,
+        'tanggal_alokasi' => now(),
+    ]);
+
+    $alasanPenolakan = 'Usulan belum menjadi prioritas strategis semester ini.';
+
+    $this->actingAs($wadir)
+        ->from(route('verifikasi.wadir-2'))
+        ->post(route('verifikasi.wadir-2.keputusan'), [
+            'nomor_surat' => $permohonan->nomor_surat,
+            'keputusan' => 'ditolak',
+            'catatan_alasan' => $alasanPenolakan,
+        ])
+        ->assertRedirect(route('verifikasi.wadir-2'))
+        ->assertSessionHas('success');
+
+    $freshPermohonan = $permohonan->fresh();
+    expect($freshPermohonan->status_permohonan)->toBe(PermohonanPengadaan::STATUS_DITOLAK)
+        ->and($freshPermohonan->alasan_revisi)->toBe($alasanPenolakan);
+
+    expect((float) AnggaranMAK::findOrFail('MAK-TIK-2026-013')->sisa_pagu_mak)->toBe(100000000.0);
+    $this->assertDatabaseMissing('alokasi_mak', [
+        'nomor_surat' => $permohonan->nomor_surat,
+        'kode_mak' => 'MAK-TIK-2026-013',
+    ]);
+
+    $this->assertDatabaseHas('audit_log', [
+        'id_user' => $wadir->id_user,
+        'jenis_aksi' => 'PULIHKAN_MAK_TOLAK_WADIR2',
+        'nama_entitas' => 'anggaran_mak',
+        'id_entitas' => 'MAK-TIK-2026-013',
+    ]);
+
+    $this->assertDatabaseHas('audit_log', [
+        'id_user' => $wadir->id_user,
+        'jenis_aksi' => 'WADIR2_TOLAK_USULAN',
+        'nama_entitas' => 'permohonan_pengadaan',
+        'id_entitas' => $permohonan->nomor_surat,
+        'nilai_baru' => 'ditolak',
+    ]);
+
+    expect(
+        NotifikasiUser::where('id_user', $pengaju->id_user)
+            ->whereHas('reminder', fn ($q) => $q->where('judul_alert', 'like', "%Ditolak Wadir 2: {$permohonan->nomor_surat}%")
+                ->where('pesan_alert', 'not like', '%ajukan revisi%'))
+            ->exists()
+    )->toBeTrue();
+
+    expect(
+        NotifikasiUser::where('id_user', $perencanaan->id_user)
+            ->whereHas('reminder', fn ($q) => $q->where('judul_alert', 'like', "%Usulan Ditolak Wadir 2 (Anggaran Dipulihkan): {$permohonan->nomor_surat}%"))
+            ->exists()
+    )->toBeTrue();
+
+    expect(
+        NotifikasiUser::where('id_user', $makViewerOnly->id_user)
+            ->whereHas('reminder', fn ($q) => $q->where('judul_alert', 'like', "%{$permohonan->nomor_surat}%"))
+            ->exists()
+    )->toBeFalse();
+
+    expect(
+        NotifikasiUser::where('id_user', $ppk1->id_user)
+            ->whereHas('reminder', fn ($q) => $q->where('judul_alert', 'like', "%Ditolak Wadir 2: {$permohonan->nomor_surat}%"))
+            ->exists()
+    )->toBeTrue();
+
+    expect(
+        NotifikasiUser::where('id_user', $ppk2->id_user)
+            ->whereHas('reminder', fn ($q) => $q->where('judul_alert', 'like', "%{$permohonan->nomor_surat}%"))
+            ->exists()
+    )->toBeFalse();
+
+    $this->actingAs($pengaju)
+        ->get(route('permohonan.show', $permohonan->nomor_surat))
+        ->assertSee('Usulan Permohonan Ditolak')
+        ->assertSee($alasanPenolakan)
+        ->assertDontSee('Kirimkan Dokumen Revisi');
+
+    $this->actingAs($pengaju)
+        ->from(route('permohonan.index'))
+        ->post(route('permohonan.revisi'), [
+            'nomor_surat_lama' => $permohonan->nomor_surat,
+            'nomor_surat_baru' => $permohonan->nomor_surat,
+            'perihal' => 'Percobaan Revisi Surat Ditolak',
+            'tujuan_pengadaan_ringkas' => 'Percobaan revisi ilegal',
+            'anggaran_diajukan' => 60000000,
+            'keterangan_revisi' => 'Coba paksa revisi',
+        ])
+        ->assertRedirect(route('permohonan.index'))
+        ->assertSessionHas('error', 'Usulan permohonan yang telah ditolak tidak dapat diajukan revisi.');
+
+    expect($permohonan->fresh()->status_permohonan)->toBe(PermohonanPengadaan::STATUS_DITOLAK)
+        ->and((int) $permohonan->fresh()->revisi_ke)->toBe(0);
+});
+
+it('processes wadir 2 revision request and resubmission to perencanaan with staff bidang 2 monitoring notification', function (): void {
+    Storage::fake('public');
+
+    $pengaju = User::where('username', 'user_pengaju')->firstOrFail();
+    $perencanaan = User::where('username', 'perencanaan')->firstOrFail();
+    $staffB2 = User::where('username', 'staff_b2')->firstOrFail();
+    $wadir = User::where('username', 'wadir2')->firstOrFail();
+    $ppk1 = User::where('username', 'ppk_1')->firstOrFail();
+
+    AnggaranMAK::create([
+        'kode_mak' => '521211.REV.2026',
+        'uraian_mak' => 'Belanja Peralatan Laboratorium TIK',
+        'sumber_dana' => 'PNBP',
+        'tahun_anggaran' => 2026,
+        'pagu_anggaran' => 300000000,
+        'sisa_pagu_mak' => 210000000,
+        'is_locked' => false,
+    ]);
+
+    $permohonan = PermohonanPengadaan::create([
+        'nomor_surat' => '014/PL4.TIK/2026',
+        'perihal' => 'Pengadaan Workstation Praktikum',
+        'judul_pengadaan' => 'Pengadaan Workstation Praktikum',
+        'tujuan_pengadaan_ringkas' => 'Pembaruan komputer praktikum mahasiswa',
+        'anggaran_diajukan' => 90000000,
+        'estimasi_total_pagu' => 90000000,
+        'status' => PermohonanPengadaan::STATUS_MENUNGGU_ACC_WADIR_PPK,
+        'status_permohonan' => PermohonanPengadaan::STATUS_MENUNGGU_ACC_WADIR_PPK,
+        'status_anggaran' => 'tersedia',
+        'kode_mak' => '521211.REV.2026',
+        'id_user_ppk_awal' => $ppk1->id_user,
+        'tanggal_pengajuan' => now(),
+        'kode_unit' => $pengaju->kode_unit,
+        'id_user' => $pengaju->id_user,
+    ]);
+
+    AlokasiMAK::create([
+        'nomor_surat' => $permohonan->nomor_surat,
+        'kode_mak' => '521211.REV.2026',
+        'nominal_alokasi' => 90000000,
+        'tanggal_alokasi' => now(),
+    ]);
+
+    VerifikasiParalel::create([
+        'id_user' => $perencanaan->id_user,
+        'nomor_surat' => $permohonan->nomor_surat,
+        'role_verifikator' => VerifikasiParalel::ROLE_PERENCANAAN,
+        'status_keputusan' => 'disetujui',
+        'tanggal_keputusan' => now(),
+    ]);
+
+    VerifikasiParalel::create([
+        'id_user' => $ppk1->id_user,
+        'nomor_surat' => $permohonan->nomor_surat,
+        'role_verifikator' => VerifikasiParalel::ROLE_PPK,
+        'status_keputusan' => 'disetujui',
+        'nomor_memo' => 'MEMO-PPK/2026/014',
+        'tanggal_keputusan' => now(),
+    ]);
+
+    $catatanRevisi = 'Mohon lengkapi spesifikasi teknis dan perbandingan harga pasar.';
+
+    $this->actingAs($wadir)
+        ->from(route('verifikasi.wadir-2'))
+        ->post(route('verifikasi.wadir-2.keputusan'), [
+            'nomor_surat' => $permohonan->nomor_surat,
+            'keputusan' => 'revisi',
+            'catatan_alasan' => $catatanRevisi,
+        ])
+        ->assertRedirect(route('verifikasi.wadir-2'))
+        ->assertSessionHas('success');
+
+    expect($permohonan->fresh()->status_permohonan)->toBe('perlu_revisi')
+        ->and($permohonan->fresh()->alasan_revisi)->toBe($catatanRevisi);
+
+    $this->assertDatabaseHas('audit_log', [
+        'id_user' => $wadir->id_user,
+        'jenis_aksi' => 'WADIR2_MINTA_REVISI',
+        'nama_entitas' => 'permohonan_pengadaan',
+        'id_entitas' => $permohonan->nomor_surat,
+        'nilai_baru' => 'perlu_revisi',
+    ]);
+
+    expect(
+        NotifikasiUser::where('id_user', $pengaju->id_user)
+            ->whereHas('reminder', fn ($q) => $q->where('judul_alert', 'like', "%Diminta Revisi Wadir 2: {$permohonan->nomor_surat}%"))
+            ->exists()
+    )->toBeTrue();
+
+    $this->actingAs($pengaju)
+        ->get(route('permohonan.index'))
+        ->assertSee('Ajukan Revisi')
+        ->assertSee($catatanRevisi);
+
+    $fileKakPerbaikan = UploadedFile::fake()->create('kak_perbaikan.pdf', 320, 'application/pdf');
+
+    $this->actingAs($pengaju)
+        ->post(route('permohonan.revisi'), [
+            'nomor_surat_lama' => $permohonan->nomor_surat,
+            'nomor_surat_baru' => $permohonan->nomor_surat,
+            'perihal' => 'Pengadaan Workstation Praktikum',
+            'tujuan_pengadaan_ringkas' => 'Pembaruan komputer praktikum mahasiswa',
+            'anggaran_diajukan' => 90000000,
+            'keterangan_revisi' => 'Spesifikasi teknis telah dilengkapi.',
+            'dokumen_lampiran' => [$fileKakPerbaikan],
+        ])
+        ->assertRedirect(route('permohonan.index'))
+        ->assertSessionHas('success');
+
+    $revisiUpdated = $permohonan->fresh();
+    expect($revisiUpdated->status_permohonan)->toBe(PermohonanPengadaan::STATUS_CEK_MAK_PERENCANAAN)
+        ->and((int) $revisiUpdated->revisi_ke)->toBe(1);
+
+    expect(
+        VerifikasiParalel::where('nomor_surat', $permohonan->nomor_surat)
+            ->where('role_verifikator', VerifikasiParalel::ROLE_PERENCANAAN)
+            ->value('status_keputusan')
+    )->toBe('menunggu');
+
+    expect(
+        VerifikasiParalel::where('nomor_surat', $permohonan->nomor_surat)
+            ->where('role_verifikator', VerifikasiParalel::ROLE_WADIR_2)
+            ->value('status_keputusan')
+    )->toBe('menunggu');
+
+    expect(
+        VerifikasiParalel::where('nomor_surat', $permohonan->nomor_surat)
+            ->where('role_verifikator', VerifikasiParalel::ROLE_PPK)
+            ->value('status_keputusan')
+    )->toBe('disetujui');
+
+    expect(
+        NotifikasiUser::where('id_user', $perencanaan->id_user)
+            ->whereHas('reminder', fn ($q) => $q->where('judul_alert', 'like', "%Revisi Usulan Pengadaan (Pasca-Anggaran): {$permohonan->nomor_surat}%"))
+            ->exists()
+    )->toBeTrue();
+
+    expect(
+        NotifikasiUser::where('id_user', $staffB2->id_user)
+            ->whereHas('reminder', fn ($q) => $q->where('judul_alert', 'like', "%Pemantauan Revisi Usulan Pengadaan: {$permohonan->nomor_surat}%"))
+            ->exists()
+    )->toBeTrue();
+});
+
+it('returns 403 forbidden in html and json when unassigned ppk attempts initial approval', function (): void {
+    $pengaju = User::where('username', 'user_pengaju')->firstOrFail();
+    $ppk1 = User::where('username', 'ppk_1')->firstOrFail();
+    $ppk2 = User::where('username', 'ppk_2')->firstOrFail();
+
+    AnggaranMAK::create([
+        'kode_mak' => 'MAK-TIK-2026-016',
+        'uraian_mak' => 'Belanja Server Virtualisasi',
+        'sumber_dana' => 'BOPTN',
+        'tahun_anggaran' => 2026,
+        'pagu_anggaran' => 250000000,
+        'sisa_pagu_mak' => 110000000,
+        'is_locked' => false,
+    ]);
+
+    $permohonan = PermohonanPengadaan::create([
+        'nomor_surat' => '016/PL4.TIK/PPBJ/2026',
+        'perihal' => 'Pengadaan Server Virtualisasi',
+        'judul_pengadaan' => 'Pengadaan Server Virtualisasi',
+        'anggaran_diajukan' => 140000000,
+        'estimasi_total_pagu' => 140000000,
+        'status' => PermohonanPengadaan::STATUS_MENUNGGU_ACC_WADIR_PPK,
+        'status_permohonan' => PermohonanPengadaan::STATUS_MENUNGGU_ACC_WADIR_PPK,
+        'status_anggaran' => 'tersedia',
+        'kode_mak' => 'MAK-TIK-2026-016',
+        'id_user_ppk_awal' => $ppk1->id_user,
+        'tanggal_pengajuan' => now(),
+        'kode_unit' => $pengaju->kode_unit,
+        'id_user' => $pengaju->id_user,
+    ]);
+
+    $this->actingAs($ppk2)
+        ->post(route('verifikasi.ppk.keputusan'), [
+            'nomor_surat' => $permohonan->nomor_surat,
+            'keputusan' => 'disetujui',
+        ])
+        ->assertForbidden()
+        ->assertSee('Anda tidak berhak memproses persetujuan awal untuk usulan yang ditugaskan ke akun PPK lain.');
+
+    $this->actingAs($ppk2)
+        ->postJson(route('verifikasi.ppk.keputusan'), [
+            'nomor_surat' => $permohonan->nomor_surat,
+            'keputusan' => 'disetujui',
+        ])
+        ->assertForbidden()
+        ->assertJson([
+            'message' => 'Akses Ditolak: Anda tidak berhak memproses persetujuan awal untuk usulan yang ditugaskan ke akun PPK lain.',
+        ]);
+
+    expect($permohonan->fresh()->status_permohonan)->toBe(PermohonanPengadaan::STATUS_MENUNGGU_ACC_WADIR_PPK);
+});
+
+it('records wadir 2 approval audit log and promotes permohonan to ppbj queue upon dual approval with ppk', function (): void {
+    $pengaju = User::where('username', 'user_pengaju')->firstOrFail();
+    $wadir = User::where('username', 'wadir2')->firstOrFail();
+    $ppk1 = User::where('username', 'ppk_1')->firstOrFail();
+    $ppbj = User::where('username', 'ppbj')->firstOrFail();
+
+    AnggaranMAK::create([
+        'kode_mak' => '521211.ACC.2026',
+        'uraian_mak' => 'Belanja Modal Peralatan TIK',
+        'sumber_dana' => 'BOPTN',
+        'tahun_anggaran' => 2026,
+        'pagu_anggaran' => 400000000,
+        'sisa_pagu_mak' => 280000000,
+        'is_locked' => false,
+    ]);
+
+    $permohonan = PermohonanPengadaan::create([
+        'nomor_surat' => '017/PL4.TIK/PPBJ/2026',
+        'perihal' => 'Pengadaan Switch Core Kampus',
+        'judul_pengadaan' => 'Pengadaan Switch Core Kampus',
+        'anggaran_diajukan' => 120000000,
+        'estimasi_total_pagu' => 120000000,
+        'status' => PermohonanPengadaan::STATUS_MENUNGGU_ACC_WADIR_PPK,
+        'status_permohonan' => PermohonanPengadaan::STATUS_MENUNGGU_ACC_WADIR_PPK,
+        'status_anggaran' => 'tersedia',
+        'kode_mak' => '521211.ACC.2026',
+        'id_user_ppk_awal' => $ppk1->id_user,
+        'tanggal_pengajuan' => now(),
+        'kode_unit' => $pengaju->kode_unit,
+        'id_user' => $pengaju->id_user,
+    ]);
+
+    VerifikasiParalel::create([
+        'id_user' => $wadir->id_user,
+        'nomor_surat' => $permohonan->nomor_surat,
+        'role_verifikator' => VerifikasiParalel::ROLE_PERENCANAAN,
+        'status_keputusan' => 'disetujui',
+        'tanggal_keputusan' => now(),
+    ]);
+
+    $this->actingAs($wadir)
+        ->from(route('verifikasi.wadir-2'))
+        ->post(route('verifikasi.wadir-2.keputusan'), [
+            'nomor_surat' => $permohonan->nomor_surat,
+            'keputusan' => 'disetujui',
+            'nomor_memo' => 'MEMO-WDIR2/2026/017',
+            'catatan_alasan' => 'Usulan kegiatan disetujui sesuai rencana kerja tahunan.',
+        ])
+        ->assertRedirect(route('verifikasi.wadir-2'))
+        ->assertSessionHas('success');
+
+    $verifWadir = VerifikasiParalel::where('nomor_surat', $permohonan->nomor_surat)
+        ->where('role_verifikator', VerifikasiParalel::ROLE_WADIR_2)
+        ->firstOrFail();
+
+    expect($verifWadir->status_keputusan)->toBe('disetujui')
+        ->and($verifWadir->nomor_memo)->toBe('MEMO-WDIR2/2026/017')
+        ->and($permohonan->fresh()->status_permohonan)->toBe(PermohonanPengadaan::STATUS_MENUNGGU_ACC_WADIR_PPK);
+
+    $this->assertDatabaseHas('audit_log', [
+        'id_user' => $wadir->id_user,
+        'jenis_aksi' => 'WADIR2_SETUJU_USULAN',
+        'nama_entitas' => 'permohonan_pengadaan',
+        'id_entitas' => $permohonan->nomor_surat,
+    ]);
+
+    expect(
+        NotifikasiUser::where('id_user', $ppk1->id_user)
+            ->whereHas('reminder', fn ($q) => $q->where('judul_alert', 'like', "%Persetujuan Wadir 2 Dicatat: {$permohonan->nomor_surat}%"))
+            ->exists()
+    )->toBeTrue();
+
+    $this->actingAs($ppk1)
+        ->from(route('verifikasi.ppk'))
+        ->post(route('verifikasi.ppk.keputusan'), [
+            'nomor_surat' => $permohonan->nomor_surat,
+            'keputusan' => 'disetujui',
+            'nomor_memo' => 'MEMO-PPK/2026/017',
+        ])
+        ->assertRedirect(route('verifikasi.ppk'))
+        ->assertSessionHas('success');
+
+    expect($permohonan->fresh()->status_permohonan)->toBe(PermohonanPengadaan::STATUS_DISETUJUI);
+
+    $this->assertDatabaseHas('audit_log', [
+        'id_user' => $ppk1->id_user,
+        'jenis_aksi' => 'PERSETUJUAN_PENUH_AWAL_KE_PPBJ',
+        'nama_entitas' => 'permohonan_pengadaan',
+        'id_entitas' => $permohonan->nomor_surat,
+        'nilai_baru' => 'disetujui',
+    ]);
+
+    expect(
+        NotifikasiUser::where('id_user', $ppbj->id_user)
+            ->whereHas('reminder', fn ($q) => $q->where('judul_alert', 'like', "%Paket Siap Didaftarkan Unit Pengadaan: {$permohonan->nomor_surat}%"))
+            ->exists()
+    )->toBeTrue();
+
+    $this->actingAs($ppbj)
+        ->get(route('paket.index'))
+        ->assertSee($permohonan->nomor_surat);
+});
+
+it('hides decision and budget mutation forms when custom roles only hold view permissions', function (): void {
+    $pengaju = User::where('username', 'user_pengaju')->firstOrFail();
+    $ppk1 = User::where('username', 'ppk_1')->firstOrFail();
+
+    AnggaranMAK::create([
+        'kode_mak' => '521211.VIEW.2026',
+        'uraian_mak' => 'Belanja Pemeliharaan Lab',
+        'sumber_dana' => 'RM',
+        'tahun_anggaran' => 2026,
+        'pagu_anggaran' => 100000000,
+        'sisa_pagu_mak' => 100000000,
+        'is_locked' => false,
+    ]);
+
+    $permohonan = PermohonanPengadaan::create([
+        'nomor_surat' => '018/PL4.TIK/PPBJ/2026',
+        'perihal' => 'Pengadaan Modul Praktikum IoT',
+        'judul_pengadaan' => 'Pengadaan Modul Praktikum IoT',
+        'anggaran_diajukan' => 40000000,
+        'estimasi_total_pagu' => 40000000,
+        'status' => PermohonanPengadaan::STATUS_MENUNGGU_ACC_WADIR_PPK,
+        'status_permohonan' => PermohonanPengadaan::STATUS_MENUNGGU_ACC_WADIR_PPK,
+        'status_anggaran' => 'tersedia',
+        'kode_mak' => '521211.VIEW.2026',
+        'id_user_ppk_awal' => $ppk1->id_user,
+        'tanggal_pengajuan' => now(),
+        'kode_unit' => $pengaju->kode_unit,
+        'id_user' => $pengaju->id_user,
+    ]);
+
+    $wadirViewRole = Role::create([
+        'nama_role' => 'pemantau_wadir2',
+        'label' => 'Pemantau Antrean Wadir II',
+    ]);
+    $wadirViewRole->permissions()->attach(
+        Permission::where('nama_permission', 'verifikasi.wadir_2_view')->value('id')
+    );
+    $wadirViewer = User::factory()->withRole($wadirViewRole->nama_role)->create([
+        'kode_unit' => $pengaju->kode_unit,
+    ]);
+
+    $this->actingAs($wadirViewer)
+        ->get(route('verifikasi.wadir-2'))
+        ->assertSee($permohonan->nomor_surat)
+        ->assertSee('mode baca-saja')
+        ->assertDontSee('Simpan Keputusan Eksekutif Wadir II');
+
+    $this->actingAs($wadirViewer)
+        ->post(route('verifikasi.wadir-2.keputusan'), [
+            'nomor_surat' => $permohonan->nomor_surat,
+            'keputusan' => 'disetujui',
+        ])
+        ->assertForbidden();
+
+    $makViewRole = Role::create([
+        'nama_role' => 'pemantau_anggaran',
+        'label' => 'Pemantau Pos Anggaran',
+    ]);
+    $makViewRole->permissions()->attach(
+        Permission::where('nama_permission', 'anggaran.mak_view')->value('id')
+    );
+    $makViewer = User::factory()->withRole($makViewRole->nama_role)->create([
+        'kode_unit' => $pengaju->kode_unit,
+    ]);
+
+    $this->actingAs($makViewer)
+        ->get(route('verifikasi.perencanaan'))
+        ->assertSee('521211.VIEW.2026')
+        ->assertDontSee('+ Tambah Pos Anggaran')
+        ->assertDontSee('Proses Pemecahan (Split) Berkas Permohonan')
+        ->assertDontSee('Kunci Pos Anggaran');
+});
+
+it('locks perencanaan mak allocation, wadir 2 decision, and ppk initial approval once each stage is completed', function (): void {
+    $pengaju = User::where('username', 'user_pengaju')->firstOrFail();
+    $perencanaan = User::where('username', 'perencanaan')->firstOrFail();
+    $wadir2 = User::where('username', 'wadir2')->firstOrFail();
+    $ppk1 = User::where('username', 'ppk_1')->firstOrFail();
+    $ppk2 = User::where('username', 'ppk_2')->firstOrFail();
+
+    $makAwal = AnggaranMAK::create([
+        'kode_mak' => '521211.LOCK1.2026',
+        'uraian_mak' => 'Belanja Peralatan Jaringan',
+        'sumber_dana' => 'RM',
+        'tahun_anggaran' => 2026,
+        'pagu_anggaran' => 150000000,
+        'sisa_pagu_mak' => 150000000,
+        'is_locked' => false,
+    ]);
+
+    $makKedua = AnggaranMAK::create([
+        'kode_mak' => '521211.LOCK2.2026',
+        'uraian_mak' => 'Belanja Lisensi Perangkat Lunak',
+        'sumber_dana' => 'BLU',
+        'tahun_anggaran' => 2026,
+        'pagu_anggaran' => 100000000,
+        'sisa_pagu_mak' => 100000000,
+        'is_locked' => false,
+    ]);
+
+    $permohonan = PermohonanPengadaan::create([
+        'nomor_surat' => '010.LOCK/PL4.TIK/2026',
+        'perihal' => 'Pengadaan Switch Core Lab Jaringan',
+        'judul_pengadaan' => 'Pengadaan Switch Core Lab Jaringan',
+        'anggaran_diajukan' => 45000000,
+        'estimasi_total_pagu' => 45000000,
+        'status' => PermohonanPengadaan::STATUS_DIAJUKAN,
+        'status_permohonan' => PermohonanPengadaan::STATUS_DIAJUKAN,
+        'status_anggaran' => 'pending',
+        'tanggal_pengajuan' => now(),
+        'kode_unit' => $pengaju->kode_unit,
+        'id_user' => $pengaju->id_user,
+    ]);
+
+    // 1. Perencanaan menetapkan pos anggaran MAK -> seketika terkunci bagi Perencanaan
+    $this->actingAs($perencanaan)
+        ->post(route('verifikasi.perencanaan.mak'), [
+            'nomor_surat' => $permohonan->nomor_surat,
+            'kode_mak' => $makAwal->kode_mak,
+            'nominal_alokasi' => 45000000,
+            'keputusan_anggaran' => 'setuju',
+            'id_user_ppk_awal' => $ppk1->id_user,
+            'catatan_anggaran' => 'Pagu tersedia dan sesuai rencana kerja.',
+        ])
+        ->assertRedirect(route('verifikasi.perencanaan'))
+        ->assertSessionHas('success');
+
+    $permohonan->refresh();
+    expect($permohonan->status_permohonan)->toBe(PermohonanPengadaan::STATUS_MENUNGGU_ACC_WADIR_PPK)
+        ->and($permohonan->canAllocateMakByPerencanaan())->toBeFalse()
+        ->and($permohonan->canDecideByWadir2())->toBeTrue()
+        ->and($permohonan->canDecideByPpkAwal($ppk1->id_user))->toBeTrue();
+
+    // Halaman verifikasi perencanaan tidak lagi merender tombol Ubah Pos, dan halaman detail mengunci form alokasi
+    $this->actingAs($perencanaan)
+        ->get(route('verifikasi.perencanaan'))
+        ->assertSee($permohonan->nomor_surat)
+        ->assertDontSee('Ubah Pos')
+        ->assertDontSee('Penyesuaian Pos Anggaran');
+
+    $this->actingAs($perencanaan)
+        ->get(route('permohonan.show', $permohonan->nomor_surat))
+        ->assertSee('Pos Anggaran Sudah Ditetapkan')
+        ->assertDontSee('Setujui & Terbitkan Memo Anggaran')
+        ->assertDontSee('Cek & Pilih Pos Anggaran');
+
+    // Percobaan menimpa pos anggaran atau memecah berkas pasca-alokasi ditolak backend
+    $this->actingAs($perencanaan)
+        ->post(route('verifikasi.perencanaan.mak'), [
+            'nomor_surat' => $permohonan->nomor_surat,
+            'kode_mak' => $makKedua->kode_mak,
+            'nominal_alokasi' => 45000000,
+            'keputusan_anggaran' => 'setuju',
+            'id_user_ppk_awal' => $ppk2->id_user,
+        ])
+        ->assertRedirect(route('verifikasi.perencanaan'))
+        ->assertSessionHas('error');
+
+    $this->actingAs($perencanaan)
+        ->post(route('verifikasi.perencanaan.split'), [
+            'nomor_surat_induk' => $permohonan->nomor_surat,
+            'alasan_pemecahan' => 'Coba pecah setelah MAK dikunci',
+            'items' => [
+                [
+                    'nomor_surat_pecahan' => '010.LOCK-A/PL4.TIK/2026',
+                    'judul_pengadaan' => 'Pecahan A',
+                    'kode_mak' => $makAwal->kode_mak,
+                    'estimasi_pagu_pecahan' => 25000000,
+                ],
+                [
+                    'nomor_surat_pecahan' => '010.LOCK-B/PL4.TIK/2026',
+                    'judul_pengadaan' => 'Pecahan B',
+                    'kode_mak' => $makKedua->kode_mak,
+                    'estimasi_pagu_pecahan' => 20000000,
+                ],
+            ],
+        ])
+        ->assertRedirect(route('verifikasi.perencanaan'))
+        ->assertSessionHas('error');
+
+    expect($permohonan->fresh()->kode_mak)->toBe($makAwal->kode_mak)
+        ->and((float) $makAwal->fresh()->sisa_pagu_mak)->toBe(105000000.0)
+        ->and((float) $makKedua->fresh()->sisa_pagu_mak)->toBe(100000000.0);
+
+    // 2. Wadir II menyetujui lebih dulu (VERIF-11-TP) -> terkunci bagi Wadir II sementara menunggu PPK
+    $this->actingAs($wadir2)
+        ->from(route('verifikasi.wadir-2'))
+        ->post(route('verifikasi.wadir-2.keputusan'), [
+            'nomor_surat' => $permohonan->nomor_surat,
+            'keputusan' => 'disetujui',
+            'catatan_alasan' => 'Disetujui oleh Wadir II.',
+        ])
+        ->assertRedirect(route('verifikasi.wadir-2'))
+        ->assertSessionHas('success');
+
+    $permohonan->refresh();
+    expect($permohonan->status_permohonan)->toBe(PermohonanPengadaan::STATUS_MENUNGGU_ACC_WADIR_PPK)
+        ->and($permohonan->canDecideByWadir2())->toBeFalse()
+        ->and($permohonan->canDecideByPpkAwal($ppk1->id_user))->toBeTrue();
+
+    $this->actingAs($wadir2)
+        ->get(route('permohonan.show', $permohonan->nomor_surat))
+        ->assertSee('Persetujuan Wakil Direktur II Telah Selesai')
+        ->assertDontSee('Form Persetujuan Wadir 2');
+
+    // Wadir II tidak dapat menimpa keputusannya menjadi ditolak setelah menyetujui
+    $this->actingAs($wadir2)
+        ->post(route('verifikasi.wadir-2.keputusan'), [
+            'nomor_surat' => $permohonan->nomor_surat,
+            'keputusan' => 'ditolak',
+            'catatan_alasan' => 'Mencoba membatalkan persetujuan yang sudah tercatat.',
+        ])
+        ->assertRedirect(route('verifikasi.wadir-2'))
+        ->assertSessionHas('error');
+
+    expect($permohonan->fresh()->status_permohonan)->toBe(PermohonanPengadaan::STATUS_MENUNGGU_ACC_WADIR_PPK);
+
+    // 3. PPK awal menyetujui -> status menjadi disetujui & ketiga peran verifikator awal terkunci penuh
+    $this->actingAs($ppk1)
+        ->from(route('verifikasi.ppk'))
+        ->post(route('verifikasi.ppk.keputusan'), [
+            'nomor_surat' => $permohonan->nomor_surat,
+            'keputusan' => 'disetujui',
+            'catatan_alasan' => 'Spesifikasi dan anggaran sesuai.',
+        ])
+        ->assertRedirect(route('verifikasi.ppk'))
+        ->assertSessionHas('success');
+
+    $permohonan->refresh();
+    expect($permohonan->status_permohonan)->toBe(PermohonanPengadaan::STATUS_DISETUJUI)
+        ->and($permohonan->canAllocateMakByPerencanaan())->toBeFalse()
+        ->and($permohonan->canDecideByWadir2())->toBeFalse()
+        ->and($permohonan->canDecideByPpkAwal($ppk1->id_user))->toBeFalse();
+
+    $this->actingAs($ppk1)
+        ->get(route('permohonan.show', $permohonan->nomor_surat))
+        ->assertSee('Persetujuan Awal PPK Telah Selesai')
+        ->assertDontSee('Setujui Usulan');
+
+    $this->actingAs($ppk1)
+        ->post(route('verifikasi.ppk.keputusan'), [
+            'nomor_surat' => $permohonan->nomor_surat,
+            'keputusan' => 'ditolak',
+            'catatan_alasan' => 'Mencoba menolak setelah surat disetujui penuh.',
+        ])
+        ->assertRedirect(route('verifikasi.ppk'))
+        ->assertSessionHas('error');
+
+    expect($permohonan->fresh()->status_permohonan)->toBe(PermohonanPengadaan::STATUS_DISETUJUI);
+
+    // 4. Pastikan bila ada surat lain yang kembali lewat revisi pengusul (cek_mak_perencanaan), alokasi MAK terbuka kembali
+    $suratRevisi = PermohonanPengadaan::create([
+        'nomor_surat' => '011.REV/PL4.TIK/2026',
+        'perihal' => 'Pengadaan Router Gedung Kuliah',
+        'judul_pengadaan' => 'Pengadaan Router Gedung Kuliah',
+        'anggaran_diajukan' => 20000000,
+        'estimasi_total_pagu' => 20000000,
+        'status' => PermohonanPengadaan::STATUS_CEK_MAK_PERENCANAAN,
+        'status_permohonan' => PermohonanPengadaan::STATUS_CEK_MAK_PERENCANAAN,
+        'status_anggaran' => 'tersedia',
+        'kode_mak' => $makAwal->kode_mak,
+        'tanggal_pengajuan' => now(),
+        'kode_unit' => $pengaju->kode_unit,
+        'id_user' => $pengaju->id_user,
+    ]);
+
+    expect($suratRevisi->canAllocateMakByPerencanaan())->toBeTrue();
+});
+
+it('excludes permanently rejected ditolak submissions from dashboard and notification perlu tindakan lists while keeping perlu_revisi', function (): void {
+    $pengaju = User::where('username', 'user_pengaju')->firstOrFail();
+    $wadir2 = User::where('username', 'wadir2')->firstOrFail();
+    $ppk1 = User::where('username', 'ppk_1')->firstOrFail();
+
+    $mak = AnggaranMAK::create([
+        'kode_mak' => '521211.DASH.2026',
+        'uraian_mak' => 'Belanja Peralatan Laboratorium',
+        'sumber_dana' => 'RM',
+        'tahun_anggaran' => 2026,
+        'pagu_anggaran' => 90000000,
+        'sisa_pagu_mak' => 60000000,
+        'is_locked' => false,
+    ]);
+
+    $suratDitolak = PermohonanPengadaan::create([
+        'nomor_surat' => 's',
+        'perihal' => 'Usulan Proyektor Aula Lama',
+        'judul_pengadaan' => 'Usulan Proyektor Aula Lama',
+        'anggaran_diajukan' => 30000000,
+        'estimasi_total_pagu' => 30000000,
+        'status' => PermohonanPengadaan::STATUS_MENUNGGU_ACC_WADIR_PPK,
+        'status_permohonan' => PermohonanPengadaan::STATUS_MENUNGGU_ACC_WADIR_PPK,
+        'status_anggaran' => 'tersedia',
+        'kode_mak' => $mak->kode_mak,
+        'id_user_ppk_awal' => $ppk1->id_user,
+        'tanggal_pengajuan' => now(),
+        'kode_unit' => $pengaju->kode_unit,
+        'id_user' => $pengaju->id_user,
+    ]);
+
+    $this->actingAs($wadir2)
+        ->from(route('verifikasi.wadir-2'))
+        ->post(route('verifikasi.wadir-2.keputusan'), [
+            'nomor_surat' => $suratDitolak->nomor_surat,
+            'keputusan' => 'ditolak',
+            'catatan_alasan' => 'Usulan belum menjadi prioritas strategis semester ini.',
+        ])
+        ->assertRedirect(route('verifikasi.wadir-2'));
+
+    // Saat hanya ada berkas ditolak, panel Perlu Tindakan Anda kosong sementara Aktivitas Terbaru tetap menampilkan Form ditolak
+    $dashboardEmptyAction = $this->actingAs($pengaju)->get(route('dashboard'));
+    $dashboardEmptyAction->assertOk()
+        ->assertSee('Tidak ada pengajuan yang memerlukan tindakan Anda')
+        ->assertDontSee('Pengajuan ditolak')
+        ->assertSee('Form ditolak')
+        ->assertSee('Usulan Proyektor Aula Lama');
+
+    expect($dashboardEmptyAction->viewData('stats')['menunggu_tindakan'])->toBe(0)
+        ->and($dashboardEmptyAction->viewData('roleData')['perlu_tindakan'])->toHaveCount(0);
+
+    // Notifikasi penolakan Wadir 2 tampil di tab Semua, namun tidak masuk ke tab Perlu tindakan
+    $semuaNotifResp = $this->actingAs($pengaju)
+        ->get(route('notifikasi.index', ['tab' => 'semua']));
+    $semuaNotifResp->assertOk()
+        ->assertSee('Usulan Pengadaan Ditolak Wadir 2: s');
+    expect($semuaNotifResp->viewData('tabCounts')['semua'])->toBe(1)
+        ->and($semuaNotifResp->viewData('notifikasiList'))->toHaveCount(1);
+
+    $perluTindakanNotifResp = $this->actingAs($pengaju)
+        ->get(route('notifikasi.index', ['tab' => 'perlu_tindakan']));
+    $perluTindakanNotifResp->assertOk()
+        ->assertSee('Tidak Ada Notifikasi');
+    expect($perluTindakanNotifResp->viewData('tabCounts')['perlu_tindakan'])->toBe(0)
+        ->and($perluTindakanNotifResp->viewData('notifikasiList'))->toHaveCount(0);
+
+    // Saat ada berkas berstatus perlu_revisi, berkas tersebut tetap muncul di Perlu Tindakan Anda bagi pemegang permohonan.revisi
+    PermohonanPengadaan::create([
+        'nomor_surat' => '021/PL4.TIK/2026',
+        'perihal' => 'Pengadaan Kamera Dokumentasi Lab',
+        'judul_pengadaan' => 'Pengadaan Kamera Dokumentasi Lab',
+        'anggaran_diajukan' => 12000000,
+        'estimasi_total_pagu' => 12000000,
+        'status' => 'perlu_revisi',
+        'status_permohonan' => 'perlu_revisi',
+        'alasan_revisi' => 'Lampirkan rincian spesifikasi lensa.',
+        'tanggal_pengajuan' => now(),
+        'kode_unit' => $pengaju->kode_unit,
+        'id_user' => $pengaju->id_user,
+    ]);
+
+    $dashboardWithRevisi = $this->actingAs($pengaju)->get(route('dashboard'));
+    $dashboardWithRevisi->assertOk()
+        ->assertSee('Pengadaan Kamera Dokumentasi Lab')
+        ->assertSee('Pengajuan memerlukan revisi')
+        ->assertDontSee('Pengajuan ditolak');
+
+    expect($dashboardWithRevisi->viewData('stats')['menunggu_tindakan'])->toBe(1)
+        ->and($dashboardWithRevisi->viewData('roleData')['perlu_tindakan'])->toHaveCount(1);
+});

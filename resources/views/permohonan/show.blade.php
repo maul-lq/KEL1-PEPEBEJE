@@ -32,6 +32,16 @@
 
 <div class="mx-auto max-w-[1650px] space-y-6">
 
+    @if($errors->any())
+        <div class="rounded-xl border border-rose-200 bg-rose-50 p-4 text-rose-800 shadow-xs">
+            <ul class="list-disc list-inside space-y-1 text-xs font-medium">
+                @foreach($errors->all() as $errorMessage)
+                    <li>{{ $errorMessage }}</li>
+                @endforeach
+            </ul>
+        </div>
+    @endif
+
     <!-- 1. HEADER HALAMAN & TOMBOL AKSI -->
     <div class="flex flex-wrap items-center justify-between gap-4">
         <div class="flex items-center gap-3">
@@ -166,8 +176,63 @@
                                     :status="$permohonan->status_permohonan ?? $permohonan->status" />
             </div>
 
-            <!-- Formulir Revisi (Tampil jika Ditolak / Perlu Revisi) -->
-            @if(in_array($st, ['ditolak', 'revisi', 'perlu_revisi']) && Auth::user()->hasPermission('permohonan.revisi') && (Auth::user()->id_user === $permohonan->id_user || Auth::user()->hasPermission('permohonan.view_all')))
+            <!-- Catatan Penolakan Permanen atau Formulir Revisi -->
+            @if($st === 'ditolak')
+                <div class="rounded-2xl bg-rose-50/80 border border-rose-200 p-6 shadow-xs space-y-4">
+                    <div class="flex items-start gap-3">
+                        <div class="size-8 rounded-xl bg-rose-600 text-white flex items-center justify-center shrink-0">
+                            <svg class="size-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                        </div>
+                        <div>
+                            <h3 class="text-base font-bold text-rose-900">Usulan Permohonan Ditolak</h3>
+                            <p class="text-xs text-rose-700 mt-0.5">Usulan ini telah ditolak secara permanen sehingga tidak dapat diajukan revisi.</p>
+                        </div>
+                    </div>
+
+                    @php
+                        $vpWadir = $permohonan->verifikasiParalel->firstWhere('role_verifikator', 'wadir_2');
+                        $vpPpk = $permohonan->verifikasiParalel->firstWhere('role_verifikator', 'ppk');
+                    @endphp
+                    <div class="rounded-xl bg-white/90 p-4 border border-rose-200 shadow-xs space-y-3">
+                        <div class="font-bold text-xs text-rose-950 uppercase tracking-wider flex items-center gap-1.5">
+                            <svg class="size-4 text-rose-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+                            Alasan Penolakan dari Penelaah (Wadir II &amp; PPK)
+                        </div>
+
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                            <div class="p-3 rounded-lg bg-purple-50/70 border border-purple-200 space-y-1">
+                                <div class="flex items-center justify-between">
+                                    <span class="font-bold text-purple-900">1. Disposisi Wakil Direktur II:</span>
+                                    <span class="font-bold text-[10px] px-2 py-0.5 rounded-full {{ in_array($vpWadir?->status_keputusan, ['ditolak', 'revisi', 'perlu_revisi']) ? 'bg-rose-100 text-rose-800' : 'bg-slate-100 text-slate-700' }}">
+                                        {{ $vpWadir ? ucwords(str_replace('_', ' ', $vpWadir->status_keputusan)) : 'Menunggu / Belum Ada' }}
+                                    </span>
+                                </div>
+                                <p class="text-slate-700 italic mt-1 bg-white p-2 rounded border border-purple-100">
+                                    "{{ $vpWadir?->catatan_alasan ?: ($vpWadir?->catatan ?: 'Tidak ada catatan khusus dari Wadir II.') }}"
+                                </p>
+                            </div>
+
+                            <div class="p-3 rounded-lg bg-blue-50/70 border border-blue-200 space-y-1">
+                                <div class="flex items-center justify-between">
+                                    <span class="font-bold text-blue-900">2. Telaah PPK Penanggung Jawab:</span>
+                                    <span class="font-bold text-[10px] px-2 py-0.5 rounded-full {{ in_array($vpPpk?->status_keputusan, ['ditolak', 'perlu_revisi']) ? 'bg-rose-100 text-rose-800' : 'bg-slate-100 text-slate-700' }}">
+                                        {{ $vpPpk ? ucwords(str_replace('_', ' ', $vpPpk->status_keputusan)) : 'Menunggu / Belum Ada' }}
+                                    </span>
+                                </div>
+                                <p class="text-slate-700 italic mt-1 bg-white p-2 rounded border border-blue-100">
+                                    "{{ $vpPpk?->catatan_alasan ?: ($vpPpk?->catatan ?: 'Tidak ada catatan khusus dari PPK.') }}"
+                                </p>
+                            </div>
+                        </div>
+
+                        @if($permohonan->alasan_revisi)
+                            <div class="pt-2 border-t border-rose-200/60 text-[11px] text-rose-900">
+                                <strong>Alasan Penolakan:</strong> {{ $permohonan->alasan_revisi }}
+                            </div>
+                        @endif
+                    </div>
+                </div>
+            @elseif(in_array($st, ['revisi', 'perlu_revisi']) && Auth::user()->hasPermission('permohonan.revisi') && (Auth::user()->id_user === $permohonan->id_user || Auth::user()->hasPermission('permohonan.view_all')))
                 <div class="rounded-2xl bg-amber-50/80 border border-amber-200 p-6 shadow-xs space-y-4">
                     <div class="flex items-start gap-3">
                         <div class="size-8 rounded-xl bg-amber-600 text-white flex items-center justify-center shrink-0">

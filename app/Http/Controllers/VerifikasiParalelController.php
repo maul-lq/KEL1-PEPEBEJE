@@ -160,7 +160,13 @@ class VerifikasiParalelController extends Controller
             PermohonanPengadaan::STATUS_MENUNGGU_ACC_WADIR_PPK,
         ], true)) {
             return redirect()->route('verifikasi.wadir-2')
-                ->with('error', 'Usulan hanya dapat diputuskan Wadir II setelah pos anggaran dan PPK ditetapkan oleh Bagian Perencanaan.');
+                ->with('error', 'Usulan hanya dapat diputuskan Wadir II pada tahap persetujuan awal setelah pos anggaran ditetapkan.');
+        }
+
+        // menahan penimpaan keputusan apabila Wakil Direktur II sudah menyetujui usulan ini sebelumnya.
+        if (! $permohonan->canDecideByWadir2()) {
+            return redirect()->route('verifikasi.wadir-2')
+                ->with('error', 'Persetujuan Wakil Direktur II untuk usulan ini sudah tercatat dan tidak dapat diubah kembali.');
         }
 
         // Simpan keputusan pada tabel verifikasi_paralel
@@ -209,26 +215,52 @@ class VerifikasiParalelController extends Controller
 
         if ($validated['keputusan'] === 'ditolak') {
             $statusLama = $permohonan->status_permohonan;
-            $permohonan->status = 'ditolak';
-            $permohonan->status_permohonan = PermohonanPengadaan::STATUS_DITOLAK;
-            $permohonan->alasan_revisi = $validated['catatan_alasan'];
-            $permohonan->save();
 
-            AuditLog::catat(
-                $user->id_user,
-                'WADIR2_TOLAK_USULAN',
-                'permohonan_pengadaan',
-                $permohonan->nomor_surat,
-                $statusLama,
-                'ditolak',
-                "Wadir 2 menolak usulan permohonan dengan alasan: {$validated['catatan_alasan']}"
-            );
+            // membungkus penolakan permanen dan pemulihan sisa pagu pos anggaran secara atomik agar anggaran tidak menggantung pada surat yang ditolak.
+            DB::transaction(function () use ($permohonan, $validated, $user, $statusLama): void {
+                $alokasiList = AlokasiMAK::where('nomor_surat', $permohonan->nomor_surat)->get();
+                foreach ($alokasiList as $alokasi) {
+                    $mak = AnggaranMAK::find($alokasi->kode_mak);
+                    if ($mak) {
+                        $sisaLama = (string) $mak->sisa_pagu_mak;
+                        $nominalPulih = (float) $alokasi->nominal_alokasi;
+                        $mak->sisa_pagu_mak = (float) $mak->sisa_pagu_mak + $nominalPulih;
+                        $mak->save();
+
+                        AuditLog::catat(
+                            $user->id_user,
+                            'PULIHKAN_MAK_TOLAK_WADIR2',
+                            'anggaran_mak',
+                            $mak->kode_mak,
+                            $sisaLama,
+                            (string) $mak->sisa_pagu_mak,
+                            'Pengembalian alokasi Rp '.number_format($nominalPulih, 0, ',', '.')." ke pos anggaran {$mak->kode_mak} karena usulan {$permohonan->nomor_surat} ditolak oleh Wadir 2."
+                        );
+                    }
+                    $alokasi->delete();
+                }
+
+                $permohonan->status = 'ditolak';
+                $permohonan->status_permohonan = PermohonanPengadaan::STATUS_DITOLAK;
+                $permohonan->alasan_revisi = $validated['catatan_alasan'];
+                $permohonan->save();
+
+                AuditLog::catat(
+                    $user->id_user,
+                    'WADIR2_TOLAK_USULAN',
+                    'permohonan_pengadaan',
+                    $permohonan->nomor_surat,
+                    $statusLama,
+                    'ditolak',
+                    "Wadir 2 menolak usulan permohonan dengan alasan: {$validated['catatan_alasan']}"
+                );
+            });
 
             $this->notificationService->notifyKeputusanWadir2($permohonan, 'ditolak', $validated['catatan_alasan']);
 
             return redirect()->back()->with(
                 'success',
-                "Keputusan penolakan usulan {$permohonan->nomor_surat} telah disimpan dengan alasan resmi."
+                "Keputusan penolakan usulan {$permohonan->nomor_surat} telah disimpan dan alokasi pos anggaran telah dikembalikan."
             );
         }
 
@@ -267,18 +299,31 @@ class VerifikasiParalelController extends Controller
             );
         }
 
+        $statusLama = $permohonan->status_permohonan;
         $permohonan->status_permohonan = $perencanaanAcc
             ? PermohonanPengadaan::STATUS_MENUNGGU_ACC_WADIR_PPK
             : PermohonanPengadaan::STATUS_REVIU_PARALEL;
         $permohonan->status = $permohonan->status_permohonan;
         $permohonan->save();
 
-        $this->notificationService->notifyKeputusanWadir2($permohonan, 'disetujui');
-
-        return redirect()->back()->with(
-            'success',
-            'Persetujuan Wadir 2 berhasil dicatat. Menunggu persetujuan PPK terpilih dan Perencanaan.'
+        // mencatat jejak audit persetujuan tunggal Wadir II ketika PPK terpilih belum memberi keputusan agar riwayat persetujuan paralel tetap lengkap.
+        AuditLog::catat(
+            $user->id_user,
+            'WADIR2_SETUJU_USULAN',
+            'permohonan_pengadaan',
+            $permohonan->nomor_surat,
+            $statusLama,
+            $permohonan->status_permohonan,
+            "Wadir 2 menyetujui kegiatan usulan permohonan (Memo: {$verifWadir->nomor_memo}); menunggu persetujuan PPK terpilih."
         );
+
+        $this->notificationService->notifyKeputusanWadir2($permohonan, 'disetujui', $validated['catatan_alasan'] ?? null);
+
+        $pesanTunggu = $perencanaanAcc
+            ? 'Persetujuan Wadir 2 berhasil dicatat. Menunggu persetujuan PPK terpilih.'
+            : 'Persetujuan Wadir 2 berhasil dicatat. Menunggu persetujuan PPK terpilih dan Perencanaan.';
+
+        return redirect()->back()->with('success', $pesanTunggu);
     }
 
     /**
@@ -345,6 +390,12 @@ class VerifikasiParalelController extends Controller
         // tegakkan isolasi 4 akun PPK: PPK yang tidak ditugaskan sebagai id_user_ppk_awal ditolak dengan 403.
         if ((int) $permohonan->id_user_ppk_awal !== (int) $user->id_user) {
             abort(403, 'Akses Ditolak: Anda tidak berhak memproses persetujuan awal untuk usulan yang ditugaskan ke akun PPK lain.');
+        }
+
+        // menolak pengiriman ulang keputusan apabila PPK sudah menyetujui atau berkas sudah melewati tahap verifikasi awal.
+        if (! $permohonan->canDecideByPpkAwal((int) $user->id_user)) {
+            return redirect()->route('verifikasi.ppk')
+                ->with('error', 'Persetujuan awal PPK pada usulan ini sudah selesai dicatat dan tidak dapat diubah kembali.');
         }
 
         $verifPpk = VerifikasiParalel::firstOrCreate(
@@ -459,23 +510,30 @@ class VerifikasiParalelController extends Controller
      */
     public function verifikasiPerencanaan(): View
     {
-        // pisahkan antrean usulan yang belum memperoleh alokasi MAK atau masih dalam tahap pemeriksaan anggaran.
+        if (! Auth::user()?->hasAnyPermission([
+            'anggaran.mak_view',
+            'anggaran.mak_manage',
+            'anggaran.mak_alokasi',
+            'anggaran.mak_lock',
+            'permohonan.split_mak',
+        ])) {
+            abort(403, 'Akses Ditolak: Anda tidak memiliki izin membuka halaman verifikasi anggaran.');
+        }
+
+        // pisahkan antrean usulan yang belum memperoleh alokasi MAK atau kembali untuk pemeriksaan anggaran pasca-revisi/ditahan.
         $permohonanAntrean = PermohonanPengadaan::with(['unit', 'user', 'ppkAwal', 'verifikasiParalel.user', 'anggaranMak'])
-            ->whereNotIn('status_permohonan', [
-                PermohonanPengadaan::STATUS_DITOLAK,
-                PermohonanPengadaan::STATUS_SELESAI,
-                'digantikan_oleh_revisi',
-            ])
             ->where(function ($q) {
-                $q->whereNull('kode_mak')
-                    ->orWhere('kode_mak', '')
-                    ->orWhereIn('status_permohonan', [
-                        PermohonanPengadaan::STATUS_DIAJUKAN,
-                        PermohonanPengadaan::STATUS_MENUNGGU_BIDANG_2,
-                        PermohonanPengadaan::STATUS_CEK_MAK_PERENCANAAN,
-                        PermohonanPengadaan::STATUS_REVIU_PARALEL,
-                        PermohonanPengadaan::STATUS_PENDING_ANGGARAN,
-                    ]);
+                $q->whereIn('status_permohonan', [
+                    PermohonanPengadaan::STATUS_DIAJUKAN,
+                    'draft',
+                    PermohonanPengadaan::STATUS_MENUNGGU_BIDANG_2,
+                    PermohonanPengadaan::STATUS_CEK_MAK_PERENCANAAN,
+                    PermohonanPengadaan::STATUS_PENDING_ANGGARAN,
+                    'hold',
+                ])->orWhere(function ($legacy) {
+                    $legacy->where('status_permohonan', PermohonanPengadaan::STATUS_REVIU_PARALEL)
+                        ->where(fn ($noMak) => $noMak->whereNull('kode_mak')->orWhere('kode_mak', ''));
+                });
             })
             ->latest('tanggal_pengajuan')
             ->get();
@@ -643,6 +701,13 @@ class VerifikasiParalelController extends Controller
         ]);
 
         $permohonan = PermohonanPengadaan::findOrFail($validated['nomor_surat']);
+
+        // mengunci pemilihan/perubahan pos anggaran segera setelah pos anggaran ditetapkan dan usulan masuk ke persetujuan atau pengadaan.
+        if (! $permohonan->canAllocateMakByPerencanaan()) {
+            return redirect()->route('verifikasi.perencanaan')
+                ->with('error', "Pos anggaran untuk usulan {$permohonan->nomor_surat} sudah ditetapkan dan tidak dapat diubah kembali.");
+        }
+
         $mak = AnggaranMAK::findOrFail($validated['kode_mak']);
 
         if ($validated['keputusan_anggaran'] === 'tahan') {
@@ -905,6 +970,10 @@ class VerifikasiParalelController extends Controller
             ]);
 
             $induk = PermohonanPengadaan::findOrFail($validated['nomor_surat_induk']);
+            if (! $induk->canAllocateMakByPerencanaan()) {
+                return redirect()->route('verifikasi.perencanaan')
+                    ->with('error', "Usulan {$induk->nomor_surat} sudah ditetapkan pos anggarannya sehingga tidak dapat dipecah kembali.");
+            }
             $totalSplit = array_sum(array_column($validated['items'], 'estimasi_pagu_pecahan'));
 
             // cegah pemecahan yang memekarkan total nilai pagu di atas usulan induk aslinya.
@@ -987,6 +1056,10 @@ class VerifikasiParalelController extends Controller
         ]);
 
         $induk = PermohonanPengadaan::findOrFail($validated['nomor_surat_induk']);
+        if (! $induk->canAllocateMakByPerencanaan()) {
+            return redirect()->route('verifikasi.perencanaan')
+                ->with('error', "Usulan {$induk->nomor_surat} sudah ditetapkan pos anggarannya sehingga tidak dapat dipecah kembali.");
+        }
         $nominalSplit = (float) $validated['estimasi_total_pagu'];
         $paguInduk = (float) ($induk->estimasi_total_pagu ?? $induk->anggaran_diajukan ?? 0);
 

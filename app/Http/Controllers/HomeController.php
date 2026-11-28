@@ -180,7 +180,9 @@ class HomeController extends Controller
             $ownBase = PermohonanPengadaan::where('id_user', $user->id_user)
                 ->where('status_permohonan', '!=', 'digantikan_oleh_revisi');
 
-            $revisiStatuses = ['ditolak', 'revisi', 'perlu_revisi'];
+            // mengeluarkan status ditolak permanen dari daftar tindakan karena hanya berkas perlu_revisi yang dapat direvisi oleh pemegang izin permohonan.revisi.
+            $canRevisiOwn = $user->hasPermission('permohonan.revisi');
+            $revisiStatuses = ['revisi', 'perlu_revisi'];
             $prosesStatuses = [
                 'diajukan',
                 PermohonanPengadaan::STATUS_MENUNGGU_BIDANG_2,
@@ -191,30 +193,32 @@ class HomeController extends Controller
                 'diproses_ppbj',
             ];
 
+            $revisiCount = (clone $ownBase)->whereIn('status_permohonan', $revisiStatuses)->count();
+
             $data['stats'] = array_merge($data['stats'], [
                 'total_usulan' => (clone $ownBase)->count(),
                 'usulan_proses' => (clone $ownBase)->whereIn('status_permohonan', $prosesStatuses)->count(),
                 'usulan_disetujui' => (clone $ownBase)->where('status_permohonan', 'disetujui')->count(),
-                'usulan_revisi' => (clone $ownBase)->whereIn('status_permohonan', $revisiStatuses)->count(),
+                'usulan_revisi' => $revisiCount,
                 'usulan_selesai' => (clone $ownBase)->where('status_permohonan', 'selesai')->count(),
                 'pengajuan_aktif' => (clone $ownBase)->whereNotIn('status_permohonan', ['selesai', 'ditolak'])->count(),
-                'menunggu_tindakan' => (clone $ownBase)->whereIn('status_permohonan', $revisiStatuses)->count(),
+                'menunggu_tindakan' => $canRevisiOwn ? $revisiCount : 0,
                 'notifikasi_belum_dibaca' => NotifikasiUser::where('id_user', $user->id_user)
                     ->where('is_read', false)
                     ->where('is_dismissed', false)
                     ->count(),
             ]);
 
-            $data['revisi_alerts'] = (clone $ownBase)
-                ->whereIn('status_permohonan', $revisiStatuses)
-                ->latest('updated_at')
-                ->take(5)
-                ->get();
-            $data['perlu_tindakan'] = (clone $ownBase)
-                ->whereIn('status_permohonan', $revisiStatuses)
-                ->latest('updated_at')
-                ->take(5)
-                ->get();
+            $perluTindakanItems = $canRevisiOwn
+                ? (clone $ownBase)
+                    ->whereIn('status_permohonan', $revisiStatuses)
+                    ->latest('updated_at')
+                    ->take(5)
+                    ->get()
+                : collect();
+
+            $data['revisi_alerts'] = $perluTindakanItems;
+            $data['perlu_tindakan'] = $perluTindakanItems;
             $data['aktivitas_terbaru'] = $this->getUserRecentActivities($user);
         }
 
@@ -829,12 +833,17 @@ class HomeController extends Controller
                     ?? PermohonanPengadaan::where('nomor_surat', $log->id_entitas)->first();
 
                 $aktivitasText = match ($log->jenis_aksi) {
-                    'PERMOHONAN_CREATED' => 'Form diajukan',
+                    'PERMOHONAN_CREATED', 'AJUKAN_PERMOHONAN' => 'Form diajukan',
+                    'KIRIM_REVISI_PERMOHONAN' => 'Revisi diajukan',
                     'MEMO_CEK_MAK_B2_KE_PERENCANAAN', 'STATUS_UPDATED' => 'Form diperiksa',
-                    'REVISI_PERMOHONAN', 'PERMOHONAN_DITOLAK' => 'Form ditolak',
-                    'MEMO_KETERSEDIAAN_MAK_KE_WADIR2_PPK', 'PERMOHONAN_DISETUJUI' => 'Form disetujui',
+                    'WADIR2_MINTA_REVISI', 'PPK_AWAL_TOLAK_USULAN', 'REVISI_PERMOHONAN' => 'Perlu perbaikan berkas',
+                    'WADIR2_TOLAK_USULAN', 'PERMOHONAN_DITOLAK' => 'Form ditolak',
+                    'HOLD_ANGGARAN_PERMOHONAN' => 'Anggaran ditahan',
+                    'MEMO_KETERSEDIAAN_MAK_KE_WADIR2_PPK', 'ALOKASI_MAK_PERENCANAAN', 'PENETAPAN_MAK' => 'Pos anggaran ditetapkan',
+                    'WADIR2_SETUJU_USULAN' => 'Disetujui Wadir II',
+                    'PPK_AWAL_SETUJU_USULAN' => 'Disetujui PPK',
+                    'PERSETUJUAN_PENUH_AWAL_KE_PPBJ', 'PERMOHONAN_DISETUJUI' => 'Form disetujui',
                     'PAKET_CREATED' => 'Penyusunan dokumen',
-                    'PENETAPAN_MAK' => 'Penetapan level anggaran',
                     'KONTRAK_CREATED', 'KONTRAK_UPLOADED' => 'Pembuatan surat kontrak',
                     'PENERIMAAN_BARANG', 'PENERIMAAN_VERIFIKASI' => 'Penyerahan barang',
                     'PEMBAYARAN_SP2D', 'MEMO_BAYAR_CREATED' => 'Pembayaran',
@@ -849,7 +858,8 @@ class HomeController extends Controller
                     'revisi', 'perlu_revisi' => 'Perlu Revisi',
                     'selesai' => 'Selesai',
                     'dibayar' => 'Dibayar',
-                    'menunggu_bidang_2', 'cek_mak_perencanaan', 'reviu_paralel' => 'Dalam Proses',
+                    'diproses_ppbj' => 'Diproses Unit Pengadaan',
+                    'menunggu_bidang_2', 'cek_mak_perencanaan', 'reviu_paralel', 'menunggu_acc_wadir_ppk', 'pending_anggaran' => 'Dalam Proses',
                     default => $permohonan ? ucwords(str_replace('_', ' ', $permohonan->status_permohonan)) : 'Dalam Proses',
                 };
 

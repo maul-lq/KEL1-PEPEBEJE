@@ -136,6 +136,7 @@ export function trackingManager(initialItems = null) {
         revisiExistingFiles: [], // Multi Dokumen Berkas Lama: array of { id, name, formattedSize, pageCount, isExisting }
         revisiNewFiles: [], // Multi Dokumen Berkas Baru: array of { id, name, size, formattedSize, file }
         revisiNominal: '',
+        isDraggingRevisi: false,
 
         // ==================== MODAL 4: HAPUS PENGAJUAN (744:7604) ====================
         hapusPassword: '',
@@ -203,17 +204,17 @@ export function trackingManager(initialItems = null) {
         },
 
         /**
-         * Menentukan apakah tombol revisi boleh tampil untuk item terpilih berdasarkan kepemilikan & status revisi.
+         * Menentukan apakah tombol revisi boleh tampil untuk item terpilih berdasarkan kepemilikan & status perlu revisi.
          *
          * @param  {Object|null} item  Data permohonan pengadaan aktif.
-         * @return {boolean} True jika item berstatus ditolak/perlu revisi dan dimiliki pengguna atau punya view_all.
+         * @return {boolean} True jika item berstatus perlu revisi (bukan ditolak permanen) dan dimiliki pengguna atau punya view_all.
          *
          * Contoh pemanggilan: `x-show="canReviseItem(selectedItem)"`
          */
         canReviseItem(item) {
             if (!item) return false;
             const st = String(item.statusRaw || item.status_permohonan || item.status || '').toLowerCase().trim();
-            if (!['ditolak', 'revisi', 'perlu_revisi'].includes(st)) return false;
+            if (!['revisi', 'perlu_revisi'].includes(st)) return false;
             return this.canViewAll || (this.currentUserId > 0 && Number(item.id_user || 0) === this.currentUserId);
         },
 
@@ -238,6 +239,98 @@ export function trackingManager(initialItems = null) {
             }
             const hasMak = Boolean(item.has_mak || item.kode_mak);
             return ['diajukan', 'draft'].includes(st) && !hasMak;
+        },
+
+        /**
+         * Menentukan apakah pemegang izin `anggaran.mak_alokasi` masih dapat memilih pos anggaran pada surat ini.
+         *
+         * @param  {Object|null} item  Data permohonan pengadaan aktif.
+         * @return {boolean} True hanya saat pos anggaran belum ditetapkan atau dikembalikan melalui revisi/tahan anggaran.
+         *
+         * Contoh pemanggilan: `x-show="canPerencanaanAct(selectedItem)"`
+         */
+        canPerencanaanAct(item) {
+            if (!item) return false;
+            if (typeof item.can_alokasi_mak === 'boolean') {
+                return item.can_alokasi_mak;
+            }
+            const st = String(item.status_permohonan || item.status || item.statusRaw || '').toLowerCase().trim();
+            if (['diajukan', 'draft', 'menunggu_bidang_2', 'cek_mak_perencanaan', 'pending_anggaran', 'hold'].includes(st)) {
+                return true;
+            }
+            return st === 'reviu_paralel' && !item.kode_mak;
+        },
+
+        /**
+         * Menentukan apakah pemegang izin `verifikasi.wadir_2_decide` masih dapat memberi putusan pada surat ini.
+         *
+         * @param  {Object|null} item  Data permohonan pengadaan aktif.
+         * @return {boolean} True hanya saat surat di antrean persetujuan paralel dan Wadir II belum menyetujui.
+         *
+         * Contoh pemanggilan: `x-show="canWadir2Act(selectedItem)"`
+         */
+        canWadir2Act(item) {
+            if (!item) return false;
+            if (typeof item.can_decide_wadir2 === 'boolean') {
+                return item.can_decide_wadir2;
+            }
+            const st = String(item.status_permohonan || item.status || item.statusRaw || '').toLowerCase().trim();
+            if (!['menunggu_acc_wadir_ppk', 'reviu_paralel'].includes(st)) {
+                return false;
+            }
+            // membaca relasi verifikasi_paralel mentah apabila item berasal dari inisialisasi query ?selected=.
+            let statusWadir = item.status_wadir;
+            if (statusWadir === undefined && Array.isArray(item.verifikasi_paralel)) {
+                const row = item.verifikasi_paralel.find((v) => v.role_verifikator === 'wadir_2');
+                statusWadir = row ? row.status_keputusan : '';
+            }
+            return String(statusWadir || '').toLowerCase() !== 'disetujui';
+        },
+
+        /**
+         * Menentukan apakah pemegang izin `verifikasi.ppk_approve` masih dapat memberi persetujuan awal pada surat ini.
+         *
+         * @param  {Object|null} item  Data permohonan pengadaan aktif.
+         * @return {boolean} True hanya bila PPK ditugaskan, status masih di persetujuan awal, dan PPK belum menyetujui.
+         *
+         * Contoh pemanggilan: `x-show="canPpkAwalAct(selectedItem)"`
+         */
+        canPpkAwalAct(item) {
+            if (!item || !item.id_user_ppk_awal || this.currentUserId <= 0) return false;
+            if (Number(item.id_user_ppk_awal) !== this.currentUserId) return false;
+            if (typeof item.can_decide_ppk_awal === 'boolean') {
+                return item.can_decide_ppk_awal;
+            }
+            const st = String(item.status_permohonan || item.status || item.statusRaw || '').toLowerCase().trim();
+            if (!['menunggu_acc_wadir_ppk', 'reviu_paralel'].includes(st)) {
+                return false;
+            }
+            let statusPpk = item.status_ppk;
+            if (statusPpk === undefined && Array.isArray(item.verifikasi_paralel)) {
+                const row = item.verifikasi_paralel.find((v) => v.role_verifikator === 'ppk');
+                statusPpk = row ? row.status_keputusan : '';
+            }
+            return String(statusPpk || '').toLowerCase() !== 'disetujui';
+        },
+
+        /**
+         * Menentukan apakah surat sudah disetujui penuh dan siap dibuatkan paket pengadaan oleh pemegang `paket.create`.
+         *
+         * @param  {Object|null} item  Data permohonan pengadaan aktif.
+         * @return {boolean} True bila surat berstatus disetujui/diproses_ppbj dan belum memiliki paket.
+         *
+         * Contoh pemanggilan: `x-show="canRegisterPaketAct(selectedItem)"`
+         */
+        canRegisterPaketAct(item) {
+            if (!item) return false;
+            if (typeof item.can_register_paket === 'boolean') {
+                return item.can_register_paket;
+            }
+            if (Array.isArray(item.paket_pengadaan) && item.paket_pengadaan.length > 0) {
+                return false;
+            }
+            const st = String(item.status_permohonan || item.status || item.statusRaw || '').toLowerCase().trim();
+            return ['disetujui', 'diproses_ppbj'].includes(st);
         },
 
         /**
@@ -429,27 +522,43 @@ export function trackingManager(initialItems = null) {
                 // ==========================================
                 // TIMELINE REVISI (Figma 506:1026 & 506:1335)
                 // ==========================================
-                // 1. Form perlu direvisi
+                // 1. Form perlu direvisi / ditolak
+                const isDitolak = statusKey === 'ditolak';
+                const statusWadir = String(item.status_wadir || '').toLowerCase();
+                const statusPpk = String(item.status_ppk || '').toLowerCase();
+
+                // menentukan aktor penolak/perevisi secara dinamis dari riwayat verifikasi paralel agar tidak salah menyebut peran.
+                let decisionActor = 'Verifikator';
+                if (['ditolak', 'revisi', 'perlu_revisi'].includes(statusWadir)) {
+                    decisionActor = 'Wakil Direktur II';
+                } else if (['ditolak', 'revisi', 'perlu_revisi'].includes(statusPpk)) {
+                    decisionActor = 'PPK';
+                } else if (item.kode_mak) {
+                    decisionActor = 'Bagian Perencanaan';
+                }
+
                 list.push({
                     id: 1,
                     time: tanggalStr,
-                    title: 'Form perlu direvisi',
-                    subtitle: item.alasan_revisi ? 'Catatan: ' + item.alasan_revisi : 'Catatan: file tidak dapat dilihat',
-                    badge: 'Perlu Revisi',
-                    badge_type: 'warning',
-                    type: 'warning',
+                    title: isDitolak ? 'Usulan permohonan ditolak' : 'Usulan memerlukan perbaikan dokumen',
+                    subtitle: item.alasan_revisi ? 'Catatan: ' + item.alasan_revisi : 'Periksa catatan perbaikan dari peninjau',
+                    badge: isDitolak ? 'Ditolak' : 'Perlu Revisi',
+                    badge_type: isDitolak ? 'danger' : 'warning',
+                    type: isDitolak ? 'danger' : 'warning',
                     revisi: 'Revisi ' + revNum
                 });
 
-                // 2. Perencanaan menolak form pengajuan
+                // 2. Keputusan peninjau (Wadir II / PPK / Perencanaan)
                 list.push({
                     id: 2,
                     time: tanggalStr + ' • 15:00',
-                    title: 'Perencanaan menolak form pengajuan',
-                    subtitle: 'Pengajuan ditolak',
-                    badge: 'Ditolak',
-                    badge_type: 'danger',
-                    type: 'danger',
+                    title: isDitolak
+                        ? decisionActor + ' menolak usulan pengajuan'
+                        : decisionActor + ' meminta revisi berkas pengajuan',
+                    subtitle: isDitolak ? 'Usulan tidak dilanjutkan' : 'Berkas dikembalikan ke pengusul untuk diperbaiki',
+                    badge: isDitolak ? 'Ditolak' : 'Perlu Revisi',
+                    badge_type: isDitolak ? 'danger' : 'warning',
+                    type: isDitolak ? 'danger' : 'warning',
                     revisi: 'Revisi ' + revNum
                 });
 
@@ -819,10 +928,32 @@ export function trackingManager(initialItems = null) {
         },
 
         /**
+         * Menyusun label sumber catatan revisi atau penolakan sesuai peran verifikator yang memberi keputusan.
+         *
+         * Tujuan: menampilkan nama peran peninjau sebenarnya (Wakil Direktur II, PPK, atau Bagian Perencanaan)
+         * pada modal revisi pengusul.
+         * Parameter: `{Object|null} item` - Objek berkas target revisi.
+         * Nilai kembali: `{string}` Teks awalan label catatan revisi.
+         * Contoh pemanggilan: `x-text="revisiNoteLabel(revisiTarget)"`
+         */
+        revisiNoteLabel(item) {
+            if (!item) return 'Catatan Verifikator: ';
+            const wadir = String(item.status_wadir || '').toLowerCase();
+            const ppk = String(item.status_ppk || '').toLowerCase();
+            if (['ditolak', 'revisi', 'perlu_revisi'].includes(wadir)) {
+                return 'Catatan Wakil Direktur II: ';
+            }
+            if (['ditolak', 'revisi', 'perlu_revisi'].includes(ppk)) {
+                return 'Catatan PPK: ';
+            }
+            return 'Catatan Bagian Perencanaan: ';
+        },
+
+        /**
          * Membuka modal revisi permohonan sekaligus memuat daftar dokumen eksisting milik berkas target.
          *
-         * Tujuan: Kami menyalin metadata berkas surat dan KAK sebelumnya serta nominal awal pengajuan
-         * agar pengusul dapat meninjau dokumen lama sambil menambahkan berkas revisi baru.
+         * Tujuan: menyalin metadata berkas surat dan lampiran sebelumnya serta mereset input file baru
+         * agar pengusul dapat meninjau dokumen lama sambil menambahkan berkas perbaikan.
          * Parameter: `{Object|null} [item]` - Berkas target revisi; default ke `selectedItem`.
          * Nilai kembali: Tidak mengembalikan nilai.
          * Contoh pemanggilan: `@click="openRevisiModal(selectedItem)"`
@@ -831,24 +962,40 @@ export function trackingManager(initialItems = null) {
             this.revisiTarget = item || this.selectedItem;
             this.revisiNewFiles = [];
             this.revisiExistingFiles = [];
+            this.isDraggingRevisi = false;
+            const input = document.getElementById('input-file-revisi');
+            if (input) input.value = '';
 
             if (this.revisiTarget) {
-                const fn = this.revisiTarget.fileName || 'Surat Permohonan Pengadaan.pdf';
-                this.revisiExistingFiles.push({
-                    id: 'existing_1',
-                    name: fn,
-                    formattedSize: '245 KB',
-                    pageCount: 2,
-                    isExisting: true,
-                });
-                if (this.revisiTarget.file_kak) {
+                if (Array.isArray(this.revisiTarget.dokumenList) && this.revisiTarget.dokumenList.length > 0) {
+                    this.revisiTarget.dokumenList.forEach((doc, idx) => {
+                        this.revisiExistingFiles.push({
+                            id: 'existing_' + idx,
+                            name: doc.name || 'Dokumen.pdf',
+                            formattedSize: doc.size || 'PDF',
+                            url: doc.url || '#',
+                            pageCount: 2,
+                            isExisting: true,
+                        });
+                    });
+                } else {
+                    const fn = this.revisiTarget.fileName || 'Surat Permohonan Pengadaan.pdf';
                     this.revisiExistingFiles.push({
-                        id: 'existing_kak',
-                        name: String(this.revisiTarget.file_kak).split('/').pop(),
-                        formattedSize: '410 KB',
-                        pageCount: 3,
+                        id: 'existing_1',
+                        name: fn,
+                        formattedSize: '245 KB',
+                        pageCount: 2,
                         isExisting: true,
                     });
+                    if (this.revisiTarget.file_kak) {
+                        this.revisiExistingFiles.push({
+                            id: 'existing_kak',
+                            name: String(this.revisiTarget.file_kak).split('/').pop(),
+                            formattedSize: '410 KB',
+                            pageCount: 3,
+                            isExisting: true,
+                        });
+                    }
                 }
                 this.revisiNominal = this.revisiTarget.anggaran_diajukan || this.revisiTarget.estimasi_total_pagu || '';
             }
@@ -859,9 +1006,22 @@ export function trackingManager(initialItems = null) {
             this.revisiExistingFiles.splice(index, 1);
         },
 
+        handleRevisiFilesDrop(event) {
+            const files = event.dataTransfer?.files;
+            if (files && files.length > 0) {
+                this.appendRevisiFiles(files);
+            }
+        },
+
         onRevisiFilesChange(event) {
             if (event.target.files && event.target.files.length > 0) {
-                Array.from(event.target.files).forEach((file, idx) => {
+                this.appendRevisiFiles(event.target.files);
+            }
+        },
+
+        appendRevisiFiles(fileList) {
+            Array.from(fileList).forEach((file, idx) => {
+                if (this.revisiNewFiles.length < 5) {
                     this.revisiNewFiles.push({
                         id: Date.now() + '_' + idx + '_' + Math.random().toString(36).substring(2, 7),
                         name: file.name,
@@ -870,21 +1030,30 @@ export function trackingManager(initialItems = null) {
                         file: file,
                         pageCount: 2,
                     });
+                }
+            });
+            this.syncRevisiFileInput();
+        },
+
+        syncRevisiFileInput() {
+            const input = document.getElementById('input-file-revisi');
+            if (input) {
+                const dt = new DataTransfer();
+                this.revisiNewFiles.forEach(f => {
+                    if (f.file) dt.items.add(f.file);
                 });
+                input.files = dt.files;
             }
         },
 
         removeRevisiNewFile(index) {
             this.revisiNewFiles.splice(index, 1);
-            if (this.revisiNewFiles.length === 0) {
-                const input = document.getElementById('input-file-revisi');
-                if (input) input.value = '';
-            }
+            this.syncRevisiFileInput();
         },
 
         previewRevisiExistingFile(fileItem) {
             if (!fileItem) return;
-            const url = this.revisiTarget ? this.pdfUrl(this.revisiTarget) : '#';
+            const url = fileItem.url || (this.revisiTarget ? this.pdfUrl(this.revisiTarget) : '#');
             window.dispatchEvent(new CustomEvent('open-preview-doc', {
                 detail: {
                     title: fileItem.name || 'Dokumen.pdf',

@@ -84,13 +84,16 @@ class PengadaanNotificationService
         return User::query()
             ->where('status_aktif', true)
             ->whereHas('roleEntity', function ($roleQuery) use ($permissions, $rolesList): void {
-                // mencocokkan nama_role sekaligus permission padanannya supaya peran kustom dari Admin tetap menerima notifikasi operasional.
-                $roleQuery->whereIn('nama_role', $rolesList);
-
+                // mengutamakan pencocokan permission RBAC aktif dan hanya memakai fallback nama_role bila peran belum dipasangi permission pada tes terisolasi.
                 if ($permissions !== []) {
-                    $roleQuery->orWhereHas('permissions', function ($pq) use ($permissions): void {
+                    $roleQuery->whereHas('permissions', function ($pq) use ($permissions): void {
                         $pq->whereIn('nama_permission', $permissions);
+                    })->orWhere(function ($fallbackQuery) use ($rolesList): void {
+                        $fallbackQuery->whereIn('nama_role', $rolesList)
+                            ->doesntHave('permissions');
                     });
+                } else {
+                    $roleQuery->whereIn('nama_role', $rolesList);
                 }
             })
             ->get();
@@ -202,6 +205,68 @@ class PengadaanNotificationService
         return $createdNotifs;
     }
 
+    /**
+     * menyiarkan satu notifikasi master murni kepada seluruh pengguna aktif yang perannya memegang slug izin RBAC tertentu.
+     *
+     * @param  string|array<int, string>  $permissions  menerima satu atau daftar slug permission RBAC pemicu notifikasi.
+     * @param  string  $judul  menentukan judul ringkas pemberitahuan.
+     * @param  string  $pesan  menentukan isi pesan pemberitahuan.
+     * @param  string  $tipe  menentukan kategori reminder (default 'pengingat').
+     * @param  string|null  $nomorPaket  menerima referensi nomor paket bila tersedia.
+     * @return Collection<int, NotifikasiUser> mengembalikan daftar record NotifikasiUser yang diterbitkan.
+     *
+     * Contoh pemanggilan:
+     * `$this->kirimKeIzin('anggaran.mak_alokasi', $judul, $pesan, 'verifikasi', $permohonan->nomor_surat);`
+     */
+    public function kirimKeIzin(string|array $permissions, string $judul, string $pesan, string $tipe = 'pengingat', ?string $nomorPaket = null): Collection
+    {
+        $permList = array_values(array_unique(array_filter((array) $permissions)));
+        if ($permList === []) {
+            return collect();
+        }
+
+        // menyaring penerima hanya dari akun aktif yang perannya memiliki centang izin RBAC sasaran pada modul Manajemen Role.
+        $targetUsers = User::query()
+            ->where('status_aktif', true)
+            ->whereHas('roleEntity.permissions', function ($pq) use ($permList): void {
+                $pq->whereIn('nama_permission', $permList);
+            })
+            ->get();
+
+        if ($targetUsers->isEmpty()) {
+            return collect();
+        }
+
+        $validNomorPaket = null;
+        if (! empty($nomorPaket) && PaketPengadaan::where('nomor_paket', $nomorPaket)->exists()) {
+            $validNomorPaket = $nomorPaket;
+        }
+
+        $reminder = Reminder::create([
+            'nomor_paket' => $validNomorPaket,
+            'tipe_reminder' => $tipe,
+            'waktu_trigger' => now(),
+            'is_recurring' => false,
+            'is_active' => false,
+            'last_triggered_at' => now(),
+            'target_permissions' => $permList,
+            'judul_alert' => $judul,
+            'pesan_alert' => $pesan,
+        ]);
+
+        $createdNotifs = collect();
+        foreach ($targetUsers as $u) {
+            $createdNotifs->push(NotifikasiUser::create([
+                'id_user' => $u->id_user,
+                'id_reminder' => $reminder->id_reminder,
+                'is_read' => false,
+                'is_dismissed' => false,
+            ]));
+        }
+
+        return $createdNotifs;
+    }
+
     // =========================================================================
     // LIFECYCLE EVENT NOTIFICATIONS
     // =========================================================================
@@ -285,6 +350,15 @@ class PengadaanNotificationService
         $pesan = "Unit {$unitName} telah memperbarui dokumen usulan pengadaan '{$permohonan->perihal}' (Revisi ke-{$permohonan->revisi_ke}). Silakan periksa ketersediaan pos anggaran dan teruskan ke pemeriksa terkait.";
 
         $this->kirimKePeran('perencanaan', $judul, $pesan, 'verifikasi', $permohonan->nomor_surat);
+
+        // mengirimkan pemberitahuan baca-saja ke pemegang izin pantau Bidang II agar progres revisi tetap terpantau tanpa memberi tugas verifikasi.
+        $this->kirimKePeran(
+            'staff_bidang_2',
+            "Pemantauan Revisi Usulan Pengadaan: {$permohonan->nomor_surat}",
+            "Unit {$unitName} memperbarui dokumen usulan pengadaan '{$permohonan->perihal}' (Revisi ke-{$permohonan->revisi_ke}). Berkas sedang diperiksa kembali oleh Bagian Perencanaan.",
+            'verifikasi',
+            $permohonan->nomor_surat
+        );
     }
 
     /**
@@ -335,13 +409,49 @@ class PengadaanNotificationService
      */
     public function notifyKeputusanWadir2(PermohonanPengadaan $permohonan, string $keputusan, ?string $catatan = null): void
     {
-        if (in_array($keputusan, ['ditolak', 'revisi'])) {
+        if ($keputusan === 'revisi') {
             if ($permohonan->id_user) {
-                $statusText = $keputusan === 'revisi' ? 'Diminta Revisi' : 'Ditolak';
-                $judul = "Usulan Pengadaan {$statusText} Wadir 2: {$permohonan->nomor_surat}";
-                $pesan = "Usulan permohonan '{$permohonan->perihal}' {$statusText} oleh Wakil Direktur II. Alasan: ".($catatan ?: 'Perlu perbaikan usulan').'. Silakan periksa dan ajukan revisi.';
+                $judul = "Usulan Pengadaan Diminta Revisi Wadir 2: {$permohonan->nomor_surat}";
+                $pesan = "Usulan permohonan '{$permohonan->perihal}' diminta revisi oleh Wakil Direktur II. Alasan: ".($catatan ?: 'Perlu perbaikan berkas usulan').'. Silakan periksa catatan dan ajukan revisi.';
 
                 $this->kirimKeUser($permohonan->id_user, $judul, $pesan, 'verifikasi', $permohonan->nomor_surat);
+            }
+
+            return;
+        }
+
+        if ($keputusan === 'ditolak') {
+            $alasanText = $catatan ?: 'Usulan tidak dilanjutkan';
+
+            if ($permohonan->id_user) {
+                $judulPengusul = "Usulan Pengadaan Ditolak Wadir 2: {$permohonan->nomor_surat}";
+                $pesanPengusul = "Usulan permohonan '{$permohonan->perihal}' ditolak oleh Wakil Direktur II. Alasan: {$alasanText}.";
+
+                $this->kirimKeUser($permohonan->id_user, $judulPengusul, $pesanPengusul, 'verifikasi', $permohonan->nomor_surat);
+            }
+
+            // memberi tahu pemegang izin alokasi anggaran bahwa usulan dihentikan permanen dan saldo pos anggaran telah dikembalikan.
+            $makInfo = $permohonan->kode_mak ? " pada Pos Anggaran {$permohonan->kode_mak}" : '';
+            $this->kirimKeIzin(
+                'anggaran.mak_alokasi',
+                "Usulan Ditolak Wadir 2 (Anggaran Dipulihkan): {$permohonan->nomor_surat}",
+                "Usulan '{$permohonan->perihal}' nomor {$permohonan->nomor_surat}{$makInfo} ditolak oleh Wakil Direktur II (Alasan: {$alasanText}). Alokasi pagu surat ini telah dikembalikan ke sisa pos anggaran.",
+                'verifikasi',
+                $permohonan->nomor_surat
+            );
+
+            // memberi tahu hanya akun PPK awal yang ditugaskan (id_user_ppk_awal) selama akun tersebut aktif dan masih memegang izin verifikasi.ppk_approve.
+            if ($permohonan->id_user_ppk_awal) {
+                $ppkTerpilih = User::find($permohonan->id_user_ppk_awal);
+                if ($ppkTerpilih && $ppkTerpilih->status_aktif && $ppkTerpilih->hasPermission('verifikasi.ppk_approve')) {
+                    $this->kirimKeUser(
+                        $ppkTerpilih,
+                        "Usulan Pengadaan Ditolak Wadir 2: {$permohonan->nomor_surat}",
+                        "Usulan '{$permohonan->perihal}' nomor {$permohonan->nomor_surat} yang ditugaskan kepada Anda telah ditolak oleh Wakil Direktur II. Alasan: {$alasanText}.",
+                        'verifikasi',
+                        $permohonan->nomor_surat
+                    );
+                }
             }
 
             return;

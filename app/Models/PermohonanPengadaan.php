@@ -573,6 +573,112 @@ class PermohonanPengadaan extends Model
     }
 
     /**
+     * menentukan apakah pemegang izin `anggaran.mak_alokasi` atau `permohonan.split_mak` masih berhak menetapkan/memecah pos anggaran pada surat ini.
+     *
+     * @return bool mengembalikan true hanya pada tahap pra-persetujuan pimpinan, usulan hasil revisi pengusul, atau saat anggaran ditahan sementara.
+     *
+     * Contoh pemanggilan:
+     * `if ($permohonan->canAllocateMakByPerencanaan()) { ... }`
+     */
+    public function canAllocateMakByPerencanaan(): bool
+    {
+        $st = strtolower(trim((string) ($this->status_permohonan ?? $this->status ?? '')));
+
+        if (in_array($st, [
+            self::STATUS_DIAJUKAN,
+            'draft',
+            self::STATUS_MENUNGGU_BIDANG_2,
+            self::STATUS_CEK_MAK_PERENCANAAN,
+            self::STATUS_PENDING_ANGGARAN,
+            'hold',
+        ], true)) {
+            return true;
+        }
+
+        // mengizinkan alokasi pada status reviu_paralel warisan hanya apabila kode_mak belum ditetapkan sama sekali.
+        if ($st === self::STATUS_REVIU_PARALEL && empty($this->kode_mak)) {
+            $perencanaanSudahSetuju = $this->relationLoaded('verifikasiParalel')
+                ? $this->verifikasiParalel
+                    ->where('role_verifikator', VerifikasiParalel::ROLE_PERENCANAAN)
+                    ->where('status_keputusan', 'disetujui')
+                    ->isNotEmpty()
+                : $this->verifikasiParalel()
+                    ->where('role_verifikator', VerifikasiParalel::ROLE_PERENCANAAN)
+                    ->where('status_keputusan', 'disetujui')
+                    ->exists();
+
+            return ! $perencanaanSudahSetuju;
+        }
+
+        return false;
+    }
+
+    /**
+     * menentukan apakah pemegang izin `verifikasi.wadir_2_decide` masih dapat memberi keputusan disposisi awal pada surat ini.
+     *
+     * @return bool mengembalikan true hanya saat surat berada di antrean persetujuan paralel dan Wadir II belum menyetujui.
+     *
+     * Contoh pemanggilan:
+     * `if ($permohonan->canDecideByWadir2()) { ... }`
+     */
+    public function canDecideByWadir2(): bool
+    {
+        $st = strtolower(trim((string) ($this->status_permohonan ?? $this->status ?? '')));
+        if (! in_array($st, [self::STATUS_MENUNGGU_ACC_WADIR_PPK, self::STATUS_REVIU_PARALEL], true)) {
+            return false;
+        }
+
+        $wadirSudahSetuju = $this->relationLoaded('verifikasiParalel')
+            ? $this->verifikasiParalel
+                ->where('role_verifikator', VerifikasiParalel::ROLE_WADIR_2)
+                ->where('status_keputusan', 'disetujui')
+                ->isNotEmpty()
+            : $this->verifikasiParalel()
+                ->where('role_verifikator', VerifikasiParalel::ROLE_WADIR_2)
+                ->where('status_keputusan', 'disetujui')
+                ->exists();
+
+        return ! $wadirSudahSetuju;
+    }
+
+    /**
+     * menentukan apakah pemegang izin `verifikasi.ppk_approve` masih dapat memberi keputusan persetujuan awal pada surat ini.
+     *
+     * @param  int|null  $userId  memeriksa kecocokan dengan `id_user_ppk_awal` bila ID pengguna diberikan.
+     * @return bool mengembalikan true hanya bila PPK ditugaskan pada surat ini, surat di tahap persetujuan awal, dan PPK belum menyetujui.
+     *
+     * Contoh pemanggilan:
+     * `if ($permohonan->canDecideByPpkAwal(auth()->id())) { ... }`
+     */
+    public function canDecideByPpkAwal(?int $userId = null): bool
+    {
+        if (empty($this->id_user_ppk_awal)) {
+            return false;
+        }
+
+        if ($userId !== null && (int) $this->id_user_ppk_awal !== $userId) {
+            return false;
+        }
+
+        $st = strtolower(trim((string) ($this->status_permohonan ?? $this->status ?? '')));
+        if (! in_array($st, [self::STATUS_MENUNGGU_ACC_WADIR_PPK, self::STATUS_REVIU_PARALEL], true)) {
+            return false;
+        }
+
+        $ppkSudahSetuju = $this->relationLoaded('verifikasiParalel')
+            ? $this->verifikasiParalel
+                ->where('role_verifikator', VerifikasiParalel::ROLE_PPK)
+                ->where('status_keputusan', 'disetujui')
+                ->isNotEmpty()
+            : $this->verifikasiParalel()
+                ->where('role_verifikator', VerifikasiParalel::ROLE_PPK)
+                ->where('status_keputusan', 'disetujui')
+                ->exists();
+
+        return ! $ppkSudahSetuju;
+    }
+
+    /**
      * menghitung posisi tahap siklus pengadaan (1 sampai 8) dari status teraktual di rantai relasi paket, BAST, dan pembayaran.
      *
      * @return int mengembalikan bilangan bulat 1..8 yang menggerakkan komponen stepper 8 siklus di UI tracking.

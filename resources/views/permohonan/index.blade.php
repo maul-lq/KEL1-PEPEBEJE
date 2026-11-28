@@ -354,7 +354,7 @@
                 <div class="lg:col-span-6 space-y-6">
 
                     <!-- Kartu Khusus 'Perlu Revisi' (HANYA tampil saat Revisi, Figma 506:1335 / Frame 212) -->
-                    <template x-if="['ditolak', 'revisi', 'perlu_revisi'].includes(String(selectedItem.statusRaw || '').toLowerCase())">
+                    <template x-if="['revisi', 'perlu_revisi'].includes(String(selectedItem.statusRaw || '').toLowerCase())">
                         <div class="bg-amber-50/60 rounded-xl border border-amber-200 p-5 shadow-sm space-y-4">
                             <div class="flex items-center justify-between border-b border-amber-100 pb-3">
                                 <div class="flex items-center gap-2">
@@ -371,17 +371,33 @@
                                 <div class="min-w-0 flex-1">
                                     <div class="font-bold text-xs text-[#213153] truncate" x-text="selectedItem.judul"></div>
                                     <div class="text-[11px] text-slate-500 truncate" x-text="(selectedItem.fileName || 'Surat_Pengajuan.pdf') + ' • PDF • 1,1 MB • Revisi ' + (selectedItem.revisi_ke || 0)"></div>
-                                    <div class="text-[11px] font-semibold text-rose-600 mt-0.5 truncate" x-text="selectedItem.alasan_revisi ? 'Catatan: ' + selectedItem.alasan_revisi : 'Batas terakhir: 19 Jan 2026 • 15:00'"></div>
+                                    <div class="text-[11px] font-semibold text-rose-600 mt-0.5 truncate" x-text="selectedItem.alasan_revisi ? 'Catatan: ' + selectedItem.alasan_revisi : 'Periksa catatan perbaikan dokumen'"></div>
                                 </div>
                                 @if(Auth::user()->hasPermission('permohonan.revisi'))
                                     <div x-show="canReviseItem(selectedItem)" class="shrink-0">
                                         <button @click="openRevisiModal(selectedItem)" type="button"
                                                 class="h-8 px-4 text-xs font-bold text-white bg-amber-600 hover:bg-amber-700 rounded-lg shadow-sm transition-colors cursor-pointer">
-                                            Revisi
+                                            Ajukan Revisi
                                         </button>
                                     </div>
                                 @endif
                             </div>
+                        </div>
+                    </template>
+
+                    <!-- Kartu Informasi 'Usulan Ditolak' (Tanpa tombol revisi karena penolakan bersifat permanen) -->
+                    <template x-if="String(selectedItem.statusRaw || '').toLowerCase() === 'ditolak'">
+                        <div class="bg-rose-50/70 rounded-xl border border-rose-200 p-5 shadow-sm space-y-3">
+                            <div class="flex items-center justify-between border-b border-rose-100 pb-3">
+                                <div class="flex items-center gap-2">
+                                    <svg class="size-5 text-rose-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                                    </svg>
+                                    <h3 class="font-bold text-base text-rose-900">Usulan Ditolak</h3>
+                                </div>
+                                <span class="rounded-full bg-rose-100 px-2.5 py-1 text-xs font-bold text-rose-800">Tidak Dapat Direvisi</span>
+                            </div>
+                            <p class="text-xs text-rose-900 leading-relaxed" x-text="selectedItem.alasan_revisi ? 'Alasan Penolakan: ' + selectedItem.alasan_revisi : 'Usulan pengadaan ini telah ditolak dan tidak dapat diajukan revisi.'"></p>
                         </div>
                     </template>
 
@@ -655,6 +671,10 @@
                                 'kode_mak' => $item->kode_mak,
                                 'has_mak' => $hasMakProgress,
                                 'can_cancel_own' => $item->canBeDeletedByOwner(),
+                                'can_alokasi_mak' => $item->canAllocateMakByPerencanaan(),
+                                'can_decide_wadir2' => $item->canDecideByWadir2(),
+                                'can_decide_ppk_awal' => $item->canDecideByPpkAwal(Auth::id()),
+                                'can_register_paket' => in_array(strtolower((string) ($item->status_permohonan ?? '')), ['disetujui', 'diproses_ppbj'], true) && $item->paketPengadaan->isEmpty(),
                                 'pemohon' => $item->unit->nama_unit ?? $item->kode_unit ?? ($item->user->name ?? 'Unit Pengusul'),
                                 'unit' => $item->unit ?? ['nama_unit' => $item->kode_unit ?? 'Utama'],
                                 'kode_unit' => $item->kode_unit ?? '',
@@ -842,7 +862,7 @@
                                     <button type="button" 
                                             @click="openRevisiModal(selectedItem)"
                                             class="h-9 px-4 inline-flex items-center rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold transition-colors cursor-pointer">
-                                        Revisi
+                                        Ajukan Revisi
                                     </button>
                                 </template>
                             @endif
@@ -1017,8 +1037,8 @@
 
             <!-- Catatan Alasan Penolakan (Figma 744:7708) -->
             <div class="text-[#4a4a4a] text-[15px] leading-relaxed pb-1">
-                <span>Catatan bagian Perencanaan: </span>
-                <span class="font-normal" x-text="revisiTarget?.alasan_revisi || 'File tidak dapat dilihat, pastikan upload file yang benar'"></span>
+                <span x-text="revisiNoteLabel(revisiTarget)">Catatan Verifikator: </span>
+                <span class="font-normal" x-text="revisiTarget?.alasan_revisi || revisiTarget?.catatan_wadir || revisiTarget?.catatan_ppk || 'Periksa dan perbarui berkas permohonan sesuai catatan peninjau.'"></span>
             </div>
 
             <!-- No Srikandi (Frame 135) -->
@@ -1128,8 +1148,12 @@
                 </template>
 
                 <!-- 3. Dropzone Unggah Berkas Baru (Figma 744:7705 & 744:7706) -->
-                <div @click="document.getElementById('input-file-revisi').click()"
-                     class="h-[115px] bg-[#ebf5ff] border border-[#3b82f6] rounded-[5px] flex flex-col items-center justify-center text-center cursor-pointer hover:bg-blue-100/50 transition-all select-none">
+                <div @dragover.prevent="isDraggingRevisi = true"
+                     @dragleave.prevent="isDraggingRevisi = false"
+                     @drop.prevent="isDraggingRevisi = false; handleRevisiFilesDrop($event)"
+                     @click="document.getElementById('input-file-revisi').click()"
+                     :class="isDraggingRevisi ? 'border-[#3b82f6] bg-blue-100 scale-[0.99]' : 'border-[#3b82f6] bg-[#ebf5ff] hover:bg-blue-100/50'"
+                     class="h-[115px] border rounded-[5px] flex flex-col items-center justify-center text-center cursor-pointer transition-all select-none">
                     <div class="size-10 rounded-full shadow-[0px_4px_10px_1px_rgba(59,130,246,0.5)] flex items-center justify-center mb-1 bg-gradient-to-br from-[#3b82f6] to-white text-[#3b82f6]">
                         <svg class="size-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/>

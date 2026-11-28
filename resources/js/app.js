@@ -47,7 +47,6 @@ import {
     verifikasiKeputusanPpk,
     verifikasiKeputusanWadir2,
     verifikasiMakForm,
-    verifikasiMakList,
 } from './modules/verifikasi.js';
 import { paketCreate, paketEdit, paketIndexPage } from './modules/paket.js';
 import { kontrakManager } from './modules/kontrak.js';
@@ -96,7 +95,6 @@ const alpineComponents = {
     rupiahField,
     permohonanQuickModal,
     verifikasiMakForm,
-    verifikasiMakList,
     verifikasiKeputusanPpk,
     verifikasiKeputusanWadir2,
     ppkPersetujuanDokumen,

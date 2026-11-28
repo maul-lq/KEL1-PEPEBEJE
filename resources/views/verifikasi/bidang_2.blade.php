@@ -369,9 +369,11 @@
                                         <div class="text-[11px] text-slate-500 font-medium truncate" x-text="(selectedItem.fileName || 'Surat_Permohonan.pdf') + ' • PDF Resmi'"></div>
                                     </div>
                                     <div class="flex items-center gap-2 shrink-0">
-                                        <button @click="$dispatch('open-preview-doc', { title: selectedItem.fileName || 'Surat_Permohonan.pdf', url: pdfUrl(selectedItem), size: 'PDF' })" type="button" class="px-3 py-1.5 text-xs font-bold text-[#0969da] border border-[#0969da] bg-white rounded-lg hover:bg-blue-50 transition-colors cursor-pointer">
-                                            Lihat
-                                        </button>
+                                        @if(Auth::user()?->hasPermission('dokumen.unduh_pdf'))
+                                            <button @click="$dispatch('open-preview-doc', { title: selectedItem.fileName || 'Surat_Permohonan.pdf', url: pdfUrl(selectedItem), size: 'PDF' })" type="button" class="px-3 py-1.5 text-xs font-bold text-[#0969da] border border-[#0969da] bg-white rounded-lg hover:bg-blue-50 transition-colors cursor-pointer">
+                                                Lihat
+                                            </button>
+                                        @endif
                                     </div>
                                 </div>
                             </template>
@@ -421,18 +423,22 @@
                             </div>
                         </div>
 
-                        <!-- Link navigasi detail bawaan Laravel -->
+                        <!-- Link navigasi detail sesuai izin RBAC -->
                         <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100">
-                            <a :href="'/permohonan/' + (selectedItem.nomor_surat || selectedItem.nomor)" 
-                               class="inline-flex items-center gap-1.5 rounded-xl bg-slate-100 px-4 py-2 text-xs font-bold text-[#213153] hover:bg-slate-200 transition-colors">
-                                <span>Detail Penuh &amp; Silsilah &rarr;</span>
-                            </a>
-                            <a :href="pdfUrl(selectedItem)" 
-                               @click.prevent="$dispatch('open-preview-doc', { title: selectedItem.fileName || 'Surat_Permohonan.pdf', url: pdfUrl(selectedItem), size: 'PDF' })"
-                               class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer">
-                                <svg class="size-3.5 text-rose-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
-                                <span>Buka Naskah Srikandi (PDF)</span>
-                            </a>
+                            @if(Auth::user()?->hasPermission('permohonan.view_all'))
+                                <a :href="detailUrl(selectedItem)" 
+                                   class="inline-flex items-center gap-1.5 rounded-xl bg-slate-100 px-4 py-2 text-xs font-bold text-[#213153] hover:bg-slate-200 transition-colors">
+                                    <span>Detail Penuh &amp; Silsilah &rarr;</span>
+                                </a>
+                            @endif
+                            @if(Auth::user()?->hasPermission('dokumen.unduh_pdf'))
+                                <a :href="pdfUrl(selectedItem)" 
+                                   @click.prevent="$dispatch('open-preview-doc', { title: selectedItem.fileName || 'Surat_Permohonan.pdf', url: pdfUrl(selectedItem), size: 'PDF' })"
+                                   class="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer">
+                                    <svg class="size-3.5 text-rose-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 21h10a2 2 0 002-2V9.414a1 1 0 00-.293-.707l-5.414-5.414A1 1 0 0012.586 3H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
+                                    <span>Buka Naskah Srikandi (PDF)</span>
+                                </a>
+                            @endif
                         </div>
                     </div>
                 </div>
@@ -619,9 +625,11 @@
                                     <div class="font-bold text-xs text-[#213153] truncate" x-text="selectedItem.judul"></div>
                                     <div class="text-[10px] text-slate-400 font-mono truncate" x-text="selectedItem.fileName"></div>
                                 </div>
-                                <button @click="showModalDoc = true" type="button" class="px-3 py-1 text-xs font-bold text-[#0969da] border border-[#0969da] rounded-lg hover:bg-blue-50 cursor-pointer">
-                                    Lihat
-                                </button>
+                                @if(Auth::user()?->hasPermission('dokumen.unduh_pdf'))
+                                    <button @click="openPreview(selectedItem)" type="button" class="px-3 py-1 text-xs font-bold text-[#0969da] border border-[#0969da] rounded-lg hover:bg-blue-50 cursor-pointer">
+                                        Lihat
+                                    </button>
+                                @endif
                             </div>
                         </div>
 
@@ -651,14 +659,18 @@
                 <template x-if="selectedItem">
                     <div class="mt-6 pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
                         <div class="flex items-center gap-2">
-                            <a :href="'/permohonan/' + (selectedItem.nomor_surat || selectedItem.nomor)" 
-                               class="h-9 px-4 inline-flex items-center rounded-lg bg-slate-100 text-slate-700 text-xs font-bold hover:bg-slate-200 transition-colors">
-                                Detail Penuh
-                            </a>
-                            <a :href="pdfUrl(selectedItem)" target="_blank" rel="noopener"
-                               class="h-9 px-4 inline-flex items-center rounded-lg border border-slate-200 text-slate-700 text-xs font-semibold hover:bg-slate-50 transition-colors">
-                                Unduh PDF
-                            </a>
+                            @if(Auth::user()?->hasPermission('permohonan.view_all'))
+                                <a :href="detailUrl(selectedItem)" 
+                                   class="h-9 px-4 inline-flex items-center rounded-lg bg-slate-100 text-slate-700 text-xs font-bold hover:bg-slate-200 transition-colors">
+                                    Detail Penuh
+                                </a>
+                            @endif
+                            @if(Auth::user()?->hasPermission('dokumen.unduh_pdf'))
+                                <a :href="pdfUrl(selectedItem)" target="_blank" rel="noopener"
+                                   class="h-9 px-4 inline-flex items-center rounded-lg border border-slate-200 text-slate-700 text-xs font-semibold hover:bg-slate-50 transition-colors">
+                                    Unduh PDF
+                                </a>
+                            @endif
                         </div>
 
                         <button @click="viewMode = 'fullscreen'" type="button" 
@@ -672,7 +684,8 @@
         </div>
     </template>
 
-    <!-- 6. MODAL FORM: BUAT USULAN PERMOHONAN BARU (fullstuck) -->
+    <!-- 6. MODAL FORM: BUAT USULAN PERMOHONAN BARU (Hanya jika peran memegang permohonan.create) -->
+    @if(Auth::check() && Auth::user()->hasPermission('permohonan.create'))
     <x-modal id="modal-create-permohonan" title="Buat Usulan Permohonan Pengadaan" subtitle="Pendaftaran berkas naskah dinas Srikandi baru" maxWidth="3xl">
         <form action="{{ route('permohonan.store') }}" 
               method="POST" 
@@ -743,6 +756,7 @@
             </div>
         </form>
     </x-modal>
+    @endif
 
 </div>
 @endsection

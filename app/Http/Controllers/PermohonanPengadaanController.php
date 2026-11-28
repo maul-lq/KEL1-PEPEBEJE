@@ -425,10 +425,13 @@ class PermohonanPengadaanController extends Controller
             abort(403, 'Akses Ditolak: Anda tidak memiliki izin untuk merevisi permohonan milik pengguna lain.');
         }
 
-        // hanya mengizinkan revisi apabila permohonan benar-benar berstatus ditolak atau perlu revisi.
+        // menolak pengajuan revisi untuk surat yang sudah ditolak permanen; revisi hanya terbuka bagi status perlu_revisi.
         $statusInduk = strtolower((string) ($induk->status_permohonan ?? $induk->status ?? ''));
-        if (! in_array($statusInduk, ['ditolak', 'revisi', 'perlu_revisi'], true)) {
-            return back()->with('error', 'Permohonan ini belum berada pada status ditolak atau perlu revisi.')->withInput();
+        if ($statusInduk === PermohonanPengadaan::STATUS_DITOLAK) {
+            return back()->with('error', 'Usulan permohonan yang telah ditolak tidak dapat diajukan revisi.')->withInput();
+        }
+        if (! in_array($statusInduk, ['revisi', 'perlu_revisi'], true)) {
+            return back()->with('error', 'Permohonan ini belum berada pada status perlu revisi.')->withInput();
         }
 
         $oldNomorSurat = $induk->nomor_surat;

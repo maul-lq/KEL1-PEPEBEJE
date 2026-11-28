@@ -24,6 +24,16 @@
 @section('content')
 <div class="mx-auto max-w-[1650px] space-y-6">
 
+    @if($errors->any())
+        <div class="rounded-xl border border-rose-200 bg-rose-50 p-4 text-rose-800 shadow-xs">
+            <ul class="list-disc list-inside space-y-1 text-xs font-medium">
+                @foreach($errors->all() as $errorMessage)
+                    <li>{{ $errorMessage }}</li>
+                @endforeach
+            </ul>
+        </div>
+    @endif
+
     <!-- 1. HEADER HALAMAN & ROLE PILL (Figma 565:20075) -->
     <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div>
@@ -248,7 +258,13 @@
                                 </div>
                             </div>
                         </div>
-                    @else
+                    @elseif(Auth::user()?->hasPermission('verifikasi.wadir_2_decide'))
+                        @php
+                            // menjaga radio pilihan dan pesan error hanya terikat ke kartu nomor surat yang baru saja dikirim.
+                            $isFailedCard = old('nomor_surat') === $p->nomor_surat;
+                            $initialKeputusan = $isFailedCard ? old('keputusan', 'disetujui') : 'disetujui';
+                            $defaultNomorMemo = 'MEMO-WDIR2/' . date('Y') . '/' . substr(md5($p->nomor_surat), 0, 6);
+                        @endphp
                         <!-- Callout Catatan Revisi Sebelumnya jika ada -->
                         @if(($p->revisi_ke > 0) || !empty($p->alasan_revisi) || ($vpWadir && in_array($vpWadir->status_keputusan, ['ditolak', 'revisi'])))
                             <div class="rounded-xl border border-amber-200 bg-amber-50/80 p-4 text-xs text-amber-900 space-y-1.5">
@@ -274,6 +290,7 @@
                               method="POST" 
                               enctype="multipart/form-data"
                               x-data="verifikasiKeputusanWadir2"
+                              data-initial-keputusan="{{ $initialKeputusan }}"
                               class="rounded-xl bg-slate-50/70 p-5 md:p-6 border border-slate-200/80 space-y-4">
                             @csrf
                             <input type="hidden" name="nomor_surat" value="{{ $p->nomor_surat }}">
@@ -355,7 +372,7 @@
                                         </label>
                                         <input type="text" 
                                                name="nomor_memo" 
-                                               value="{{ 'MEMO-WDIR2/' . date('Y') . '/' . substr(md5($p->nomor_surat), 0, 6) }}"
+                                               value="{{ $isFailedCard ? old('nomor_memo', $defaultNomorMemo) : $defaultNomorMemo }}"
                                                placeholder="Contoh: 025/PL3.WDIR2/PG/{{ date('Y') }}"
                                                class="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-mono text-slate-800 placeholder-slate-400 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 outline-none">
                                     </div>
@@ -367,6 +384,11 @@
                                                name="file_memo" 
                                                accept=".pdf,.jpg,.jpeg,.png,.doc,.docx"
                                                class="w-full rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-xs text-slate-600 file:mr-2 file:py-1 file:px-2.5 file:rounded-md file:border-0 file:text-[11px] file:font-semibold file:bg-indigo-100 file:text-indigo-800 hover:file:bg-indigo-200 cursor-pointer">
+                                        @if($isFailedCard)
+                                            @error('file_memo')
+                                                <p class="mt-1 text-xs font-medium text-rose-600">{{ $message }}</p>
+                                            @enderror
+                                        @endif
                                     </div>
                                 </div>
                             </div>
@@ -378,12 +400,17 @@
                                     <span x-show="!isMandatory" class="text-slate-400 font-normal">(Opsional untuk Persetujuan)</span>
                                     <span x-show="isMandatory" class="text-rose-600 font-bold">(Wajib Diisi)</span>
                                 </label>
+                                {{-- melepas atribut required bawaan HTML5 agar penolakan tanpa alasan tetap memunculkan pesan validasi resmi dari server. --}}
                                 <textarea id="catatan_alasan_{{ $p->nomor_surat }}" 
                                           name="catatan_alasan" 
                                           rows="3"
-                                          :required="isMandatory"
                                           placeholder="Tuliskan arahan, catatan anggaran, atau perbaikan kerangka acuan yang diminta..."
-                                          class="w-full rounded-xl border border-slate-200 bg-white p-3 text-xs text-slate-800 placeholder-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"></textarea>
+                                          class="w-full rounded-xl border {{ $isFailedCard && $errors->has('catatan_alasan') ? 'border-rose-400 bg-rose-50/40' : 'border-slate-200 bg-white' }} p-3 text-xs text-slate-800 placeholder-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/20">{{ $isFailedCard ? old('catatan_alasan') : '' }}</textarea>
+                                @if($isFailedCard)
+                                    @error('catatan_alasan')
+                                        <p class="mt-1 text-xs font-semibold text-rose-600">{{ $message }}</p>
+                                    @enderror
+                                @endif
                             </div>
 
                             <!-- Submit Button -->
@@ -395,6 +422,12 @@
                                 </button>
                             </div>
                         </form>
+                    @else
+                        {{-- menyembunyikan form putusan bila peran hanya memegang izin lihat antrean (verifikasi.wadir_2_view). --}}
+                        <div class="rounded-xl border border-blue-100 bg-blue-50/70 p-4 text-xs text-blue-900 flex items-start gap-2.5">
+                            <svg class="size-4 text-[#0969da] shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                            <span>Anda melihat antrean ini dalam mode baca-saja sesuai hak akses peran. Pengambilan keputusan disposisi dilakukan oleh pemegang izin persetujuan Wakil Direktur II.</span>
+                        </div>
                     @endif
 
                 </div>

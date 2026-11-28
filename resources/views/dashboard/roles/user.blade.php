@@ -10,15 +10,15 @@
 {{--
    Panel Workspace Dasbor Pemohon / Unit Pengusul (`dashboard.roles.user`).
 
-  Tujuan: menyorot usulan berstatus `ditolak` atau `perlu_revisi` di panel kiri bersama catatan
-          penolakannya agar unit pengusul cepat memperbaiki berkas tanpa mencari manual di daftar.
+  Tujuan: menyorot usulan berstatus `perlu_revisi` di panel kiri bersama catatan perbaikannya
+          agar pemegang izin `permohonan.revisi` cepat merevisi berkas, sementara berkas `ditolak` tercatat di Aktivitas Terbaru.
   Parameter: `$user` (User), `$stats` (array), `$roleData` (array).
   Nilai kembali: Fragmen HTML dasbor pengusul unit kerja sesuai desain workspace Figma.
   Contoh pemanggilan: `@includeIf('dashboard.roles.user', [...])`
 --}}
 @php
     $permohonanRoute = $user->hasAnyPermission(['permohonan.view_own', 'permohonan.create']) ? route('permohonan.index') : null;
-    $revisiRoute = $user->hasAnyPermission(['permohonan.view_own', 'permohonan.revisi']) ? route('permohonan.index', ['status' => 'revisi']) : $permohonanRoute;
+    $revisiRoute = $user->hasAnyPermission(['permohonan.view_own', 'permohonan.revisi']) ? route('permohonan.index', ['status' => 'perlu_revisi']) : $permohonanRoute;
 @endphp
 
 <div class="space-y-6">
@@ -67,7 +67,6 @@
         <x-slot:left>
             @forelse($roleData['perlu_tindakan'] ?? [] as $item)
                 @php
-                    $isDitolak = $item->status_permohonan === 'ditolak';
                     $waktuPengajuan = $item->tanggal_pengajuan ? date('d M Y, H:i', strtotime($item->tanggal_pengajuan)) : '-';
                     $catatanRevisi = $item->alasan_revisi ?? $item->catatan_revisi ?? 'Dokumen perlu dilengkapi ulang.';
                     $detailHref = $user->hasAnyPermission(['permohonan.view_own', 'permohonan.revisi', 'permohonan.create'])
@@ -79,9 +78,9 @@
                     variant="active"
                     :title="$item->judul_pengadaan"
                     :meta="$item->nomor_surat . ' • ' . $waktuPengajuan"
-                    :submeta="($isDitolak ? 'Pengajuan ditolak' : 'Pengajuan memerlukan revisi') . ' • Catatan: ' . $catatanRevisi"
-                    :badge="$isDitolak ? 'Ditolak' : 'Revisi'"
-                    :badgeClass="$isDitolak ? 'bg-rose-100 text-rose-700' : 'bg-[#fff5df] text-[#99660d]'"
+                    :submeta="'Pengajuan memerlukan revisi • Catatan: ' . $catatanRevisi"
+                    badge="Revisi"
+                    badgeClass="bg-[#fff5df] text-[#99660d]"
                     :href="$detailHref"
                     buttonLabel="Buka"
                 />
