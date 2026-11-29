@@ -9,7 +9,9 @@
  */
 
 use App\Http\Middleware\CheckRole;
+use App\Http\Middleware\CompressHtmlResponse;
 use App\Http\Middleware\PreventBackHistory;
+use App\Http\Middleware\ResolveViteHotFallback;
 use App\Http\Middleware\SessionTimeout;
 use App\Http\Middleware\TriggerDueReminders;
 use Illuminate\Foundation\Application;
@@ -40,6 +42,15 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     // menyuntikkan pengaman idle timeout dan pemicu reminder berkala ke seluruh request grup 'web'.
     ->withMiddleware(function (Middleware $middleware): void {
+        // mempercayai header X-Forwarded-* dari VS Code DevTunnels, Cloudflare Tunnel, atau reverse proxy agar asset() dan route() memakai origin publik HTTPS.
+        $middleware->trustProxies(at: '*');
+
+        // mengevaluasi fallback Vite manifest sebelum view dirender agar akses lewat tunnel HTTPS tidak memanggil 127.0.0.1:5173.
+        $middleware->prependToGroup('web', ResolveViteHotFallback::class);
+
+        // menempatkan kompresi gzip di lapisan terluar grup 'web' agar berjalan setelah seluruh middleware (termasuk InjectBoost) selesai memodifikasi HTML.
+        $middleware->prependToGroup('web', CompressHtmlResponse::class);
+
         // menaruh kedua middleware ini di akhir grup 'web' supaya sesi autentikasi sudah dimuat lebih dulu.
         $middleware->appendToGroup('web', SessionTimeout::class);
         $middleware->appendToGroup('web', TriggerDueReminders::class);

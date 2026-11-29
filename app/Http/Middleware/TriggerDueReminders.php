@@ -31,7 +31,7 @@ use Symfony\Component\HttpFoundation\Response;
 class TriggerDueReminders
 {
     /**
-     * memicu pengecekan jadwal pengingat berjeda cache sebelum meneruskan request ke controller.
+     * meneruskan request ke controller tanpa memblokir rendering halaman oleh proses reminder.
      *
      * @param  Request  $request  menerima request HTTP masuk tanpa memodifikasinya.
      * @param  Closure(Request): (Response)  $next  selalu meneruskan request ke handler berikutnya.
@@ -42,11 +42,28 @@ class TriggerDueReminders
      */
     public function handle(Request $request, Closure $next): Response
     {
-        // melewati eksekusi saat unit test berjalan agar test fitur yang tidak menguji reminder tidak mendapat side-effect query tambahan.
-        if (Auth::check() && ! app()->runningUnitTests()) {
-            app(ReminderSchedulerService::class)->runIfDueCached();
+        return $next($request);
+    }
+
+    /**
+     * mengeksekusi pengecekan jadwal pengingat berjeda cache setelah respons halaman selesai disiapkan.
+     *
+     * @param  Request  $request  menerima request HTTP yang telah selesai diproses.
+     * @param  Response  $response  menerima respons HTTP yang dikirim ke klien.
+     * @return void Tidak mengembalikan nilai.
+     *
+     * Contoh pemanggilan:
+     * `// Dipanggil otomatis oleh Laravel TerminableMiddleware setelah response dikirim.`
+     */
+    public function terminate(Request $request, Response $response): void
+    {
+        // melewati eksekusi saat unit test, request JSON/AJAX, atau endpoint polling notifikasi agar request ringan tidak terbebani scheduler.
+        if (app()->runningUnitTests() || $request->expectsJson() || $request->is('api/*')) {
+            return;
         }
 
-        return $next($request);
+        if (Auth::check()) {
+            app(ReminderSchedulerService::class)->runIfDueCached();
+        }
     }
 }

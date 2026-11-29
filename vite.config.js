@@ -9,7 +9,9 @@
 import { defineConfig, loadEnv } from 'vite';
 import laravel from 'laravel-vite-plugin';
 import tailwindcss from '@tailwindcss/vite';
+import fs from 'fs';
 import os from 'os';
+import path from 'path';
 
 /**
  * Detektor Alamat IP LAN Aktif untuk Dev Server Vite
@@ -57,7 +59,7 @@ function getActiveLanIp() {
  * Contoh pemanggilan:
  * `npm run dev` atau `npm run build`
  */
-export default defineConfig(({ mode }) => {
+export default defineConfig(({ command, mode }) => {
     const env = loadEnv(mode, process.cwd(), '');
     let defaultHost = '127.0.0.1';
 
@@ -75,6 +77,18 @@ export default defineConfig(({ mode }) => {
 
     return {
         plugins: [
+            {
+                name: 'clean-stale-hot-file',
+                buildStart() {
+                    // menghapus public/hot sisa dev server sebelumnya saat `npm run build` agar `php artisan serve` tidak terus mengarah ke port 5173 yang sudah mati.
+                    if (command === 'build') {
+                        const hotPath = path.resolve(process.cwd(), 'public/hot');
+                        if (fs.existsSync(hotPath)) {
+                            fs.unlinkSync(hotPath);
+                        }
+                    }
+                },
+            },
             laravel({
                 input: [
                     'resources/css/app.css',

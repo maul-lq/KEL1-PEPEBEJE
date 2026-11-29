@@ -55,7 +55,8 @@ return [
             'encryption' => env('MAIL_ENCRYPTION', 'tls'),
             'username' => env('MAIL_USERNAME'),
             'password' => env('MAIL_PASSWORD'),
-            'timeout' => null,
+            // membatasi timeout koneksi SMTP agar gangguan/latensi server surel eksternal tidak menahan request HTTP hingga proxy timeout.
+            'timeout' => (int) env('MAIL_TIMEOUT', 5),
             // menurunkan domain EHLO dari APP_URL agar server SMTP eksternal tidak menolak handshake karena hostname generik.
             'local_domain' => env('MAIL_EHLO_DOMAIN', parse_url((string) env('APP_URL', 'http://localhost'), PHP_URL_HOST)),
         ],
