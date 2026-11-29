@@ -150,7 +150,9 @@ final class CascadeDeletePermohonan
 
         $verifikasiList = VerifikasiParalel::where('nomor_surat', $nomorSurat)->get();
         foreach ($verifikasiList as $verifikasi) {
-            if (! empty($verifikasi->file_memo) && Storage::disk('public')->exists($verifikasi->file_memo)) {
+            if (! empty($verifikasi->file_memo)
+                && ! self::isMemoPathShared($verifikasi->file_memo, $nomorSurat)
+                && Storage::disk('public')->exists($verifikasi->file_memo)) {
                 Storage::disk('public')->delete($verifikasi->file_memo);
             }
             $verifikasi->delete();
@@ -182,10 +184,73 @@ final class CascadeDeletePermohonan
             }
         }
 
-        foreach ($permohonanFiles as $filePath) {
-            if (! empty($filePath) && Storage::disk('public')->exists($filePath)) {
+        // menjaga berkas fisik yang masih dirujuk oleh berkas induk atau saudara pecahan agar lampiran mereka tidak ikut hilang.
+        foreach (array_unique(array_filter($permohonanFiles)) as $filePath) {
+            if (! self::isPermohonanFileShared($filePath, $nomorSurat) && Storage::disk('public')->exists($filePath)) {
                 Storage::disk('public')->delete($filePath);
             }
         }
+    }
+
+    /**
+     * memeriksa apakah berkas memo verifikasi masih dirujuk oleh surat permohonan lain (hasil pemecahan atau revisi).
+     *
+     * @param  string  $filePath  Path berkas memo di disk public.
+     * @param  string  $deletingNomorSurat  Nomor surat yang sedang dihapus.
+     * @return bool True bila berkas masih digunakan oleh entitas lain.
+     *
+     * Contoh pemanggilan:
+     * `if (! self::isMemoPathShared($memoPath, $nomorSurat)) { ... }`
+     */
+    private static function isMemoPathShared(string $filePath, string $deletingNomorSurat): bool
+    {
+        return VerifikasiParalel::where('nomor_surat', '!=', $deletingNomorSurat)
+            ->where('file_memo', $filePath)
+            ->exists();
+    }
+
+    /**
+     * memeriksa apakah berkas lampiran permohonan masih dipakai oleh baris permohonan lain di luar nomor surat yang dihapus.
+     *
+     * @param  string  $filePath  Path berkas lampiran di disk public.
+     * @param  string  $deletingNomorSurat  Nomor surat yang sedang dihapus.
+     * @return bool True bila masih ada berkas lain yang memakai path tersebut.
+     *
+     * Contoh pemanggilan:
+     * `if (! self::isPermohonanFileShared($path, $nomorSurat)) { ... }`
+     */
+    private static function isPermohonanFileShared(string $filePath, string $deletingNomorSurat): bool
+    {
+        $usedInColumns = PermohonanPengadaan::where('nomor_surat', '!=', $deletingNomorSurat)
+            ->where(function ($q) use ($filePath) {
+                $q->where('file_permohonan', $filePath)
+                    ->orWhere('file_kak', $filePath)
+                    ->orWhere('file_spesifikasi_teknis', $filePath)
+                    ->orWhere('file_memo_cek_mak', $filePath)
+                    ->orWhere('file_memo_ketersediaan_mak', $filePath);
+            })
+            ->exists();
+
+        if ($usedInColumns) {
+            return true;
+        }
+
+        // memeriksa juga isi array JSON dokumen_lampiran pada surat-surat lain yang berkerabat maupun mandiri.
+        return PermohonanPengadaan::where('nomor_surat', '!=', $deletingNomorSurat)
+            ->whereNotNull('dokumen_lampiran')
+            ->get(['dokumen_lampiran'])
+            ->contains(function (PermohonanPengadaan $other) use ($filePath): bool {
+                if (! is_array($other->dokumen_lampiran)) {
+                    return false;
+                }
+
+                foreach ($other->dokumen_lampiran as $doc) {
+                    if (($doc['path'] ?? null) === $filePath) {
+                        return true;
+                    }
+                }
+
+                return false;
+            });
     }
 }

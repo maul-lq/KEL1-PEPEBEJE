@@ -57,7 +57,7 @@ final class BuildPermohonanSendiriReport
         $unitNama = $user->unit?->nama_unit ?? $user->kode_unit ?? 'Unit Kerja';
         $items = PermohonanPengadaan::with(['paketPengadaan.kontrakSpk', 'paketPengadaan.pembayaran.transaksiPencairan'])
             ->where('id_user', $user->id_user)
-            ->where('status_permohonan', '!=', 'digantikan_oleh_revisi')
+            ->withoutArchived()
             ->when($tahun, fn (Builder $q) => $q->whereYear('tanggal_pengajuan', $tahun))
             ->when($bulan, fn (Builder $q) => $q->whereMonth('tanggal_pengajuan', $bulan))
             ->when($status !== '', fn (Builder $q) => ResolveActiveReportModules::applyPermohonanStatusFilter($q, $status))

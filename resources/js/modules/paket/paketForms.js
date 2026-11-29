@@ -69,6 +69,8 @@ export function paketCreate() {
     return {
         hps: '',
         namaPaket: '',
+        jenisPengadaan: 'Barang',
+        idUserPpk: '',
         metode: '',
         selectedSurat: '',
         permohonanMap: {},
@@ -86,6 +88,8 @@ export function paketCreate() {
             const cfg = parseJsonDataset(this.$el, 'config', {});
             this.hps = cfg.hps ?? '';
             this.namaPaket = cfg.namaPaket ?? '';
+            this.jenisPengadaan = cfg.jenisPengadaan || 'Barang';
+            this.idUserPpk = cfg.idUserPpk ?? '';
             this.metode = cfg.metode ?? '';
             this.selectedSurat = cfg.selectedSurat ?? '';
             this.permohonanMap = cfg.permohonanMap || {};
@@ -96,9 +100,9 @@ export function paketCreate() {
         },
 
         /**
-         * Memperbarui HPS, judul paket default, dan metode saat nomor surat permohonan dipilih.
+         * Memperbarui HPS, judul paket default, jenis pengadaan pecahan, PPK awal, dan metode saat nomor surat dipilih.
          *
-         * Tujuan: hanya mengisi `namaPaket` jika masih kosong supaya ketikan manual PPBJ tidak hilang.
+         * Tujuan: hanya mengisi `namaPaket` jika masih kosong supaya ketikan manual PPBJ tidak hilang, serta mewarisi jenis split & PPK awal.
          * Parameter: `{string} nomor` - Nomor surat permohonan terpilih.
          * Nilai kembali: Tidak mengembalikan nilai.
          * Contoh pemanggilan: `@change="onSelectSurat($event.target.value)"`
@@ -110,6 +114,12 @@ export function paketCreate() {
                 this.hps = item.pagu;
                 if (!this.namaPaket || this.namaPaket.trim() === '') {
                     this.namaPaket = item.perihal ? `Pengadaan ${item.perihal}` : '';
+                }
+                if (item.jenisPengadaanSplit) {
+                    this.jenisPengadaan = item.jenisPengadaanSplit;
+                }
+                if (item.idUserPpkAwal) {
+                    this.idUserPpk = String(item.idUserPpkAwal);
                 }
                 this.syncMetodeWithRouting();
             }

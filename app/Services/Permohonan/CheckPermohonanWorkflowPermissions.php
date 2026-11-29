@@ -38,6 +38,11 @@ final class CheckPermohonanWorkflowPermissions
     {
         $st = strtolower(trim((string) ($permohonan->status_permohonan ?? $permohonan->status ?? '')));
 
+        // menolak penetapan ulang pos anggaran pada berkas arsip maupun berkas induk yang pagunya sudah habis dipecah.
+        if (in_array($st, PermohonanPengadaan::ARCHIVED_STATUSES, true) || (float) ($permohonan->estimasi_total_pagu ?? 0) <= 0) {
+            return false;
+        }
+
         if (in_array($st, [
             PermohonanPengadaan::STATUS_DIAJUKAN,
             'draft',
@@ -79,6 +84,10 @@ final class CheckPermohonanWorkflowPermissions
     public static function canDecideByWadir2(PermohonanPengadaan $permohonan): bool
     {
         $st = strtolower(trim((string) ($permohonan->status_permohonan ?? $permohonan->status ?? '')));
+        if (in_array($st, PermohonanPengadaan::ARCHIVED_STATUSES, true) || (float) ($permohonan->estimasi_total_pagu ?? 0) <= 0) {
+            return false;
+        }
+
         if (! in_array($st, [PermohonanPengadaan::STATUS_MENUNGGU_ACC_WADIR_PPK, PermohonanPengadaan::STATUS_REVIU_PARALEL], true)) {
             return false;
         }
@@ -108,7 +117,7 @@ final class CheckPermohonanWorkflowPermissions
      */
     public static function canDecideByPpkAwal(PermohonanPengadaan $permohonan, ?int $userId = null): bool
     {
-        if (empty($permohonan->id_user_ppk_awal)) {
+        if (empty($permohonan->id_user_ppk_awal) || (float) ($permohonan->estimasi_total_pagu ?? 0) <= 0) {
             return false;
         }
 

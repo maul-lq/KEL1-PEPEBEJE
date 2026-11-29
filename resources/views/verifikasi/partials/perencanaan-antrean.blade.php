@@ -34,9 +34,14 @@
                     <!-- Header Baris Usulan -->
                     <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-200/60">
                         <div>
-                            <div class="flex items-center gap-2">
+                            <div class="flex flex-wrap items-center gap-2">
                                 <span class="font-mono text-sm font-bold text-[#0969da]">{{ $p->nomor_surat }}</span>
                                 <x-status-badge :status="$p->status_permohonan ?? $p->status" size="sm" />
+                                @if($p->isSplit())
+                                    <span class="rounded-full bg-indigo-50 text-indigo-800 border border-indigo-200 px-2 py-0.5 text-[10px] font-bold">
+                                        Berkas Pecahan dari {{ $p->nomor_surat_induk_split }}
+                                    </span>
+                                @endif
                                 @if($isRevisi)
                                     <span class="rounded-full bg-amber-500/10 text-amber-800 border border-amber-300 px-2 py-0.5 text-[10px] font-bold">
                                         Revisi ke-{{ $p->revisi_ke ?? 1 }}
@@ -153,6 +158,7 @@
                     @if(Auth::user()?->hasPermission('anggaran.mak_alokasi'))
                     <form action="{{ route('verifikasi.perencanaan.mak') }}"
                           method="POST"
+                          enctype="multipart/form-data"
                           x-data="verifikasiMakForm"
                           data-selected-mak="{{ $p->kode_mak ?? '' }}"
                           data-nominal="{{ (float) ($p->anggaran_diajukan ?? $p->estimasi_total_pagu ?? 0) }}"
@@ -253,6 +259,17 @@
                                        value="{{ $p->nomor_memo_ketersediaan_mak ?? ('MEMO-PRC/MAK/' . date('Y') . '/' . rand(100, 999)) }}"
                                        placeholder="Contoh: MEMO-PRC/MAK/2026/001"
                                        class="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2 text-xs font-mono font-medium focus:border-[#0969da] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0969da]/20">
+                            </div>
+
+                            <div class="space-y-1 md:col-span-2" x-show="keputusan === 'setuju'">
+                                <label for="file_memo_ketersediaan_mak_{{ $p->nomor_surat }}" class="block text-xs font-bold text-slate-700">
+                                    Unggah Berkas Memo Ketersediaan Anggaran <span class="text-slate-400 font-normal">(PDF / Gambar)</span>
+                                </label>
+                                <input type="file"
+                                       id="file_memo_ketersediaan_mak_{{ $p->nomor_surat }}"
+                                       name="file_memo_ketersediaan_mak"
+                                       accept=".pdf,.jpg,.jpeg,.png"
+                                       class="w-full rounded-xl border border-slate-200 bg-white px-3 py-1.5 text-xs text-slate-600 file:mr-2.5 file:py-1 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-[#0969da] hover:file:bg-blue-100 cursor-pointer">
                             </div>
 
                             <div class="space-y-1 md:col-span-2">

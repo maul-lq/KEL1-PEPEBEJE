@@ -101,13 +101,16 @@ class ProcessReviuDokumenService
 
         $nextRound = (ReviuDokumen::where('nomor_paket', $paket->nomor_paket)->max('putaran_ke') ?? 0) + 1;
 
+        // menjaga pembacaan catatan opsional agar tetap aman saat penelaah menyetujui tanpa mengisi kolom catatan.
+        $catatanMasukan = $validated['catatan_perbaikan'] ?? null;
+
         ReviuDokumen::create([
             'nomor_paket' => $paket->nomor_paket,
             'id_user' => $user->id_user,
             'putaran_ke' => $nextRound,
             'role_reviewer' => $isPp ? 'pp' : 'ppk',
             'status_reviu' => $validated['status_reviu'],
-            'catatan_perbaikan' => $validated['catatan_perbaikan'],
+            'catatan_perbaikan' => $catatanMasukan,
             'tanggal_reviu' => now(),
         ]);
 
@@ -115,7 +118,7 @@ class ProcessReviuDokumenService
 
         if ($validated['status_reviu'] === 'terverifikasi_pp') {
             $paket->status_paket = PaketPengadaan::STATUS_MENUNGGU_APPROVAL_PPK;
-            $paket->catatan_verifikasi_pp = $validated['catatan_perbaikan'] ?? 'Dokumen pengadaan lolos verifikasi Pejabat Pengadaan; berkas diteruskan ke PPK.';
+            $paket->catatan_verifikasi_pp = $catatanMasukan ?: 'Dokumen pengadaan lolos verifikasi Pejabat Pengadaan; berkas diteruskan ke PPK.';
             $paket->save();
 
             AuditLog::catat(
@@ -128,7 +131,7 @@ class ProcessReviuDokumenService
                 "Pejabat Pengadaan menyatakan verifikasi dokumen pengadaan paket {$paket->nomor_paket} berhasil; dokumen diteruskan ke PPK."
             );
 
-            $this->notificationService->notifyReviewPpKePpk($paket, $validated['catatan_perbaikan'] ?? null);
+            $this->notificationService->notifyReviewPpKePpk($paket, $catatanMasukan);
 
             return redirect()->route('kontrak.index')->with(
                 'success',
@@ -209,7 +212,8 @@ class ProcessReviuDokumenService
         $statusLama = $paket->status_paket;
         $nextRound = (ReviuDokumen::where('nomor_paket', $paket->nomor_paket)->max('putaran_ke') ?? 0) + 1;
         $isDisetujui = ($validated['keputusan'] === 'disetujui');
-        $catatan = $validated['catatan_alasan'] ?: 'Dokumen pengadaan disetujui oleh PPK; berkas diteruskan ke Unit Pengadaan.';
+        // memakai pesan persetujuan bawaan bila PPK menyetujui dokumen tanpa mengirimkan catatan tambahan.
+        $catatan = ($validated['catatan_alasan'] ?? null) ?: 'Dokumen pengadaan disetujui oleh PPK; berkas diteruskan ke Unit Pengadaan.';
 
         ReviuDokumen::create([
             'nomor_paket' => $paket->nomor_paket,

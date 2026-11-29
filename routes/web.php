@@ -209,7 +209,11 @@ Route::middleware(['auth', 'prevent.back'])->group(function () {
         ->middleware('role:penerimaan.view,penerimaan.bast_create,penerimaan.bast_sign');
     Route::post('/penerimaan-barang', [PenerimaanBarangController::class, 'storePenerimaan'])
         ->name('penerimaan.store')
-        ->middleware('role:penerimaan.bast_create,penerimaan.bast_sign');
+        ->middleware('role:penerimaan.bast_create');
+    Route::post('/penerimaan-barang/{id}/sign', [PenerimaanBarangController::class, 'signBastWeb'])
+        ->name('penerimaan.sign')
+        ->middleware('role:penerimaan.bast_sign')
+        ->whereNumber('id');
 
     // -------------------------------------------------------------------------
     // Modul 7: Tagihan SPP & Pencairan Dana

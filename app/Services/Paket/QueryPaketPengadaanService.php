@@ -99,10 +99,12 @@ class QueryPaketPengadaanService
             ? PermohonanPengadaan::with([
                 'unit',
                 'ppkAwal',
+                'indukSplit',
                 'anggaranMak',
                 'alokasiMak.anggaranMak',
                 'verifikasiParalel.user',
             ])
+                ->withoutArchived()
                 ->whereIn('status_permohonan', [
                     PermohonanPengadaan::STATUS_DISETUJUI,
                     PermohonanPengadaan::STATUS_DIPROSES_PPBJ,
@@ -145,10 +147,12 @@ class QueryPaketPengadaanService
         $permohonanDisetujui = PermohonanPengadaan::with([
             'unit',
             'ppkAwal',
+            'indukSplit',
             'anggaranMak',
             'alokasiMak.anggaranMak',
             'verifikasiParalel.user',
         ])
+            ->withoutArchived()
             ->whereIn('status_permohonan', [
                 PermohonanPengadaan::STATUS_DISETUJUI,
                 PermohonanPengadaan::STATUS_DIPROSES_PPBJ,
@@ -260,6 +264,7 @@ class QueryPaketPengadaanService
         $this->syncAllPermohonanDisetujuiParalel();
 
         $permohonanDisetujui = PermohonanPengadaan::with(['unit', 'anggaranMak'])
+            ->withoutArchived()
             ->whereIn('status_permohonan', [
                 PermohonanPengadaan::STATUS_DISETUJUI,
                 PermohonanPengadaan::STATUS_DIPROSES_PPBJ,
@@ -282,29 +287,33 @@ class QueryPaketPengadaanService
      */
     public function syncAllPermohonanDisetujuiParalel(): void
     {
+        // mengecualikan arsip terpecah, berkas revisi, dan berkas berpagu 0 agar induk yang telah dipecah tidak pernah kembali menjadi disetujui.
         $kandidat = PermohonanPengadaan::with(['verifikasiParalel'])
-            ->whereNotIn('status_permohonan', [
-                PermohonanPengadaan::STATUS_DISETUJUI,
-                PermohonanPengadaan::STATUS_DIPROSES_PPBJ,
-                PermohonanPengadaan::STATUS_DITOLAK,
-                'digantikan_oleh_revisi',
-                PermohonanPengadaan::STATUS_SELESAI,
+            ->withoutArchived()
+            ->whereIn('status_permohonan', [
+                PermohonanPengadaan::STATUS_MENUNGGU_ACC_WADIR_PPK,
+                PermohonanPengadaan::STATUS_REVIU_PARALEL,
             ])
+            ->where('estimasi_total_pagu', '>', 0)
             ->whereNotNull('kode_mak')
             ->where('kode_mak', '!=', '')
             ->get();
 
         foreach ($kandidat as $p) {
             $verif = $p->verifikasiParalel;
+            $perencanaanAcc = $verif->where('role_verifikator', VerifikasiParalel::ROLE_PERENCANAAN)
+                ->where('status_keputusan', 'disetujui')
+                ->isNotEmpty() || $p->status_anggaran === 'tersedia';
+
             $wadirAcc = $verif->where('role_verifikator', VerifikasiParalel::ROLE_WADIR_2)
                 ->where('status_keputusan', 'disetujui')
                 ->isNotEmpty();
 
-            $ppkAcc = empty($p->id_user_ppk_awal) || $verif->where('role_verifikator', VerifikasiParalel::ROLE_PPK)
+            $ppkAcc = ! empty($p->id_user_ppk_awal) && $verif->where('role_verifikator', VerifikasiParalel::ROLE_PPK)
                 ->where('status_keputusan', 'disetujui')
                 ->isNotEmpty();
 
-            if ($wadirAcc && $ppkAcc) {
+            if ($perencanaanAcc && $wadirAcc && $ppkAcc) {
                 $statusLama = $p->status_permohonan;
                 $p->status = PermohonanPengadaan::STATUS_DISETUJUI;
                 $p->status_permohonan = PermohonanPengadaan::STATUS_DISETUJUI;

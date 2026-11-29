@@ -69,7 +69,9 @@ class BuildPengadaanDashboardModule
         }
 
         $data['active_modules'][] = 'ppk';
-        $ppkAwalQuery = PermohonanPengadaan::where('id_user_ppk_awal', $user->id_user)
+        $ppkAwalQuery = PermohonanPengadaan::withoutArchived()
+            ->where('estimasi_total_pagu', '>', 0)
+            ->where('id_user_ppk_awal', $user->id_user)
             ->whereIn('status_permohonan', [
                 PermohonanPengadaan::STATUS_MENUNGGU_ACC_WADIR_PPK,
                 PermohonanPengadaan::STATUS_REVIU_PARALEL,
@@ -175,7 +177,9 @@ class BuildPengadaanDashboardModule
                 ->whereDoesntHave('kontrakSpk')
                 ->count(),
             'usulan_siap_paket' => $canCreatePaket
-                ? PermohonanPengadaan::whereIn('status_permohonan', ['disetujui', 'diproses_ppbj'])
+                ? PermohonanPengadaan::withoutArchived()
+                    ->whereIn('status_permohonan', ['disetujui', 'diproses_ppbj'])
+                    ->where('estimasi_total_pagu', '>', 0)
                     ->whereDoesntHave('paketPengadaan')
                     ->count()
                 : 0,
@@ -196,7 +200,9 @@ class BuildPengadaanDashboardModule
             : collect();
         $data['siap_paket'] = $canCreatePaket
             ? PermohonanPengadaan::with('unit')
+                ->withoutArchived()
                 ->whereIn('status_permohonan', ['disetujui', 'diproses_ppbj'])
+                ->where('estimasi_total_pagu', '>', 0)
                 ->whereDoesntHave('paketPengadaan')
                 ->latest('tanggal_pengajuan')
                 ->take(5)
@@ -229,12 +235,16 @@ class BuildPengadaanDashboardModule
                 ->take(5)
                 ->get()
             : collect();
+        // menyaring tagihan siap SPP baik dari status warisan memo_disetujui maupun status aktif reviu_memo yang kedua memonya sudah disetujui.
         $data['ppbj_siap_spp'] = $canTerbitSpp
-            ? Pembayaran::with(['paket.vendor', 'paket.permohonan.unit'])
-                ->where('status_pembayaran', 'memo_disetujui')
+            ? Pembayaran::with(['paket.vendor', 'paket.permohonan.unit', 'memoBayar'])
+                ->whereIn('status_pembayaran', ['memo_disetujui', 'reviu_memo'])
                 ->latest('updated_at')
-                ->take(5)
                 ->get()
+                ->filter(fn (Pembayaran $p): bool => $p->status_pembayaran === 'memo_disetujui'
+                    || ($p->memoBayar->count() >= 2 && $p->memoBayar->where('status_memo', '!=', 'disetujui')->count() === 0))
+                ->take(5)
+                ->values()
             : collect();
         $data['ppbj_bayar_revisi'] = $canPengajuanBayar
             ? Pembayaran::with(['paket.vendor', 'memoBayar'])

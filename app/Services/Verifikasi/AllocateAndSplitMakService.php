@@ -16,10 +16,10 @@ use App\Models\AuditLog;
 use App\Models\PermohonanPengadaan;
 use App\Models\User;
 use App\Models\VerifikasiParalel;
+use App\Rules\DokumenUploadRule;
 use App\Services\PengadaanNotificationService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 
 /**
  * Layanan Alokasi & Pemecahan Anggaran MAK (Bagian Perencanaan)
@@ -67,6 +67,7 @@ class AllocateAndSplitMakService
             'keputusan_anggaran' => ['required', 'in:setuju,tahan'],
             'id_user_ppk_awal' => ['nullable', 'exists:users,id_user'],
             'nomor_memo_ketersediaan_mak' => ['nullable', 'string', 'max:100'],
+            'file_memo_ketersediaan_mak' => ['nullable', DokumenUploadRule::pdfOrImage()],
             'catatan_anggaran' => ['nullable', 'string'],
         ]);
 
@@ -82,6 +83,13 @@ class AllocateAndSplitMakService
 
         if ($validated['keputusan_anggaran'] === 'tahan') {
             return $this->holdBudget($permohonan, $mak, $user, $validated['catatan_anggaran'] ?? null);
+        }
+
+        // mencegah pembebanan usulan baru ke rekening pos anggaran yang sedang dikunci oleh Perencanaan.
+        if ($mak->is_locked) {
+            return redirect()->back()
+                ->with('error', "Pos anggaran {$mak->kode_mak} sedang terkunci dan tidak dapat dialokasikan.")
+                ->withInput();
         }
 
         // memvalidasi akun PPK yang dipilih atau mencari fallback kandidat PPK aktif.
@@ -133,12 +141,20 @@ class AllocateAndSplitMakService
             $mak->save();
         }
 
+        $fileMemoMakPath = $request->hasFile('file_memo_ketersediaan_mak')
+            ? $request->file('file_memo_ketersediaan_mak')->store('memo_perencanaan', 'public')
+            : $permohonan->file_memo_ketersediaan_mak;
+
         $verifPerencanaan = VerifikasiParalel::firstOrCreate(
             ['nomor_surat' => $permohonan->nomor_surat, 'role_verifikator' => VerifikasiParalel::ROLE_PERENCANAAN],
             ['id_user' => $user->id_user, 'status_keputusan' => 'menunggu']
         );
         $verifPerencanaan->id_user = $user->id_user;
         $verifPerencanaan->status_keputusan = 'disetujui';
+        $verifPerencanaan->nomor_memo = $nomorMemoMak;
+        if ($fileMemoMakPath) {
+            $verifPerencanaan->file_memo = $fileMemoMakPath;
+        }
         $verifPerencanaan->catatan_alasan = $validated['catatan_anggaran'] ?? 'Pos Anggaran tersedia dan Memo Ketersediaan Anggaran diterbitkan ke Bidang 2 & PPK.';
         $verifPerencanaan->tanggal_keputusan = now();
         $verifPerencanaan->save();
@@ -148,6 +164,9 @@ class AllocateAndSplitMakService
         $permohonan->status_anggaran = 'tersedia';
         $permohonan->id_user_ppk_awal = $idPpkAwal;
         $permohonan->nomor_memo_ketersediaan_mak = $nomorMemoMak;
+        if ($fileMemoMakPath) {
+            $permohonan->file_memo_ketersediaan_mak = $fileMemoMakPath;
+        }
         $permohonan->catatan_memo_ketersediaan_mak = $validated['catatan_anggaran'] ?? 'Pos Anggaran tersedia di anggaran kampus.';
 
         $this->ensureParalelSlots($permohonan, $user->id_user, $idPpkAwal);
@@ -217,118 +236,18 @@ class AllocateAndSplitMakService
     }
 
     /**
-     * Memproses pemecahan surat permohonan menjadi beberapa surat pecahan MAK (mode array atau satuan).
+     * Mendelegasikan pemecahan surat permohonan berdasarkan pos anggaran ke `SplitPermohonanMakService`.
      *
-     * @param  Request  $request  Data surat induk, alasan pemecahan, serta rincian pecahan MAK.
+     * @param  Request  $request  Data surat induk, alasan pemecahan, serta rincian pecahan pos anggaran.
      * @param  User  $user  Pengguna Perencanaan pemegang izin `permohonan.split_mak`.
-     * @return RedirectResponse Redirect ke halaman perencanaan setelah pecahan tersimpan.
+     * @return RedirectResponse Redirect ke halaman perencanaan setelah berkas pecahan tersimpan.
      *
      * Contoh pemanggilan:
      * `return $service->splitMak($request, Auth::user());`
      */
     public function splitMak(Request $request, User $user): RedirectResponse
     {
-        $nomorInduk = $request->input('nomor_surat_induk');
-
-        if ($request->has('items') && is_array($request->input('items'))) {
-            $validated = $request->validate([
-                'nomor_surat_induk' => ['required', 'exists:permohonan_pengadaan,nomor_surat'],
-                'alasan_pemecahan' => ['required', 'string'],
-                'items' => ['required', 'array', 'min:2'],
-                'items.*.nomor_surat_pecahan' => ['required', 'string', 'max:100', 'distinct', 'unique:permohonan_pengadaan,nomor_surat'],
-                'items.*.judul_pengadaan' => ['required', 'string', 'max:255'],
-                'items.*.kode_mak' => ['required', 'exists:anggaran_mak,kode_mak'],
-                'items.*.estimasi_pagu_pecahan' => ['required', 'numeric', 'min:1'],
-            ]);
-
-            $induk = PermohonanPengadaan::findOrFail($validated['nomor_surat_induk']);
-            if (! $induk->canAllocateMakByPerencanaan()) {
-                return redirect()->route('verifikasi.perencanaan')
-                    ->with('error', "Usulan {$induk->nomor_surat} sudah ditetapkan pos anggarannya sehingga tidak dapat dipecah kembali.");
-            }
-            $totalSplit = array_sum(array_column($validated['items'], 'estimasi_pagu_pecahan'));
-
-            // cegah pemecahan yang memekarkan total nilai pagu di atas usulan induk aslinya.
-            if ($totalSplit > (float) ($induk->estimasi_total_pagu ?? $induk->anggaran_diajukan)) {
-                return back()->with('error', 'Total alokasi pecahan melebihi anggaran usulan induk.')->withInput();
-            }
-
-            DB::transaction(function () use ($validated, $induk, $user, $totalSplit) {
-                $induk->estimasi_total_pagu = max(0, (float) ($induk->estimasi_total_pagu ?? 0) - $totalSplit);
-                $induk->save();
-
-                foreach ($validated['items'] as $item) {
-                    $this->createSplitChild(
-                        $induk,
-                        $item['nomor_surat_pecahan'],
-                        $item['judul_pengadaan'],
-                        $item['kode_mak'],
-                        $item['estimasi_pagu_pecahan'],
-                        $validated['alasan_pemecahan'],
-                        $user->id_user,
-                        "Pemecahan usulan MAK {$item['kode_mak']}: {$validated['alasan_pemecahan']}"
-                    );
-                }
-            });
-
-            return redirect()->route('verifikasi.perencanaan')
-                ->with('success', 'Usulan permohonan berhasil dipecah menjadi '.count($validated['items']).' berkas pecahan baru.');
-        }
-
-        if (! $request->filled('nomor_surat_baru') && $nomorInduk) {
-            $countChild = PermohonanPengadaan::where('nomor_surat_induk_split', $nomorInduk)->count();
-            $request->merge(['nomor_surat_baru' => $nomorInduk.'.'.($countChild + 1)]);
-        }
-        if (! $request->filled('estimasi_total_pagu') && $request->filled('nominal_split')) {
-            $request->merge(['estimasi_total_pagu' => $request->input('nominal_split')]);
-        }
-        if (! $request->filled('judul_pengadaan') && $nomorInduk) {
-            $indukRef = PermohonanPengadaan::find($nomorInduk);
-            $judul = ($indukRef?->judul_pengadaan ?? $indukRef?->perihal ?? 'Pecahan Pengadaan').' (Pecahan Pos Anggaran '.$request->input('kode_mak').')';
-            $request->merge(['judul_pengadaan' => $judul]);
-        }
-
-        $validated = $request->validate([
-            'nomor_surat_induk' => ['required', 'exists:permohonan_pengadaan,nomor_surat'],
-            'nomor_surat_baru' => ['required', 'string', 'max:100', 'unique:permohonan_pengadaan,nomor_surat'],
-            'judul_pengadaan' => ['required', 'string', 'max:255'],
-            'kode_mak' => ['required', 'exists:anggaran_mak,kode_mak'],
-            'alasan_pemecahan' => ['required', 'string'],
-            'estimasi_total_pagu' => ['required', 'numeric', 'min:1'],
-        ]);
-
-        $induk = PermohonanPengadaan::findOrFail($validated['nomor_surat_induk']);
-        if (! $induk->canAllocateMakByPerencanaan()) {
-            return redirect()->route('verifikasi.perencanaan')
-                ->with('error', "Usulan {$induk->nomor_surat} sudah ditetapkan pos anggarannya sehingga tidak dapat dipecah kembali.");
-        }
-        $nominalSplit = (float) $validated['estimasi_total_pagu'];
-        $paguInduk = (float) ($induk->estimasi_total_pagu ?? $induk->anggaran_diajukan ?? 0);
-
-        if (round($nominalSplit, 2) > round($paguInduk, 2)) {
-            return back()->with('error', 'Alokasi pecahan melebihi anggaran usulan induk.')->withInput();
-        }
-
-        $anak = DB::transaction(function () use ($validated, $induk, $nominalSplit, $paguInduk, $user) {
-            $induk->estimasi_total_pagu = max(0, $paguInduk - $nominalSplit);
-            $induk->save();
-
-            return $this->createSplitChild(
-                $induk,
-                $validated['nomor_surat_baru'],
-                $validated['judul_pengadaan'],
-                $validated['kode_mak'],
-                $validated['estimasi_total_pagu'],
-                $validated['alasan_pemecahan'],
-                $user->id_user,
-                'Pemecahan usulan permohonan oleh Perencanaan berdasarkan MAK '.$validated['kode_mak'].': '.$validated['alasan_pemecahan']
-            );
-        });
-
-        return redirect()->route('verifikasi.perencanaan')->with(
-            'success',
-            "Permohonan berhasil dipecah menjadi surat {$anak->nomor_surat} dengan pos anggaran {$validated['kode_mak']}."
-        );
+        return app(SplitPermohonanMakService::class)->handle($request, $user);
     }
 
     /**
@@ -437,75 +356,5 @@ class AllocateAndSplitMakService
                 $verifPpk->save();
             }
         }
-    }
-
-    /**
-     * Membuat satu surat permohonan pecahan baru lengkap dengan slot verifikasi paralel dan log audit.
-     *
-     * @param  PermohonanPengadaan  $induk  Surat induk asal pecahan.
-     * @param  string  $nomorBaru  Nomor surat unik anak pecahan.
-     * @param  string  $judul  Judul pengadaan anak pecahan.
-     * @param  string  $kodeMak  Kode MAK yang dipasangkan pada pecahan.
-     * @param  float|string|int  $estimasiPagu  Nominal pagu pecahan.
-     * @param  string  $alasan  Alasan pemecahan oleh Perencanaan.
-     * @param  int  $actorId  ID petugas Perencanaan.
-     * @param  string  $auditMessage  Keterangan AuditLog pemecahan.
-     * @return PermohonanPengadaan Surat anak yang baru dibuat.
-     *
-     * Contoh pemanggilan:
-     * `$anak = $this->createSplitChild($induk, $no, $judul, $mak, $pagu, $alasan, $uid, $ket);`
-     */
-    private function createSplitChild(
-        PermohonanPengadaan $induk,
-        string $nomorBaru,
-        string $judul,
-        string $kodeMak,
-        float|string|int $estimasiPagu,
-        string $alasan,
-        int $actorId,
-        string $auditMessage
-    ): PermohonanPengadaan {
-        $anak = PermohonanPengadaan::create([
-            'nomor_surat' => $nomorBaru,
-            'judul_pengadaan' => $judul,
-            'tujuan_pengadaan_ringkas' => $induk->tujuan_pengadaan_ringkas,
-            'file_permohonan' => $induk->file_permohonan,
-            'status_permohonan' => PermohonanPengadaan::STATUS_REVIU_PARALEL,
-            'status_anggaran' => 'pending',
-            'revisi_ke' => 0,
-            'estimasi_total_pagu' => $estimasiPagu,
-            'kode_unit' => $induk->kode_unit,
-            'id_user' => $induk->id_user,
-            'nomor_surat_induk_split' => $induk->nomor_surat,
-            'tanggal_pemecahan' => now(),
-            'alasan_pemecahan' => $alasan,
-            'kode_mak' => $kodeMak,
-        ]);
-
-        VerifikasiParalel::create([
-            'id_user' => $anak->id_user,
-            'nomor_surat' => $anak->nomor_surat,
-            'role_verifikator' => 'perencanaan',
-            'status_keputusan' => 'menunggu',
-        ]);
-
-        VerifikasiParalel::create([
-            'id_user' => $anak->id_user,
-            'nomor_surat' => $anak->nomor_surat,
-            'role_verifikator' => 'wadir_2',
-            'status_keputusan' => 'menunggu',
-        ]);
-
-        AuditLog::catat(
-            $actorId,
-            'SPLIT_PERMOHONAN_MAK',
-            'permohonan_pengadaan',
-            $anak->nomor_surat,
-            $induk->nomor_surat,
-            PermohonanPengadaan::STATUS_REVIU_PARALEL,
-            $auditMessage
-        );
-
-        return $anak;
     }
 }

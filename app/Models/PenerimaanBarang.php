@@ -50,6 +50,8 @@ class PenerimaanBarang extends Model
 
     public const STATUS_TERIMA = 'terima';
 
+    public const STATUS_MENUNGGU_BAST = 'menunggu_bast';
+
     public const STATUS_PENDING = 'pending';
 
     public const STATUS_TIDAK_SESUAI = 'tidak_sesuai';

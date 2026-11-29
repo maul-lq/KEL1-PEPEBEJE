@@ -45,6 +45,8 @@ final class QueryFilteredPermohonan
             'user',
             'verifikasiParalel.user',
             'suratAsalRevisi',
+            'indukSplit',
+            'anakSplit',
             'alokasiMak.anggaranMak',
             'paketPengadaan.reviuDokumen',
             'paketPengadaan.kontrakSpk',
@@ -52,7 +54,7 @@ final class QueryFilteredPermohonan
             'paketPengadaan.pembayaran.transaksiPencairan',
             'paketPengadaan.reminders',
         ])
-            ->where('status_permohonan', '!=', 'digantikan_oleh_revisi') // sembunyikan arsip induk revisi supaya tidak tampil ganda di daftar aktif.
+            ->withoutArchived() // menyembunyikan arsip revisi maupun berkas induk terpecah supaya daftar aktif hanya memuat berkas yang berjalan.
             ->forUser($user);
 
         // mendukung pencarian server-side via parameter q maupun keyword yang case-insensitive di PostgreSQL (ilike) dan SQLite (like).

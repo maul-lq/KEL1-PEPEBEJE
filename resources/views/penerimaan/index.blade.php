@@ -42,7 +42,7 @@
             <div>
                 <span class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-teal-50 text-teal-800 border border-teal-200 text-xs font-bold">
                     <span class="size-2 rounded-full bg-teal-600"></span>
-                    Peran: Unit Perlengkapan
+                    Peran: {{ Auth::user()?->roleEntity?->label ?? 'Pengguna' }}
                 </span>
             </div>
         </div>
@@ -79,17 +79,18 @@
         />
 
         <x-stat-card
-            title="Kontrak Siap Diperiksa"
-            :value="$kontrakList->count()"
+            title="Paket Siap Diperiksa"
+            :value="$kontrakList->count() + $belanjaLangsungList->count()"
             icon="bell"
             color="amber"
             badge="Antrean"
             badgeColor="bg-amber-50 text-amber-700 border-amber-200"
-            subtitle="Kontrak dalam status pengiriman"
+            subtitle="Kontrak &amp; belanja langsung siap diperiksa"
         />
     </div>
 
     @include('penerimaan.partials.index-form-inspeksi')
+    @include('penerimaan.partials.index-sign-bast')
     @include('penerimaan.partials.index-bast-table-and-lightbox')
 
 </div>

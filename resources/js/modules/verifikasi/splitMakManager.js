@@ -157,7 +157,7 @@ export function splitMakManager(initialData = {}) {
             return this.selectedIndukNomor !== '' &&
                 this.subBerkas.length >= 2 &&
                 this.totalAllocated > 0 &&
-                this.totalAllocated <= this.parentTotalPagu &&
+                Math.abs(this.remainingPagu) < 0.01 &&
                 this.subBerkas.every(row => row.nomor_surat_pecahan && row.judul_pengadaan && row.kode_mak && parseFloat(row.estimasi_pagu_pecahan) > 0);
         }
     };

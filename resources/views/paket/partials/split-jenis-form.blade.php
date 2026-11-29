@@ -90,6 +90,9 @@
             <p x-show="isExceeding" class="mt-1.5 text-[11px] font-bold text-rose-700">
                 Perhatian: Total alokasi pemecahan paket melebihi estimasi pagu permohonan induk.
             </p>
+            <p x-show="hasRemainingPagu" class="mt-1.5 text-[11px] font-bold text-amber-800">
+                Bagi habis seluruh pagu berkas induk ke sub-paket (sisa pagu harus Rp 0).
+            </p>
         </div>
 
         @error('estimasi_total_pagu')

@@ -44,7 +44,7 @@
         <div class="flex items-center gap-2">
             <span class="inline-flex items-center gap-1.5 rounded-full bg-teal-50 border border-teal-200/80 px-3.5 py-1 text-xs font-bold text-teal-800">
                 <span class="size-2 rounded-full bg-teal-600 animate-pulse"></span>
-                Subbagian Perencanaan PNJ
+                {{ Auth::user()?->roleEntity?->label ?? 'Bagian Perencanaan' }}
             </span>
         </div>
     </div>

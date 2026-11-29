@@ -40,8 +40,19 @@ final class CalculatePermohonanSiklusStep
         $statusPermohonan = strtolower((string) ($permohonan->status_permohonan ?? $permohonan->status ?? 'diajukan'));
 
         // mengevaluasi dari tahap terjauh (8) mundur ke tahap awal (1) agar progres tertinggi yang sudah tercapai selalu menang.
-        if (in_array($statusPermohonan, ['selesai', 'sp2d_lunas', 'cair'], true)) {
+        if (in_array($statusPermohonan, ['selesai', 'sp2d_lunas', 'cair', PermohonanPengadaan::STATUS_DIPECAH_SELESAI], true)) {
             return 8;
+        }
+
+        // menurunkan tahap berkas induk terpecah dari posisi terendah anak-anak pecahannya agar halaman detail induk mencerminkan progres nyata.
+        if (in_array($statusPermohonan, [PermohonanPengadaan::STATUS_DIPECAH_MAK, PermohonanPengadaan::STATUS_DIPECAH_PPBJ], true)) {
+            $children = $permohonan->relationLoaded('anakSplit')
+                ? $permohonan->anakSplit
+                : $permohonan->anakSplit()->get();
+
+            if ($children->isNotEmpty()) {
+                return (int) $children->map(fn (PermohonanPengadaan $child): int => self::hitung($child))->min();
+            }
         }
 
         $paket = $permohonan->relationLoaded('paketPengadaan')
@@ -229,7 +240,12 @@ final class CalculatePermohonanSiklusStep
     {
         $status = strtolower(trim((string) ($permohonan->status_permohonan ?? $permohonan->status ?? '')));
 
-        return in_array($status, [PermohonanPengadaan::STATUS_SELESAI, 'sp2d_lunas', 'cair'], true);
+        return in_array($status, [
+            PermohonanPengadaan::STATUS_SELESAI,
+            PermohonanPengadaan::STATUS_DIPECAH_SELESAI,
+            'sp2d_lunas',
+            'cair',
+        ], true);
     }
 
     /**
