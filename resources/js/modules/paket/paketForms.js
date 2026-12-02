@@ -264,16 +264,52 @@ export function paketEdit() {
 }
 
 /**
- * Mengelola state pemilihan baris aktif pada halaman indeks daftar paket pengadaan.
+ * Memeriksa apakah berkas kwitansi belanja langsung memenuhi format dokumen PDF atau gambar (JPG/JPEG/PNG).
  *
- * Tujuan: menyiapkan state ringan `selectedPaket` untuk menyorot paket yang sedang diperiksa.
+ * Tujuan: memberikan umpan balik langsung di dalam modal begitu pengguna memilih atau menjatuhkan
+ * berkas berformat terlarang (seperti `.zip` atau `.txt`) tanpa menunggu halaman dimuat ulang.
+ * Parameter: `{File|null} file` - Objek berkas dari input file atau hasil drag-and-drop.
+ * Nilai kembali: `{string}` Pesan kesalahan validasi, atau string kosong bila berkas valid/kosong.
+ * Contoh pemanggilan: `const pesan = getKwitansiValidationError(file);`
+ */
+function getKwitansiValidationError(file) {
+    if (!file) {
+        return '';
+    }
+
+    const parts = String(file.name || '').split('.');
+    const ext = parts.length > 1 ? parts.pop().toLowerCase() : '';
+    const allowedExts = ['pdf', 'jpg', 'jpeg', 'png'];
+    const mime = String(file.type || '').toLowerCase();
+    const allowedMimes = ['application/pdf', 'image/jpeg', 'image/png', 'image/jpg'];
+
+    // menolak berkas yang ekstensinya di luar PDF/gambar atau memiliki MIME arsip/teks meski ekstensi disamarkan.
+    if (!allowedExts.includes(ext) || (mime !== '' && !allowedMimes.includes(mime))) {
+        return 'File kwitansi belanja harus berupa dokumen PDF atau gambar.';
+    }
+
+    if (file.size > 10 * 1024 * 1024) {
+        return 'Ukuran berkas kwitansi belanja melebihi batas maksimal 10 MB.';
+    }
+
+    return '';
+}
+
+/**
+ * Mengelola state pemilihan baris aktif dan validasi berkas modal Belanja Langsung pada halaman daftar paket.
+ *
+ * Tujuan: menyiapkan state `selectedPaket` serta menangkap pemilihan/drop berkas kwitansi tidak valid
+ * agar peringatan muncul seketika di dalam modal meskipun browser menyaring atribut `accept`.
  * Parameter: Tidak menerima argumen.
- * Nilai kembali: Objek state Alpine.js berisi properti `selectedPaket`.
+ * Nilai kembali: Objek state dan handler Alpine.js halaman indeks paket.
  * Contoh pemanggilan: `<div x-data="paketIndexPage()">`
  */
 export function paketIndexPage() {
     return {
         selectedPaket: '',
+        kwitansiFileError: '',
+        kwitansiTouched: false,
+        isDraggingKwitansi: false,
 
         /**
          * Membaca parameter kueri `?selected=` saat halaman indeks paket dimuat.
@@ -290,6 +326,89 @@ export function paketIndexPage() {
             const selected = initialDataset || params.get('selected');
             if (selected) {
                 this.selectedPaket = selected;
+            }
+        },
+
+        /**
+         * Membuka modal Belanja Langsung untuk paket tertentu sambil membersihkan sisa error klien sebelumnya.
+         *
+         * Tujuan: mencegah pesan peringatan dari percobaan paket sebelumnya terbawa saat berpindah baris paket.
+         * Parameter: `{string} nomorPaket` - Nomor paket pengadaan yang akan dieksekusi.
+         * Nilai kembali: Tidak mengembalikan nilai.
+         * Contoh pemanggilan: `@click="openBelanjaModal('PKT/2026/005')"`
+         */
+        openBelanjaModal(nomorPaket) {
+            this.selectedPaket = nomorPaket;
+            this.kwitansiFileError = '';
+            this.kwitansiTouched = true;
+            this.isDraggingKwitansi = false;
+            const input = document.getElementById('modal_file_kwitansi');
+            if (input) {
+                input.value = '';
+            }
+            window.dispatchEvent(new CustomEvent('open-modal', { detail: 'modal-belanja-langsung' }));
+        },
+
+        /**
+         * Memvalidasi berkas kwitansi saat pengguna memilih berkas lewat dialog input file.
+         *
+         * Tujuan: menampilkan pesan kesalahan tepat setelah berkas dipilih tanpa menghapus berkas
+         * dari input agar pengiriman ke server tetap tervalidasi konsisten bila tombol simpan ditekan.
+         * Parameter: `{Event} event` - Event `change` dari elemen `<input type="file">`.
+         * Nilai kembali: Tidak mengembalikan nilai.
+         * Contoh pemanggilan: `@change="onChangeKwitansiFile($event)"`
+         */
+        onChangeKwitansiFile(event) {
+            this.kwitansiTouched = true;
+            const file = event.target?.files?.[0] || null;
+            this.kwitansiFileError = getKwitansiValidationError(file);
+        },
+
+        /**
+         * Menangkap berkas hasil drag-and-drop pada area unggah kwitansi sebelum ditolak diam-diam oleh atribut `accept`.
+         *
+         * Tujuan: memastikan browser tidak mengabaikan drop berkas `.zip`/`.txt` tanpa pesan peringatan,
+         * sekaligus menyalin berkas ke input DOM agar validasi klien dan server berjalan seragam.
+         * Parameter: `{DragEvent} event` - Event `drop` pada pembungkus input kwitansi.
+         * Nilai kembali: Tidak mengembalikan nilai.
+         * Contoh pemanggilan: `@drop.prevent="onDropKwitansiFile($event)"`
+         */
+        onDropKwitansiFile(event) {
+            this.isDraggingKwitansi = false;
+            const file = event.dataTransfer?.files?.[0] || null;
+            if (!file) {
+                return;
+            }
+
+            this.kwitansiTouched = true;
+            this.kwitansiFileError = getKwitansiValidationError(file);
+
+            const input = document.getElementById('modal_file_kwitansi');
+            if (input) {
+                try {
+                    const dt = new DataTransfer();
+                    dt.items.add(file);
+                    input.files = dt.files;
+                } catch {
+                    // mempertahankan state kwitansiFileError apabila browser menolak mutasi FileList non-accept.
+                }
+            }
+        },
+
+        /**
+         * Menahan pengiriman form Belanja Langsung jika berkas terlarang sempat ditolak mutasinya oleh browser.
+         *
+         * Tujuan: karena `file_kwitansi_belanja` bersifat opsional (`nullable`), guard ini mencegah form
+         * terkirim sebagai input kosong apabila browser mengosongkan `input.files` saat drop berkas tidak valid.
+         * Parameter: `{SubmitEvent} event` - Event `submit` pada form `modal-belanja-langsung`.
+         * Nilai kembali: Tidak mengembalikan nilai.
+         * Contoh pemanggilan: `@submit="onSubmitBelanjaLangsung($event)"`
+         */
+        onSubmitBelanjaLangsung(event) {
+            const input = document.getElementById('modal_file_kwitansi');
+            if (this.kwitansiFileError && (!input || !input.files || input.files.length === 0)) {
+                event.preventDefault();
+                event.currentTarget?.closest('.overflow-y-auto')?.scrollTo({ top: 0, behavior: 'smooth' });
             }
         },
     };

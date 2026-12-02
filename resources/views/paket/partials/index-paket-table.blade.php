@@ -152,7 +152,7 @@
                                                 @if(in_array($pkt->status_paket, [\App\Models\PaketPengadaan::STATUS_SIAP_UPLOAD_DOKUMEN_PPBJ, 'disetujui']))
                                                     <button
                                                         type="button"
-                                                        @click="selectedPaket = '{{ $pkt->nomor_paket }}'; $dispatch('open-modal', 'modal-belanja-langsung')"
+                                                        @click="openBelanjaModal({{ \Illuminate\Support\Js::from($pkt->nomor_paket) }})"
                                                         class="px-2.5 py-1 rounded-lg bg-teal-600 text-xs font-semibold text-white hover:bg-teal-700 transition shadow-xs"
                                                         title="Dokumen Disetujui PPK. Eksekusi Belanja Langsung (Kwitansi)"
                                                     >

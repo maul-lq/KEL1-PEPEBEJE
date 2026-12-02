@@ -120,16 +120,35 @@
 
     {{-- Modal: Belanja Langsung <= 50jt (PPBJ) --}}
     <x-modal id="modal-belanja-langsung" :show="$openBelanjaModal" title="Eksekusi Belanja Langsung" subtitle="Pembelian langsung dengan bukti kwitansi tanpa kontrak kerja" maxWidth="lg">
-        <form action="{{ route('paket.belanja-langsung') }}" method="POST" enctype="multipart/form-data" class="space-y-4">
+        <form action="{{ route('paket.belanja-langsung') }}" method="POST" enctype="multipart/form-data" @submit="onSubmitBelanjaLangsung($event)" class="space-y-4">
             @csrf
             <input type="hidden" name="from_modal_belanja_langsung" value="1">
             <input type="hidden" name="nomor_paket" x-model="selectedPaket">
 
-            @error('nomor_paket')
-                <div class="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-medium">
+            {{-- menampilkan ringkasan error validasi di bagian atas modal karena banner halaman utama tertutup overlay dialog. --}}
+            @if($openBelanjaModal && $errors->hasAny(['nomor_paket', 'nomor_kwitansi_belanja', 'nominal_harga_akhir', 'file_dokumen_legalitas']))
+                <div role="alert" class="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-medium space-y-1">
+                    @foreach(['nomor_paket', 'nomor_kwitansi_belanja', 'nominal_harga_akhir', 'file_dokumen_legalitas'] as $modalErrField)
+                        @error($modalErrField)
+                            <p>{{ $message }}</p>
+                        @enderror
+                    @endforeach
+                </div>
+            @endif
+
+            @error('file_kwitansi_belanja')
+                <div x-show="!kwitansiTouched" role="alert" class="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-medium">
                     {{ $message }}
                 </div>
             @enderror
+
+            <div
+                x-show="kwitansiFileError"
+                x-cloak
+                role="alert"
+                class="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-medium"
+                x-text="kwitansiFileError"
+            ></div>
 
             <div>
                 <label for="modal_nomor_kwitansi" class="block text-xs font-bold text-slate-700 mb-1">
@@ -223,7 +242,11 @@
                 >
             </div>
 
-            <div>
+            <div
+                @dragover.prevent="isDraggingKwitansi = true"
+                @dragleave.prevent="isDraggingKwitansi = false"
+                @drop.prevent="onDropKwitansiFile($event)"
+            >
                 <label for="modal_file_kwitansi" class="block text-xs font-bold text-slate-700 mb-1">
                     Unggah Berkas Kwitansi / Nota Pembelian (PDF/Gambar)
                 </label>
@@ -232,11 +255,16 @@
                     id="modal_file_kwitansi"
                     name="file_kwitansi_belanja"
                     accept=".pdf,image/*"
-                    class="w-full text-xs text-slate-600 file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-teal-50 file:text-teal-700"
+                    @change="onChangeKwitansiFile($event)"
+                    :class="(kwitansiFileError || (!kwitansiTouched && {{ $errors->has('file_kwitansi_belanja') ? 'true' : 'false' }}))
+                        ? 'border-rose-400 bg-rose-50/40'
+                        : (isDraggingKwitansi ? 'border-teal-500 bg-teal-50/40' : 'border-slate-200 bg-white')"
+                    class="w-full rounded-xl border p-2 text-xs text-slate-600 transition file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-teal-50 file:text-teal-700"
                 >
                 @error('file_kwitansi_belanja')
-                    <p class="text-[11px] text-rose-600 mt-1 font-medium">{{ $message }}</p>
+                    <p x-show="!kwitansiTouched" class="text-[11px] text-rose-600 mt-1 font-medium">{{ $message }}</p>
                 @enderror
+                <p x-show="kwitansiFileError" x-cloak class="text-[11px] text-rose-600 mt-1 font-medium" x-text="kwitansiFileError"></p>
             </div>
 
             <div class="flex items-center justify-end gap-2.5 pt-3 border-t border-slate-100">
