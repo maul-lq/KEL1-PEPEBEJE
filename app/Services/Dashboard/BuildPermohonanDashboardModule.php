@@ -59,7 +59,7 @@ class BuildPermohonanDashboardModule
 
         $data['active_modules'][] = 'permohonan_user';
         $ownBase = PermohonanPengadaan::where('id_user', $user->id_user)
-            ->where('status_permohonan', '!=', 'digantikan_oleh_revisi');
+            ->withoutArchived();
 
         // mengeluarkan status ditolak permanen dari daftar tindakan karena hanya berkas perlu_revisi yang dapat direvisi oleh pemegang izin permohonan.revisi.
         $canRevisiOwn = $user->hasPermission('permohonan.revisi');

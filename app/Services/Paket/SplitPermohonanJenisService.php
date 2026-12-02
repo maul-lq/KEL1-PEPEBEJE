@@ -116,10 +116,16 @@ class SplitPermohonanJenisService
             0.0
         );
 
-        // menolak pemecahan bila akumulasi alokasi sub-berkas melampaui pagu permohonan induk agar saldo MAK tidak membengkak.
+        // menolak pemecahan bila akumulasi alokasi sub-berkas melampaui atau menyisakan pagu permohonan induk agar berkas induk selalu terbagi habis 100%.
         if (round($totalSplit, 2) > round($paguInduk, 2)) {
             return back()->withErrors([
                 'estimasi_total_pagu' => 'Total alokasi pemecahan paket melebihi estimasi pagu permohonan induk.',
+            ])->withInput();
+        }
+
+        if (round($totalSplit, 2) < round($paguInduk, 2)) {
+            return back()->withErrors([
+                'estimasi_total_pagu' => 'Total alokasi pemecahan paket harus membagi habis seluruh estimasi pagu permohonan induk.',
             ])->withInput();
         }
 
@@ -180,10 +186,16 @@ class SplitPermohonanJenisService
         $paguInduk = (float) ($induk->estimasi_total_pagu ?? $induk->anggaran_diajukan ?? 0);
         $nominalSplit = (float) $validated['estimasi_total_pagu'];
 
-        // mencegah pemecahan tunggal melampaui pagu permohonan induk yang telah disetujui.
+        // mencegah pemecahan tunggal melampaui atau menyisakan pagu permohonan induk yang telah disetujui.
         if (round($nominalSplit, 2) > round($paguInduk, 2)) {
             return back()->withErrors([
                 'estimasi_total_pagu' => 'Total alokasi pemecahan paket melebihi estimasi pagu permohonan induk.',
+            ])->withInput();
+        }
+
+        if (round($nominalSplit, 2) < round($paguInduk, 2)) {
+            return back()->withErrors([
+                'estimasi_total_pagu' => 'Total alokasi pemecahan paket harus membagi habis seluruh estimasi pagu permohonan induk.',
             ])->withInput();
         }
 
@@ -222,22 +234,11 @@ class SplitPermohonanJenisService
     {
         $sisaPagu = max(0.0, round($paguInduk - $totalSplit, 2));
         $induk->estimasi_total_pagu = $sisaPagu;
-
-        // menonaktifkan surat induk dari antrean siap paket apabila seluruh pagunya sudah habis terbagi ke sub-berkas.
-        if ($sisaPagu <= 0.0) {
-            $induk->status_permohonan = 'dipecah_ppbj';
-        }
+        $induk->status_permohonan = PermohonanPengadaan::STATUS_DIPECAH_PPBJ;
         $induk->save();
 
-        if (! empty($induk->kode_mak)) {
-            $alokasiInduk = AlokasiMAK::where('nomor_surat', $induk->nomor_surat)
-                ->where('kode_mak', $induk->kode_mak)
-                ->first();
-            if ($alokasiInduk) {
-                $alokasiInduk->nominal_alokasi = $sisaPagu;
-                $alokasiInduk->save();
-            }
-        }
+        // menghapus baris alokasi MAK pada induk karena nominal alokasinya langsung dipindahkan penuh ke baris sub-berkas pecahan.
+        AlokasiMAK::where('nomor_surat', $induk->nomor_surat)->delete();
     }
 
     /**

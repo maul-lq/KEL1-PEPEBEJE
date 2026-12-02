@@ -53,9 +53,9 @@ final class BuildRekapitulasiDipaReport
             ->when($tahun, fn (Builder $q) => $q->where('tahun_anggaran', $tahun))
             ->sum('pagu_anggaran');
 
-        // kecualikan permohonan berstatus digantikan_oleh_revisi agar total usulan tidak terhitung ganda.
+        // kecualikan permohonan arsip revisi maupun berkas induk terpecah agar total usulan tidak terhitung ganda.
         $permohonans = PermohonanPengadaan::query()
-            ->where('status_permohonan', '!=', 'digantikan_oleh_revisi')
+            ->withoutArchived()
             ->when($tahun, fn (Builder $q) => $q->whereYear('tanggal_pengajuan', $tahun))
             ->when($bulan, fn (Builder $q) => $q->whereMonth('tanggal_pengajuan', $bulan))
             ->when($kodeUnit !== '', fn (Builder $q) => $q->where('kode_unit', $kodeUnit))

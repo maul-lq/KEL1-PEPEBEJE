@@ -83,6 +83,13 @@
             </div>
         </template>
 
+        <template x-if="selectedIndukNomor && !isExceeding && remainingPagu > 0">
+            <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 flex items-center gap-2">
+                <svg class="size-4 text-amber-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                <span><strong>Masih Ada Sisa Pagu:</strong> Bagi habis seluruh pagu usulan induk (sisa harus Rp 0) agar berkas pecahan dapat diproses.</span>
+            </div>
+        </template>
+
         <div class="space-y-3">
             <h3 class="text-xs font-bold uppercase tracking-wider text-slate-700">Rincian Berkas Usulan Pecahan (Minimal 2 Baris)</h3>
 

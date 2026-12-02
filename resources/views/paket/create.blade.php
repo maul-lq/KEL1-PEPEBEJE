@@ -57,6 +57,14 @@
             'wadirNomorMemo' => $verifWadir?->nomor_memo ?? $p->nomor_memo_ketersediaan_mak ?? ('MEMO-WADIR2/' . date('Y') . '/' . substr(md5($p->nomor_surat), 0, 6)),
             'wadirFileMemo' => $verifWadir?->file_memo ? asset('storage/' . $verifWadir->file_memo) : ($p->file_memo_ketersediaan_mak ? asset('storage/' . $p->file_memo_ketersediaan_mak) : null),
             'ppkNama' => $p->ppkAwal?->nama ?? ($verifPpk?->user?->nama ?? 'Pejabat Pembuat Komitmen (PPK)'),
+            'idUserPpkAwal' => $p->id_user_ppk_awal ? (string) $p->id_user_ppk_awal : '',
+            'jenisPengadaanSplit' => match (strtolower((string) $p->jenis_pengadaan_split)) {
+                'jasa', 'jasa_lainnya' => 'Jasa Lainnya',
+                'konstruksi', 'pekerjaan_konstruksi' => 'Pekerjaan Konstruksi',
+                'jasa_konsultansi' => 'Jasa Konsultansi',
+                'barang' => 'Barang',
+                default => '',
+            },
             'ppkStatus' => $verifPpk ? ucwords($verifPpk->status_keputusan) : 'Disetujui',
             'ppkCatatan' => $verifPpk?->catatan_alasan ?? 'Usulan pengadaan disetujui untuk registrasi paket & penentuan metode belanja.',
             'ppkTanggal' => $verifPpk?->tanggal_keputusan ? date('d M Y H:i', strtotime($verifPpk->tanggal_keputusan)) : date('d M Y'),
@@ -68,6 +76,8 @@
     $paketCreateConfig = [
         'hps' => old('nilai_hps', ''),
         'namaPaket' => old('nama_paket', ''),
+        'jenisPengadaan' => old('jenis_pengadaan', 'Barang'),
+        'idUserPpk' => (string) old('id_user_ppk', ''),
         'metode' => old('metode_pengadaan', ''),
         'selectedSurat' => request('selected', old('nomor_surat', '')),
         'permohonanMap' => (object) $permohonanMap,
@@ -180,6 +190,7 @@
                     <select
                         id="jenis_pengadaan"
                         name="jenis_pengadaan"
+                        x-model="jenisPengadaan"
                         required
                         class="w-full h-11 rounded-xl border border-slate-200 bg-white px-3 text-xs text-slate-800 focus:border-[#0969da] focus:ring-2 focus:ring-[#0969da]/20"
                     >
@@ -277,7 +288,7 @@
                     >
                         {{-- Opsi Jalur Belanja Langsung (<= 50 Juta) --}}
                         <template x-if="routing() === 'langsung' || routing() === null">
-                            <option value="Pengadaan Langsung">Belanja Langsung (&le; Rp 50 Juta &bull; Kwitansi Tanpa Kontrak)</option>
+                            <option value="Pengadaan Langsung">Belanja Langsung</option>
                         </template>
 
                         {{-- Opsi Jalur Pejabat Pengadaan (> 50 Juta s.d 200 Juta) --}}
@@ -328,6 +339,7 @@
                     <select
                         id="id_user_ppk"
                         name="id_user_ppk"
+                        x-model="idUserPpk"
                         class="w-full h-11 rounded-xl border border-slate-200 bg-white px-3 text-xs text-slate-800 focus:border-[#0969da] focus:ring-2 focus:ring-[#0969da]/20"
                     >
                         <option value="">-- Pilih PPK Aktif --</option>

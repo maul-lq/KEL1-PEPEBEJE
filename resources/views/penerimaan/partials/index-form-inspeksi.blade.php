@@ -18,10 +18,16 @@
   Nilai kembali: Blok HTML formulir pengesahan serah terima barang.
   Contoh pemanggilan: `@include('penerimaan.partials.index-form-inspeksi')`
 --}}
-    {{-- 4. Formulir Pemeriksaan Barang & Serah Terima --}}
+    {{-- 4. Formulir Pemeriksaan Barang & Serah Terima (Khusus Pemegang Izin Pemeriksaan Fisik) --}}
+    @if(Auth::user()?->hasPermission('penerimaan.bast_create'))
+    @php
+        $canSignBastNow = Auth::user()?->hasPermission('penerimaan.bast_sign') ?? false;
+    @endphp
     <div class="rounded-2xl bg-white p-6 md:p-8 shadow-sm border border-slate-200/80">
         <div class="border-b border-slate-100 pb-4 mb-6">
-            <h2 class="text-base font-bold text-[#213153]">Formulir Pemeriksaan &amp; Serah Terima Barang</h2>
+            <h2 class="text-base font-bold text-[#213153]">
+                {{ $canSignBastNow ? 'Formulir Pemeriksaan & Serah Terima Barang' : 'Formulir Pemeriksaan Fisik Barang' }}
+            </h2>
         </div>
 
         @if($errors->any())
@@ -161,6 +167,7 @@
                     />
                 </div>
 
+                @if($canSignBastNow)
                 <div>
                     <label for="file_bast_signed" class="block text-xs font-bold text-slate-700 mb-1">
                         Unggah Bukti Serah Terima Bertanda Tangan <span class="text-slate-400 font-normal">(Opsional)</span>
@@ -174,6 +181,7 @@
                     />
                     <p class="text-[11px] text-slate-400 mt-1">Jika kosong, sistem membuat dokumen serah terima bertanda tangan digital secara otomatis.</p>
                 </div>
+                @endif
 
                 <div class="md:col-span-2">
                     <label for="file_penerimaan_pihak3" class="block text-xs font-bold text-slate-700 mb-1">
@@ -206,12 +214,18 @@
             <div class="rounded-xl border border-blue-100 bg-blue-50/50 p-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs text-slate-700">
                 <div class="flex items-center gap-2">
                     <svg class="size-4 text-[#0969da] shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                    <span><strong>Waktu Pemeriksaan:</strong> Dicatat otomatis saat serah terima disahkan.</span>
+                    <span><strong>Waktu Pemeriksaan:</strong> Dicatat otomatis saat formulir disimpan.</span>
                 </div>
-                <div class="flex items-center gap-1.5 font-mono text-[11px] text-[#0969da] font-semibold">
-                    <svg class="size-3.5 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
-                    <span>Tanda Tangan Digital Aktif</span>
-                </div>
+                @if($canSignBastNow)
+                    <div class="flex items-center gap-1.5 font-mono text-[11px] text-[#0969da] font-semibold">
+                        <svg class="size-3.5 text-emerald-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/></svg>
+                        <span>Tanda Tangan Digital Aktif</span>
+                    </div>
+                @else
+                    <div class="text-[11px] text-amber-800 font-semibold">
+                        Pengesahan BAST dilakukan setelah pemeriksaan oleh pemegang hak penerbitan BAST.
+                    </div>
+                @endif
             </div>
 
             <div class="flex items-center justify-end gap-3 pt-6 border-t border-slate-100">
@@ -220,8 +234,9 @@
                     class="px-6 py-2.5 rounded-xl bg-[#0969da] text-xs font-bold text-white hover:bg-blue-700 shadow-sm transition inline-flex items-center gap-2"
                 >
                     <svg class="size-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/></svg>
-                    <span>Sahkan Serah Terima Barang</span>
+                    <span>{{ $canSignBastNow ? 'Sahkan Serah Terima Barang' : 'Simpan Hasil Pemeriksaan Barang' }}</span>
                 </button>
             </div>
         </form>
     </div>
+    @endif

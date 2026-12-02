@@ -124,7 +124,23 @@ it('verifies PKT-01-TP, PKT-06-TP, and PKT-07-TV belanja langsung workflow and m
 
     $invalidResp->assertRedirect(route('paket.index'))
         ->assertSessionHasErrors([
-            'file_kwitansi_belanja' => 'File kwitansi belanja harus berupa dokumen PDF atau gambar (PDF, JPG, JPEG, PNG).',
+            'file_kwitansi_belanja' => 'File kwitansi belanja harus berupa dokumen PDF atau gambar.',
+        ]);
+
+    // menolak arsip .zip yang diganti ekstensi menjadi .pdf berdasarkan deteksi MIME asli berkas.
+    $disguisedZip = UploadedFile::fake()->createWithContent('bukti_palsu.pdf', "PK\x03\x04\x14\x00\x00\x00\x08\x00dummyzipcontent");
+    $this->actingAs($ppbj)
+        ->from(route('paket.index'))
+        ->post(route('paket.belanja-langsung'), [
+            'from_modal_belanja_langsung' => '1',
+            'nomor_paket' => $paket->nomor_paket,
+            'nomor_kwitansi_belanja' => 'KWT/B2/2026/089',
+            'nominal_harga_akhir' => 34500000,
+            'file_kwitansi_belanja' => $disguisedZip,
+        ])
+        ->assertRedirect(route('paket.index'))
+        ->assertSessionHasErrors([
+            'file_kwitansi_belanja' => 'File kwitansi belanja harus berupa dokumen PDF atau gambar.',
         ]);
 
     $this->actingAs($ppbj)
@@ -138,9 +154,10 @@ it('verifies PKT-01-TP, PKT-06-TP, and PKT-07-TV belanja langsung workflow and m
             'file_kwitansi_belanja' => UploadedFile::fake()->create('bukti_kwitansi.txt', 50, 'text/plain'),
         ])
         ->assertOk()
-        ->assertSee('File kwitansi belanja harus berupa dokumen PDF atau gambar')
+        ->assertSee('File kwitansi belanja harus berupa dokumen PDF atau gambar.')
         ->assertSee('id="modal-belanja-langsung"', false)
-        ->assertSee('data-show="1"', false);
+        ->assertSee('data-show="1"', false)
+        ->assertSee('role="alert"', false);
 
     // PKT-06-TP: unggah kwitansi PDF sah mengubah status ke belanja_langsung_selesai dan mencatat pelaksana.
     $pdfKwitansi = UploadedFile::fake()->create('kwitansi_pembelian.pdf', 150, 'application/pdf');

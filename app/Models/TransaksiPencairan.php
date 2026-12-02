@@ -116,12 +116,70 @@ class TransaksiPencairan extends Model
                     PengadaanRoutingService::deactivateForPaket($paket->nomor_paket);
 
                     if ($paket->permohonan) {
-                        $paket->permohonan->status_permohonan = 'selesai';
+                        $paket->permohonan->status_permohonan = PermohonanPengadaan::STATUS_SELESAI;
                         $paket->permohonan->save();
+
+                        // merambatkan status selesai ke berkas induk pemecahan apabila seluruh berkas saudara pecahannya sudah selesai.
+                        self::sinkronkanSelesaiKeIndukSplit($paket->permohonan, (int) ($cair->id_user ?: 1));
                     }
                 }
             }
         });
+    }
+
+    /**
+     * Menelusuri rantai berkas induk pemecahan dan menandai induk sebagai `dipecah_selesai` bila seluruh pecahannya telah lunas.
+     *
+     * @param  PermohonanPengadaan  $anakSelesai  Berkas pecahan yang baru saja selesai dicairkan.
+     * @param  int  $actorId  ID petugas Keuangan pelaksana pencairan.
+     * @return void Tidak mengembalikan nilai.
+     *
+     * Contoh pemanggilan:
+     * `self::sinkronkanSelesaiKeIndukSplit($permohonan, $userId);`
+     */
+    private static function sinkronkanSelesaiKeIndukSplit(PermohonanPengadaan $anakSelesai, int $actorId): void
+    {
+        $current = $anakSelesai;
+        $visited = [];
+
+        while (! empty($current->nomor_surat_induk_split) && ! in_array($current->nomor_surat_induk_split, $visited, true)) {
+            $visited[] = $current->nomor_surat_induk_split;
+            $induk = PermohonanPengadaan::with('anakSplit')->find($current->nomor_surat_induk_split);
+            if (! $induk || $induk->anakSplit->isEmpty()) {
+                break;
+            }
+
+            $semuaAnakSelesai = $induk->anakSplit->every(function (PermohonanPengadaan $saudara): bool {
+                return in_array(strtolower((string) $saudara->status_permohonan), [
+                    PermohonanPengadaan::STATUS_SELESAI,
+                    PermohonanPengadaan::STATUS_DIPECAH_SELESAI,
+                    'sp2d_lunas',
+                    'cair',
+                ], true);
+            });
+
+            if (! $semuaAnakSelesai) {
+                break;
+            }
+
+            if ($induk->status_permohonan !== PermohonanPengadaan::STATUS_DIPECAH_SELESAI) {
+                $statusLama = $induk->status_permohonan;
+                $induk->status_permohonan = PermohonanPengadaan::STATUS_DIPECAH_SELESAI;
+                $induk->save();
+
+                AuditLog::catat(
+                    $actorId,
+                    'INDUK_SPLIT_SELESAI_PENUH',
+                    'permohonan_pengadaan',
+                    $induk->nomor_surat,
+                    $statusLama,
+                    PermohonanPengadaan::STATUS_DIPECAH_SELESAI,
+                    "Seluruh berkas pecahan dari {$induk->nomor_surat} telah selesai dicairkan."
+                );
+            }
+
+            $current = $induk;
+        }
     }
 
     /**

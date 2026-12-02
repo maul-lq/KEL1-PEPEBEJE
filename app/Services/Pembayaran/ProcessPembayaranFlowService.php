@@ -305,7 +305,8 @@ class ProcessPembayaranFlowService
         }
 
         $memo->status_memo = $validated['status_memo'];
-        $memo->catatan_memo = $validated['catatan_memo'];
+        // mengosongkan catatan bila penyetuju memo tidak mengisi kolom catatan opsional agar tidak memicu indeks tak terdefinisi.
+        $memo->catatan_memo = $validated['catatan_memo'] ?? null;
         if ($request->filled('nomor_memo')) {
             $memo->nomor_memo = $validated['nomor_memo'];
         } elseif ($validated['status_memo'] === 'disetujui' && empty($memo->nomor_memo)) {

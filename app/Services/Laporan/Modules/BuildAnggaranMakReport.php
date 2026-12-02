@@ -57,14 +57,18 @@ final class BuildAnggaranMakReport
         $paguTeralokasi = max(0, $totalPaguDipa - $totalSisaMak);
         $lockedCount = $makList->where('is_locked', true)->count();
         $activeCount = $makList->where('is_locked', false)->count();
-        $menungguMak = PermohonanPengadaan::whereIn('status_permohonan', [
-            'diajukan',
-            PermohonanPengadaan::STATUS_REVIU_PARALEL,
-            'pending_anggaran',
-            PermohonanPengadaan::STATUS_CEK_MAK_PERENCANAAN,
-        ])->where(function (Builder $q) {
-            $q->whereNull('kode_mak')->orWhere('kode_mak', '');
-        })->count();
+        $menungguMak = PermohonanPengadaan::withoutArchived()
+            ->where('estimasi_total_pagu', '>', 0)
+            ->whereIn('status_permohonan', [
+                'diajukan',
+                PermohonanPengadaan::STATUS_REVIU_PARALEL,
+                'pending_anggaran',
+                PermohonanPengadaan::STATUS_CEK_MAK_PERENCANAAN,
+            ])->where(function (Builder $q) {
+                $q->whereNull('kode_mak')
+                    ->orWhere('kode_mak', '')
+                    ->orWhere('status_anggaran', '!=', 'tersedia');
+            })->count();
 
         $rows = [];
         $csvRows = [];

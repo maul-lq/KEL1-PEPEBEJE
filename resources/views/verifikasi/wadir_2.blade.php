@@ -47,7 +47,7 @@
         <div class="flex items-center gap-2">
             <span class="inline-flex items-center gap-1.5 rounded-full bg-indigo-50 border border-indigo-200/80 px-3.5 py-1 text-xs font-bold text-indigo-800">
                 <span class="size-2 rounded-full bg-indigo-600 animate-pulse"></span>
-                Wakil Direktur II (Otoritas Eksekutif)
+                {{ Auth::user()?->roleEntity?->label ?? 'Wakil Direktur II' }}
             </span>
         </div>
     </div>
@@ -63,12 +63,12 @@
                      color="navy" />
 
         <x-stat-card title="Telah Disetujui"
-                     :value="\App\Models\VerifikasiParalel::where('role_verifikator', 'wadir_2')->where('status_keputusan', 'disetujui')->count()"
+                     :value="\App\Models\VerifikasiParalel::where('role_verifikator', 'wadir_2')->where('status_keputusan', 'disetujui')->whereHas('permohonan', fn ($q) => $q->withoutArchived())->count()"
                      subtitle="Diteruskan ke Unit Pengadaan"
                      color="emerald" />
 
         <x-stat-card title="Ditolak / Diminta Revisi"
-                     :value="\App\Models\VerifikasiParalel::where('role_verifikator', 'wadir_2')->whereIn('status_keputusan', ['ditolak', 'revisi'])->count()"
+                     :value="\App\Models\VerifikasiParalel::where('role_verifikator', 'wadir_2')->whereIn('status_keputusan', ['ditolak', 'revisi'])->whereHas('permohonan', fn ($q) => $q->withoutArchived())->count()"
                      subtitle="Dikembalikan ke unit"
                      color="rose" />
     </div>

@@ -42,8 +42,8 @@ class QueryVerifikasiQueuesService
      */
     public function bidang2Queue(Request $request): Collection
     {
-        $query = PermohonanPengadaan::with(['unit', 'user', 'verifikasiParalel', 'paketPengadaan.penerimaanBarang.fotoDokumentasi'])
-            ->where('status_permohonan', '!=', 'digantikan_oleh_revisi'); // kecualikan surat lama yang telah digantikan revisi agar daftar pemantauan bebas duplikat.
+        $query = PermohonanPengadaan::with(['unit', 'user', 'indukSplit', 'verifikasiParalel', 'paketPengadaan.penerimaanBarang.fotoDokumentasi'])
+            ->withoutArchived(); // kecualikan arsip revisi maupun berkas induk yang telah dipecah agar daftar pemantauan bebas duplikat.
 
         if ($request->filled('keyword')) {
             $keyword = trim((string) $request->keyword);
@@ -75,12 +75,18 @@ class QueryVerifikasiQueuesService
      */
     public function wadir2Queue(): Collection
     {
-        // hanya memuat usulan yang sudah selesai diperiksa Bagian Perencanaan agar verifikasi paralel Wadir 2 dan PPK berjalan berurutan pasca-MAK.
-        return PermohonanPengadaan::with(['unit', 'user', 'ppkAwal', 'verifikasiParalel'])
+        // hanya memuat usulan aktif berpagu > 0 yang sudah selesai ditetapkan pos anggarannya oleh Perencanaan agar berkas pecahan mentah tidak bocor lebih awal.
+        return PermohonanPengadaan::with(['unit', 'user', 'ppkAwal', 'indukSplit', 'verifikasiParalel'])
+            ->withoutArchived()
+            ->where('estimasi_total_pagu', '>', 0)
             ->whereIn('status_permohonan', [
                 PermohonanPengadaan::STATUS_MENUNGGU_ACC_WADIR_PPK,
                 PermohonanPengadaan::STATUS_REVIU_PARALEL,
             ])
+            ->where(function ($q) {
+                $q->where('status_anggaran', 'tersedia')
+                    ->orWhereHas('alokasiMak');
+            })
             ->latest('tanggal_pengajuan')
             ->get();
     }
@@ -96,7 +102,9 @@ class QueryVerifikasiQueuesService
      */
     public function ppkAwalQueue(User $user): Collection
     {
-        return PermohonanPengadaan::with(['unit', 'user', 'ppkAwal', 'verifikasiParalel'])
+        return PermohonanPengadaan::with(['unit', 'user', 'ppkAwal', 'indukSplit', 'verifikasiParalel'])
+            ->withoutArchived()
+            ->where('estimasi_total_pagu', '>', 0)
             ->where('id_user_ppk_awal', $user->id_user)
             ->whereIn('status_permohonan', [
                 PermohonanPengadaan::STATUS_MENUNGGU_ACC_WADIR_PPK,
@@ -116,8 +124,10 @@ class QueryVerifikasiQueuesService
      */
     public function perencanaanViewData(): array
     {
-        // pisahkan antrean usulan yang belum memperoleh alokasi MAK atau kembali untuk pemeriksaan anggaran pasca-revisi/ditahan.
-        $permohonanAntrean = PermohonanPengadaan::with(['unit', 'user', 'ppkAwal', 'verifikasiParalel.user', 'anggaranMak'])
+        // memuat usulan baru, revisi, ditahan, maupun berkas pecahan (cek_mak_perencanaan) yang menunggu penetapan pos anggaran, PPK, dan memo.
+        $permohonanAntrean = PermohonanPengadaan::with(['unit', 'user', 'ppkAwal', 'indukSplit', 'verifikasiParalel.user', 'anggaranMak'])
+            ->withoutArchived()
+            ->where('estimasi_total_pagu', '>', 0)
             ->where(function ($q) {
                 $q->whereIn('status_permohonan', [
                     PermohonanPengadaan::STATUS_DIAJUKAN,
@@ -128,19 +138,28 @@ class QueryVerifikasiQueuesService
                     'hold',
                 ])->orWhere(function ($legacy) {
                     $legacy->where('status_permohonan', PermohonanPengadaan::STATUS_REVIU_PARALEL)
-                        ->where(fn ($noMak) => $noMak->whereNull('kode_mak')->orWhere('kode_mak', ''));
+                        ->where(fn ($belum) => $belum->whereNull('kode_mak')
+                            ->orWhere('kode_mak', '')
+                            ->orWhere('status_anggaran', '!=', 'tersedia'));
                 });
             })
             ->latest('tanggal_pengajuan')
             ->get();
 
-        // pisahkan usulan yang sudah memiliki kode MAK untuk keperluan audit/monitoring.
-        $permohonanSudahMak = PermohonanPengadaan::with(['unit', 'user', 'anggaranMak', 'ppkAwal', 'verifikasiParalel.user'])
+        // hanya menampilkan berkas aktif yang penetapan pos anggaran dan PPK-nya sudah disahkan (status_anggaran = tersedia).
+        $permohonanSudahMak = PermohonanPengadaan::with(['unit', 'user', 'anggaranMak', 'ppkAwal', 'indukSplit', 'verifikasiParalel.user'])
+            ->withoutArchived()
             ->whereNotNull('kode_mak')
             ->where('kode_mak', '!=', '')
+            ->where('status_anggaran', 'tersedia')
             ->whereNotIn('status_permohonan', [
                 PermohonanPengadaan::STATUS_DITOLAK,
-                'digantikan_oleh_revisi',
+                PermohonanPengadaan::STATUS_DIAJUKAN,
+                'draft',
+                PermohonanPengadaan::STATUS_MENUNGGU_BIDANG_2,
+                PermohonanPengadaan::STATUS_CEK_MAK_PERENCANAAN,
+                PermohonanPengadaan::STATUS_PENDING_ANGGARAN,
+                'hold',
             ])
             ->latest('updated_at')
             ->get();

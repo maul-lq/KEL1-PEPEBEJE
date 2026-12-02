@@ -96,6 +96,25 @@ class PermohonanPengadaan extends Model
 
     const STATUS_SELESAI = 'selesai';
 
+    const STATUS_DIPECAH_MAK = 'dipecah_mak';
+
+    const STATUS_DIPECAH_PPBJ = 'dipecah_ppbj';
+
+    const STATUS_DIPECAH_SELESAI = 'dipecah_selesai';
+
+    /**
+     * Daftar status arsip (revisi lama maupun berkas induk yang telah dibagi habis ke berkas pecahan)
+     * agar disembunyikan dari daftar aktif, hitungan KPI dashboard, dan tabel laporan.
+     *
+     * @var array<int, string>
+     */
+    const ARCHIVED_STATUSES = [
+        'digantikan_oleh_revisi',
+        self::STATUS_DIPECAH_MAK,
+        self::STATUS_DIPECAH_PPBJ,
+        self::STATUS_DIPECAH_SELESAI,
+    ];
+
     /**
      * Kolom-kolom yang dapat diisi melalui mass assignment.
      *
@@ -327,10 +346,44 @@ class PermohonanPengadaan extends Model
      * mengecek apakah permohonan ini berasal dari pemecahan surat induk (split MAK atau split jenis).
      *
      * @return bool mengembalikan true jika `nomor_surat_induk_split` terisi.
+     *
+     * Contoh pemanggilan:
+     * `if ($permohonan->isSplit()) { ... }`
      */
     public function isSplit(): bool
     {
         return ! empty($this->nomor_surat_induk_split);
+    }
+
+    /**
+     * mengecek apakah berkas ini merupakan berkas induk yang sudah diarsipkan karena seluruh pagunya dipecah ke berkas anak.
+     *
+     * @return bool mengembalikan true bila status berada pada status arsip pemecahan.
+     *
+     * Contoh pemanggilan:
+     * `if ($permohonan->isArchivedSplitParent()) { ... }`
+     */
+    public function isArchivedSplitParent(): bool
+    {
+        return in_array((string) $this->status_permohonan, [
+            self::STATUS_DIPECAH_MAK,
+            self::STATUS_DIPECAH_PPBJ,
+            self::STATUS_DIPECAH_SELESAI,
+        ], true);
+    }
+
+    /**
+     * menyaring baris arsip revisi maupun berkas induk terpecah dari daftar aktif, dashboard, dan laporan agar tidak terhitung ganda.
+     *
+     * @param  Builder  $query  Query builder PermohonanPengadaan.
+     * @return Builder Query builder yang hanya menyertakan usulan aktif.
+     *
+     * Contoh pemanggilan:
+     * `PermohonanPengadaan::withoutArchived()->get();`
+     */
+    public function scopeWithoutArchived(Builder $query): Builder
+    {
+        return $query->whereNotIn('status_permohonan', self::ARCHIVED_STATUSES);
     }
 
     /**

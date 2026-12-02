@@ -236,8 +236,8 @@
         <!-- 10.B. PPK: Persetujuan Dokumen Pengadaan -->
         @if($u->hasPermission('reviu.ppk'))
             @php
+                // menyertakan seluruh jalur paket termasuk Belanja Langsung <= 50 juta agar sinkron dengan antrean /reviu-pengadaan/ppk.
                 $ppkPaketCount = \App\Models\PaketPengadaan::where('id_user_ppk', $u->id_user)
-                    ->where('jalur_routing', '!=', \App\Models\PaketPengadaan::ROUTING_LANGSUNG)
                     ->where('status_paket', \App\Models\PaketPengadaan::STATUS_MENUNGGU_APPROVAL_PPK)
                     ->count();
                 $aPPKDokumen = request()->routeIs('ppk.persetujuan-dokumen*');

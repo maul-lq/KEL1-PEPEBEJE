@@ -16,8 +16,8 @@
   Nilai kembali: Blok HTML kartu antrean usulan siap pemaketan bila pengguna berizin.
   Contoh pemanggilan: `@include('paket.partials.index-ready-permohonan')`
 --}}
-    {{-- membatasi antrean usulan siap pemaketan hanya untuk operator pembuat dan pemantau paket agar fokus tugas tetap terjaga. --}}
-    @if(Auth::user() && Auth::user()->hasAnyPermission(['paket.create', 'paket.view_all']))
+    {{-- membuka daftar usulan siap pemaketan bagi pembuat paket, pemantau, maupun pemegang hak pecah jenis pengadaan. --}}
+    @if(Auth::user() && Auth::user()->hasAnyPermission(['paket.create', 'paket.view_all', 'permohonan.split_jenis']))
         <div class="rounded-2xl bg-white shadow-sm border border-slate-200/80 overflow-hidden">
             <div class="px-6 py-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-gradient-to-r from-blue-50/50 via-white to-slate-50/50">
                 <div>
@@ -76,6 +76,20 @@
                                         <span class="font-bold text-slate-800 block text-xs line-clamp-2">
                                             {{ $p->perihal ?? $p->judul_pengadaan }}
                                         </span>
+                                        @if($p->isSplit() || !empty($p->jenis_pengadaan_split))
+                                            <div class="flex flex-wrap items-center gap-1 mt-1">
+                                                @if($p->isSplit())
+                                                    <span class="rounded bg-indigo-50 text-indigo-800 border border-indigo-200 px-1.5 py-0.5 text-[10px] font-bold">
+                                                        Pecahan {{ $p->nomor_surat_induk_split }}
+                                                    </span>
+                                                @endif
+                                                @if(!empty($p->jenis_pengadaan_split))
+                                                    <span class="rounded bg-sky-50 text-sky-800 border border-sky-200 px-1.5 py-0.5 text-[10px] font-bold">
+                                                        {{ ucwords(str_replace('_', ' ', $p->jenis_pengadaan_split)) }}
+                                                    </span>
+                                                @endif
+                                            </div>
+                                        @endif
                                         @if($p->tujuan_pengadaan_ringkas)
                                             <span class="text-[11px] text-slate-400 block mt-0.5 line-clamp-1">
                                                 {{ $p->tujuan_pengadaan_ringkas }}
@@ -164,13 +178,24 @@
                                     </td>
 
                                     <td class="px-5 py-4 text-center">
-                                        <a
-                                            href="{{ route('paket.create', ['selected' => $p->nomor_surat]) }}"
-                                            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#0969da] text-xs font-bold text-white hover:bg-blue-700 shadow-sm transition whitespace-nowrap"
-                                        >
-                                            <span>Buat Paket Pengadaan</span>
-                                            <svg class="size-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
-                                        </a>
+                                        @if(Auth::user()->hasPermission('paket.create'))
+                                            <a
+                                                href="{{ route('paket.create', ['selected' => $p->nomor_surat]) }}"
+                                                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#0969da] text-xs font-bold text-white hover:bg-blue-700 shadow-sm transition whitespace-nowrap"
+                                            >
+                                                <span>Buat Paket Pengadaan</span>
+                                                <svg class="size-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M14 5l7 7m0 0l-7 7m7-7H3"/></svg>
+                                            </a>
+                                        @elseif(Auth::user()->hasPermission('permohonan.split_jenis'))
+                                            <a
+                                                href="{{ route('paket.split-jenis.create') }}"
+                                                class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs font-bold text-[#213153] hover:bg-slate-50 transition whitespace-nowrap"
+                                            >
+                                                <span>Pecah Jenis</span>
+                                            </a>
+                                        @else
+                                            <span class="text-[11px] text-slate-400">Hanya Baca</span>
+                                        @endif
                                     </td>
                                 </tr>
                             @endforeach

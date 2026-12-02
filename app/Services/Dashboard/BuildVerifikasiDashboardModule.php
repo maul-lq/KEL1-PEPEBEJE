@@ -80,21 +80,22 @@ class BuildVerifikasiDashboardModule
 
         $data['active_modules'][] = 'verifikasi_bidang2';
         $data['stats'] = array_merge($data['stats'], [
-            'menunggu_telaah' => PermohonanPengadaan::whereIn('status_permohonan', [
+            'menunggu_telaah' => PermohonanPengadaan::withoutArchived()->whereIn('status_permohonan', [
                 'diajukan',
                 PermohonanPengadaan::STATUS_MENUNGGU_BIDANG_2,
                 PermohonanPengadaan::STATUS_CEK_MAK_PERENCANAAN,
             ])->count(),
-            'reviu_paralel' => PermohonanPengadaan::whereIn('status_permohonan', [
+            'reviu_paralel' => PermohonanPengadaan::withoutArchived()->whereIn('status_permohonan', [
                 PermohonanPengadaan::STATUS_CEK_MAK_PERENCANAAN,
                 PermohonanPengadaan::STATUS_MENUNGGU_ACC_WADIR_PPK,
                 PermohonanPengadaan::STATUS_REVIU_PARALEL,
             ])->count(),
-            'bidang2_disetujui' => PermohonanPengadaan::whereIn('status_permohonan', ['disetujui', 'diproses_ppbj', 'selesai'])->count(),
-            'total_berkas' => PermohonanPengadaan::where('status_permohonan', '!=', 'digantikan_oleh_revisi')->count(),
+            'bidang2_disetujui' => PermohonanPengadaan::withoutArchived()->whereIn('status_permohonan', ['disetujui', 'diproses_ppbj', 'selesai'])->count(),
+            'total_berkas' => PermohonanPengadaan::withoutArchived()->count(),
         ]);
 
         $data['antrean_telaah'] = PermohonanPengadaan::with(['unit', 'user'])
+            ->withoutArchived()
             ->whereIn('status_permohonan', [
                 'diajukan',
                 PermohonanPengadaan::STATUS_MENUNGGU_BIDANG_2,
@@ -105,7 +106,7 @@ class BuildVerifikasiDashboardModule
             ->get();
 
         $data['bidang2_recent'] = PermohonanPengadaan::with(['unit', 'user'])
-            ->where('status_permohonan', '!=', 'digantikan_oleh_revisi')
+            ->withoutArchived()
             ->latest('updated_at')
             ->take(10)
             ->get();
@@ -132,14 +133,16 @@ class BuildVerifikasiDashboardModule
         $data['active_modules'][] = 'perencanaan';
         $canAlokasiPerencanaan = $user->hasAnyPermission(['anggaran.mak_alokasi', 'permohonan.split_mak']);
 
-        $antreanMakBase = PermohonanPengadaan::whereIn('status_permohonan', [
-            PermohonanPengadaan::STATUS_DIAJUKAN,
-            PermohonanPengadaan::STATUS_MENUNGGU_BIDANG_2,
-            PermohonanPengadaan::STATUS_CEK_MAK_PERENCANAAN,
-            PermohonanPengadaan::STATUS_MENUNGGU_ACC_WADIR_PPK,
-            PermohonanPengadaan::STATUS_REVIU_PARALEL,
-            'pending_anggaran',
-        ])
+        $antreanMakBase = PermohonanPengadaan::withoutArchived()
+            ->where('estimasi_total_pagu', '>', 0)
+            ->whereIn('status_permohonan', [
+                PermohonanPengadaan::STATUS_DIAJUKAN,
+                PermohonanPengadaan::STATUS_MENUNGGU_BIDANG_2,
+                PermohonanPengadaan::STATUS_CEK_MAK_PERENCANAAN,
+                PermohonanPengadaan::STATUS_MENUNGGU_ACC_WADIR_PPK,
+                PermohonanPengadaan::STATUS_REVIU_PARALEL,
+                'pending_anggaran',
+            ])
             ->where(function ($q) {
                 $q->whereIn('status_permohonan', [
                     PermohonanPengadaan::STATUS_DIAJUKAN,
@@ -197,13 +200,20 @@ class BuildVerifikasiDashboardModule
         }
 
         $data['active_modules'][] = 'verifikasi_wadir2';
-        $wadirAntreanQuery = PermohonanPengadaan::whereIn('status_permohonan', [
-            PermohonanPengadaan::STATUS_MENUNGGU_ACC_WADIR_PPK,
-            PermohonanPengadaan::STATUS_REVIU_PARALEL,
-        ])->whereDoesntHave('verifikasiParalel', function ($q) {
-            $q->where('role_verifikator', VerifikasiParalel::ROLE_WADIR_2)
-                ->where('status_keputusan', 'disetujui');
-        });
+        $wadirAntreanQuery = PermohonanPengadaan::withoutArchived()
+            ->where('estimasi_total_pagu', '>', 0)
+            ->whereIn('status_permohonan', [
+                PermohonanPengadaan::STATUS_MENUNGGU_ACC_WADIR_PPK,
+                PermohonanPengadaan::STATUS_REVIU_PARALEL,
+            ])
+            ->where(function ($q) {
+                $q->where('status_anggaran', 'tersedia')
+                    ->orWhereHas('alokasiMak');
+            })
+            ->whereDoesntHave('verifikasiParalel', function ($q) {
+                $q->where('role_verifikator', VerifikasiParalel::ROLE_WADIR_2)
+                    ->where('status_keputusan', 'disetujui');
+            });
 
         $wadirMemoQuery = MemoBayar::where('role_approver', 'wadir_2')
             ->whereIn('status_memo', ['diajukan', 'menunggu'])
@@ -218,14 +228,14 @@ class BuildVerifikasiDashboardModule
             'memo_bayar_pending' => $user->hasPermission('pembayaran.memo_wadir2')
                 ? (clone $wadirMemoQuery)->count()
                 : 0,
-            'total_disetujui' => PermohonanPengadaan::where(function ($q) {
+            'total_disetujui' => PermohonanPengadaan::withoutArchived()->where(function ($q) {
                 $q->whereIn('status_permohonan', ['disetujui', 'diproses_ppbj', 'selesai'])
                     ->orWhereHas('verifikasiParalel', function ($vq) {
                         $vq->where('role_verifikator', VerifikasiParalel::ROLE_WADIR_2)
                             ->where('status_keputusan', 'disetujui');
                     });
             })->count(),
-            'total_ditolak' => PermohonanPengadaan::whereIn('status_permohonan', ['ditolak', 'perlu_revisi', 'revisi'])->count(),
+            'total_ditolak' => PermohonanPengadaan::withoutArchived()->whereIn('status_permohonan', ['ditolak', 'perlu_revisi', 'revisi'])->count(),
         ]);
 
         $data['antrean_disposisi'] = $user->hasAnyPermission(['verifikasi.wadir_2_view', 'verifikasi.wadir_2_decide'])
@@ -268,7 +278,7 @@ class BuildVerifikasiDashboardModule
             ->values();
 
         if ($wadirRecent->isEmpty()) {
-            $wadirRecent = PermohonanPengadaan::where('status_permohonan', '!=', 'digantikan_oleh_revisi')
+            $wadirRecent = PermohonanPengadaan::withoutArchived()
                 ->latest('updated_at')
                 ->take(10)
                 ->get()

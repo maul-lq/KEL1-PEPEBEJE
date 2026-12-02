@@ -105,7 +105,7 @@ class DokumenUploadRule implements ValidationRule
 
             if (! in_array($extension, $this->allowedExtensions, true)) {
                 $allowed = strtoupper(implode(', ', $this->allowedExtensions));
-                $fail("Format berkas {$attribute} tidak diizinkan. Sistem hanya menerima format [{$allowed}] (NFR Kompatibilitas Dokumen).");
+                $fail("Format berkas {$attribute} tidak diizinkan. Sistem hanya menerima format [{$allowed}].");
 
                 return;
             }

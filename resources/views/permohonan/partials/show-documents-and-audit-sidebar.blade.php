@@ -217,13 +217,16 @@
 
                         @if($permohonan->anakSplit && $permohonan->anakSplit->isNotEmpty())
                             <div class="mt-2.5 font-bold text-slate-700">Berkas Pecahan:</div>
-                            <ul class="list-disc pl-4 space-y-1 text-slate-600 mt-1">
+                            <ul class="space-y-1.5 text-slate-600 mt-1.5">
                                 @foreach($permohonan->anakSplit as $anak)
-                                    <li>
-                                        <a href="{{ route('permohonan.show', $anak->nomor_surat) }}" class="font-mono text-[#0969da] hover:underline font-bold">
-                                            {{ $anak->nomor_surat }}
-                                        </a>
-                                        ({{ $anak->perihal ?? $anak->judul_pengadaan }})
+                                    <li class="flex flex-wrap items-center justify-between gap-1.5 rounded-lg bg-slate-50 border border-slate-200/70 px-2.5 py-1.5">
+                                        <div>
+                                            <a href="{{ route('permohonan.show', $anak->nomor_surat) }}" class="font-mono text-[#0969da] hover:underline font-bold">
+                                                {{ $anak->nomor_surat }}
+                                            </a>
+                                            <span class="block text-[11px] text-slate-600">{{ $anak->perihal ?? $anak->judul_pengadaan }}</span>
+                                        </div>
+                                        <x-status-badge :status="$anak->status_permohonan" size="xs" />
                                     </li>
                                 @endforeach
                             </ul>

@@ -88,12 +88,36 @@ class ManagePaketWorkflowActionsService
             'jadwal_pengiriman' => ['nullable', 'date'],
             'file_kwitansi_belanja' => [
                 'nullable',
-                // menyampaikan pesan Bahasa Indonesia yang lugas saat berkas kwitansi berformat di luar PDF/gambar sebelum memeriksa batas ukuran 10 MB.
+                // menyampaikan pesan Bahasa Indonesia yang lugas saat berkas kwitansi berformat atau ber-MIME di luar PDF/gambar sebelum memeriksa batas ukuran 10 MB.
                 function (string $attribute, mixed $value, Closure $fail): void {
                     if ($value instanceof UploadedFile) {
+                        if (! $value->isValid()) {
+                            $fail('File kwitansi belanja harus berupa dokumen PDF atau gambar.');
+
+                            return;
+                        }
+
                         $ext = strtolower($value->getClientOriginalExtension());
-                        if (! in_array($ext, ['pdf', 'jpg', 'jpeg', 'png'], true)) {
-                            $fail('File kwitansi belanja harus berupa dokumen PDF atau gambar (PDF, JPG, JPEG, PNG).');
+                        $mime = strtolower((string) $value->getMimeType());
+                        $allowedMimes = [
+                            'application/pdf',
+                            'image/jpeg',
+                            'image/png',
+                            'image/jpg',
+                            'application/x-empty',
+                            'inode/x-empty',
+                            'application/octet-stream',
+                        ];
+
+                        $realPath = $value->getRealPath();
+                        $headerBytes = ($realPath && is_readable($realPath)) ? (string) file_get_contents($realPath, false, null, 0, 4) : '';
+
+                        if (
+                            ! in_array($ext, ['pdf', 'jpg', 'jpeg', 'png'], true)
+                            || ($mime !== '' && ! in_array($mime, $allowedMimes, true))
+                            || str_starts_with($headerBytes, "PK\x03\x04")
+                        ) {
+                            $fail('File kwitansi belanja harus berupa dokumen PDF atau gambar.');
 
                             return;
                         }

@@ -49,7 +49,7 @@ final class BuildVerifikasiUsulanReport
         $search = $filters['q'];
 
         $items = PermohonanPengadaan::with('unit')
-            ->where('status_permohonan', '!=', 'digantikan_oleh_revisi')
+            ->withoutArchived()
             ->when($tahun, fn (Builder $q) => $q->whereYear('tanggal_pengajuan', $tahun))
             ->when($bulan, fn (Builder $q) => $q->whereMonth('tanggal_pengajuan', $bulan))
             ->when($kodeUnit !== '', fn (Builder $q) => $q->where('kode_unit', $kodeUnit))

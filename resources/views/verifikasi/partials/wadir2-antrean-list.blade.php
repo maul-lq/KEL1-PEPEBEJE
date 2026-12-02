@@ -42,9 +42,14 @@
                     <!-- Card Header -->
                     <div class="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-100">
                         <div>
-                            <div class="flex items-center gap-2">
+                            <div class="flex flex-wrap items-center gap-2">
                                 <span class="font-mono text-sm font-bold text-[#0969da]">{{ $p->nomor_surat }}</span>
                                 <x-status-badge :status="$p->status_permohonan ?? $p->status" size="sm" />
+                                @if($p->isSplit())
+                                    <span class="rounded-full bg-indigo-50 text-indigo-800 border border-indigo-200 px-2 py-0.5 text-[10px] font-bold">
+                                        Berkas Pecahan dari {{ $p->nomor_surat_induk_split }}
+                                    </span>
+                                @endif
                             </div>
                             <div class="text-xs text-slate-500 mt-0.5">
                                 Unit Pengusul: <strong class="text-slate-800">{{ $p->unit->nama_unit ?? $p->kode_unit }}</strong> ({{ $p->kode_unit }})
@@ -110,6 +115,14 @@
                             <p class="text-slate-600 leading-relaxed">
                                 @if($p->kode_mak)
                                     Pos Anggaran: <strong class="font-mono text-[#0969da]">{{ $p->kode_mak }}</strong> ({{ $p->anggaranMak->uraian_mak ?? 'Anggaran PNJ' }})
+                                    @if(!empty($p->nomor_memo_ketersediaan_mak))
+                                        <span class="block text-[11px] text-slate-600 mt-0.5">
+                                            Memo: <strong class="font-mono text-slate-800">{{ $p->nomor_memo_ketersediaan_mak }}</strong>
+                                            @if(!empty($p->file_memo_ketersediaan_mak))
+                                                &bull; <a href="{{ asset('storage/' . $p->file_memo_ketersediaan_mak) }}" target="_blank" class="font-bold text-[#0969da] hover:underline">Lihat Berkas Memo</a>
+                                            @endif
+                                        </span>
+                                    @endif
                                 @else
                                     Pos anggaran sedang ditinjau Bagian Perencanaan.
                                 @endif

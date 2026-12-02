@@ -37,29 +37,29 @@ final class SyncParalelApprovalPermohonan
      */
     public function syncAll(): void
     {
+        // membatasi kandidat hanya pada berkas aktif berpagu > 0 di tahap persetujuan awal agar arsip terpecah atau berkas revisi tidak hidup kembali.
         $kandidat = PermohonanPengadaan::with(['verifikasiParalel'])
-            ->whereNotIn('status_permohonan', [
-                PermohonanPengadaan::STATUS_DISETUJUI,
-                PermohonanPengadaan::STATUS_DIPROSES_PPBJ,
-                PermohonanPengadaan::STATUS_DITOLAK,
-                PermohonanPengadaan::STATUS_SELESAI,
-                'digantikan_oleh_revisi',
+            ->withoutArchived()
+            ->whereIn('status_permohonan', [
+                PermohonanPengadaan::STATUS_MENUNGGU_ACC_WADIR_PPK,
+                PermohonanPengadaan::STATUS_REVIU_PARALEL,
             ])
+            ->where('estimasi_total_pagu', '>', 0)
             ->whereNotNull('kode_mak')
+            ->where('kode_mak', '!=', '')
             ->get();
 
         foreach ($kandidat as $p) {
             $perencanaanAcc = $p->verifikasiParalel
                 ->where('role_verifikator', VerifikasiParalel::ROLE_PERENCANAAN)
                 ->where('status_keputusan', 'disetujui')
-                ->isNotEmpty() || ! empty($p->kode_mak);
+                ->isNotEmpty() || $p->status_anggaran === 'tersedia';
 
             $wadirAcc = $p->verifikasiParalel
                 ->where('role_verifikator', VerifikasiParalel::ROLE_WADIR_2)
                 ->where('status_keputusan', 'disetujui')
                 ->isNotEmpty();
 
-            // evaluasi kelulusan paralel (AND-join): Perencanaan (MAK) + Wadir 2 (ACC) + PPK (ACC) wajib terpenuhi bersama.
             $ppkAcc = $p->verifikasiParalel
                 ->where('role_verifikator', VerifikasiParalel::ROLE_PPK)
                 ->where('status_keputusan', 'disetujui')

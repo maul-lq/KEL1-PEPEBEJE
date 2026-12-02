@@ -105,13 +105,17 @@
                                 </td>
 
                                 <td class="px-5 py-4">
-                                    <code class="text-[10px] bg-slate-100 text-slate-700 px-1.5 py-0.5 rounded font-mono">
-                                        {{ substr($b->ttd_digital_bast ?? md5($b->nomor_bast), 0, 16) }}...
-                                    </code>
+                                    @if(!empty($b->ttd_digital_bast))
+                                        <code class="text-[10px] bg-slate-100 text-slate-700 px-1.5 py-0.5 rounded font-mono">
+                                            {{ substr($b->ttd_digital_bast, 0, 16) }}...
+                                        </code>
+                                    @else
+                                        <span class="text-[11px] text-amber-700 font-semibold">Menunggu Pengesahan</span>
+                                    @endif
                                 </td>
 
                                 <td class="px-5 py-4 text-center">
-                                    @if(Auth::user()?->hasPermission('dokumen.unduh_pdf'))
+                                    @if(Auth::user()?->hasPermission('dokumen.unduh_pdf') && !empty($b->ttd_digital_bast))
                                         <a
                                             href="{{ route('dokumen.pdf', ['jenis' => 'bast', 'id' => $b->nomor_bast]) }}"
                                             target="_blank"
