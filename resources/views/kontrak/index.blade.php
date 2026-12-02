@@ -54,7 +54,7 @@
 
     $requestedTab = request('tab');
     if (! $requestedTab) {
-        if ((old('kode_paket') || old('nomor_kontrak_spk')) && $canTabSpk) {
+        if ((old('from_tab_spk') || old('kode_paket') || old('nomor_kontrak_spk') || $errors->has('file_spk')) && $canTabSpk) {
             $requestedTab = 'spk';
         } elseif (old('nomor_paket') && ($canReviuPp || $canReviuPpk)) {
             $requestedTab = 'reviu';

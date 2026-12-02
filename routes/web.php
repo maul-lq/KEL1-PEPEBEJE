@@ -210,6 +210,10 @@ Route::middleware(['auth', 'prevent.back'])->group(function () {
     Route::post('/penerimaan-barang', [PenerimaanBarangController::class, 'storePenerimaan'])
         ->name('penerimaan.store')
         ->middleware('role:penerimaan.bast_create');
+    Route::post('/penerimaan-barang/{id}/terima', [PenerimaanBarangController::class, 'resolveTidakSesuaiWeb'])
+        ->name('penerimaan.resolve-tidak-sesuai')
+        ->middleware('role:penerimaan.bast_create')
+        ->whereNumber('id');
     Route::post('/penerimaan-barang/{id}/sign', [PenerimaanBarangController::class, 'signBastWeb'])
         ->name('penerimaan.sign')
         ->middleware('role:penerimaan.bast_sign')

@@ -142,7 +142,6 @@ final class BuildPenerimaanBmnReport
                     ['value' => PenerimaanBarang::KATEGORI_BELANJA_BARANG, 'label' => 'Kategori: Belanja Barang'],
                     ['value' => PenerimaanBarang::KATEGORI_BELANJA_MODAL, 'label' => 'Kategori: Belanja Modal'],
                     ['value' => PenerimaanBarang::STATUS_TERIMA, 'label' => 'Status: Diterima Lengkap'],
-                    ['value' => PenerimaanBarang::STATUS_PENDING, 'label' => 'Status: Dalam Pemeriksaan'],
                     ['value' => PenerimaanBarang::STATUS_TIDAK_SESUAI, 'label' => 'Status: Tidak Sesuai'],
                 ],
                 'has_role_filter' => false,

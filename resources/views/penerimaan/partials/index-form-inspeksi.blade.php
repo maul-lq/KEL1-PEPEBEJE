@@ -30,17 +30,6 @@
             </h2>
         </div>
 
-        @if($errors->any())
-            <div class="mb-6 p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs">
-                <p class="font-bold mb-1">Periksa kembali input formulir:</p>
-                <ul class="list-disc list-inside space-y-0.5">
-                    @foreach($errors->all() as $error)
-                        <li>{{ $error }}</li>
-                    @endforeach
-                </ul>
-            </div>
-        @endif
-
         <form action="{{ route('penerimaan.store') }}" method="POST" enctype="multipart/form-data" class="space-y-6">
             @csrf
             <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
@@ -123,8 +112,8 @@
                         <option value="terima" {{ old('status_fisik', 'terima') === 'terima' ? 'selected' : '' }}>
                             Terima &mdash; Barang sesuai pesanan, siap dibayar
                         </option>
-                        <option value="pending" {{ old('status_fisik') === 'pending' ? 'selected' : '' }}>
-                            Pending &mdash; Belum lengkap / perlu perbaikan rekanan
+                        <option value="tidak_sesuai" {{ old('status_fisik') === 'tidak_sesuai' ? 'selected' : '' }}>
+                            Tidak Sesuai &mdash; Barang rusak, kurang, atau perlu pemeriksaan lanjutan
                         </option>
                     </select>
                 </div>
@@ -204,9 +193,12 @@
                         id="catatan_pemeriksaan"
                         name="catatan_pemeriksaan"
                         rows="2"
-                        placeholder="Jumlah dan spesifikasi barang telah sesuai kontrak..."
-                        class="w-full rounded-xl border border-slate-200 bg-white p-3 text-xs text-slate-800 focus:border-[#0969da] focus:ring-2 focus:ring-[#0969da]/20"
-                    ></textarea>
+                        placeholder="Jumlah dan spesifikasi barang telah sesuai kontrak, atau tuliskan rincian kerusakan bila tidak sesuai..."
+                        class="w-full rounded-xl border {{ $errors->has('catatan_pemeriksaan') ? 'border-rose-400 bg-rose-50/40' : 'border-slate-200 bg-white' }} p-3 text-xs text-slate-800 focus:border-[#0969da] focus:ring-2 focus:ring-[#0969da]/20"
+                    >{{ old('catatan_pemeriksaan') }}</textarea>
+                    @error('catatan_pemeriksaan')
+                        <p class="text-[11px] text-rose-600 mt-1 font-medium">{{ $message }}</p>
+                    @enderror
                 </div>
 
             </div>

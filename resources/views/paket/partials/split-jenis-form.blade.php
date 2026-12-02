@@ -39,6 +39,13 @@
         @csrf
         @if($isModal)
             <input type="hidden" name="from_modal_split_jenis" value="1">
+            @if((old('from_modal_split_jenis') || $errors->hasAny(['nomor_surat_induk', 'estimasi_total_pagu', 'alasan_pemecahan', 'items'])) && $errors->any())
+                <div role="alert" class="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-medium space-y-1">
+                    @foreach($errors->all() as $splitModalErr)
+                        <p>{{ $splitModalErr }}</p>
+                    @endforeach
+                </div>
+            @endif
         @endif
 
         {{-- 1. Pilih Surat Permohonan Induk --}}
@@ -88,18 +95,20 @@
                 </div>
             </div>
             <p x-show="isExceeding" class="mt-1.5 text-[11px] font-bold text-rose-700">
-                Perhatian: Total alokasi pemecahan paket melebihi estimasi pagu permohonan induk.
+                Total alokasi pemecahan paket melebihi estimasi pagu permohonan induk.
             </p>
             <p x-show="hasRemainingPagu" class="mt-1.5 text-[11px] font-bold text-amber-800">
                 Bagi habis seluruh pagu berkas induk ke sub-paket (sisa pagu harus Rp 0).
             </p>
         </div>
 
-        @error('estimasi_total_pagu')
-            <div class="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold">
-                {{ $message }}
-            </div>
-        @enderror
+        @if(! $isModal)
+            @error('estimasi_total_pagu')
+                <div role="alert" class="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold">
+                    {{ $message }}
+                </div>
+            @enderror
+        @endif
 
         {{-- 3. Daftar Baris Sub-Paket Pecahan (Minimal 2) --}}
         <div class="space-y-3">
@@ -137,7 +146,7 @@
                                 type="text"
                                 :name="`items[${idx}][nomor_surat_pecahan]`"
                                 x-model="row.nomor_surat_pecahan"
-                                required
+                                :required="!isExceeding"
                                 placeholder="Contoh: 015/PL4.TIK/2026.PBJ.1"
                                 class="w-full h-10 rounded-xl border border-slate-200 bg-white px-3 text-xs text-slate-800 font-mono focus:border-[#0969da] focus:ring-2 focus:ring-[#0969da]/20"
                             >
@@ -150,7 +159,7 @@
                             <select
                                 :name="`items[${idx}][jenis_pengadaan_split]`"
                                 x-model="row.jenis_pengadaan_split"
-                                required
+                                :required="!isExceeding"
                                 class="w-full h-10 rounded-xl border border-slate-200 bg-white px-3 text-xs text-slate-800 focus:border-[#0969da] focus:ring-2 focus:ring-[#0969da]/20"
                             >
                                 <option value="barang">Barang</option>
@@ -168,7 +177,7 @@
                                 type="text"
                                 :name="`items[${idx}][judul_pengadaan]`"
                                 x-model="row.judul_pengadaan"
-                                required
+                                :required="!isExceeding"
                                 placeholder="Contoh: Pengadaan Hardware Server"
                                 class="w-full h-10 rounded-xl border border-slate-200 bg-white px-3 text-xs text-slate-800 focus:border-[#0969da] focus:ring-2 focus:ring-[#0969da]/20"
                             >
@@ -184,7 +193,7 @@
                                 x-model="row.estimasi_pagu_pecahan"
                                 step="0.01"
                                 min="1"
-                                required
+                                :required="!isExceeding"
                                 placeholder="Contoh: 80000000"
                                 class="w-full h-10 rounded-xl border border-slate-200 bg-white px-3 text-xs text-slate-800 font-mono focus:border-[#0969da] focus:ring-2 focus:ring-[#0969da]/20"
                             >
@@ -204,7 +213,7 @@
                 name="alasan_pemecahan"
                 x-model="alasanPemecahan"
                 rows="3"
-                required
+                :required="!isExceeding"
                 placeholder="Jelaskan kebutuhan pemisahan berdasarkan jenis pengadaan (misal: pemisahan pengadaan perangkat keras dan jasa instalasi jaringan)..."
                 class="w-full rounded-xl border {{ $errors->has('alasan_pemecahan') ? 'border-rose-400 bg-rose-50/40' : 'border-slate-200 bg-white' }} p-3 text-xs text-slate-800 focus:border-[#0969da] focus:ring-2 focus:ring-[#0969da]/20"
             ></textarea>

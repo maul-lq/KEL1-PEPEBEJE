@@ -129,4 +129,24 @@ class PenerimaanBarangController extends Controller
 
         return $this->processService->signBast($request, $id, $user);
     }
+
+    /**
+     * Memperbarui status pemeriksaan `tidak_sesuai` menjadi `terima` (atau `menunggu_bast`) setelah barang pengganti dinyatakan sesuai.
+     *
+     * @param  Request  $request  Payload opsional tanggal terima, foto barang pengganti, berkas BAST, dan catatan pemeriksaan.
+     * @param  int  $id  ID baris penerimaan barang (`id_penerimaan`) yang sedang ditahan pada status tidak sesuai.
+     * @return RedirectResponse Redirect kembali ke `penerimaan.index`.
+     *
+     * Contoh pemanggilan:
+     * `POST /penerimaan-barang/{id}/terima`
+     */
+    public function resolveTidakSesuaiWeb(Request $request, int $id): RedirectResponse
+    {
+        $user = Auth::user();
+        if (! $user || ! $user->hasPermission('penerimaan.bast_create')) {
+            abort(403, 'Akses Ditolak: Anda tidak memiliki izin memperbarui hasil pemeriksaan barang.');
+        }
+
+        return $this->processService->resolveTidakSesuai($request, $id, $user);
+    }
 }

@@ -52,13 +52,22 @@ export function paketSplitJenis() {
             this.selectedIndukNomor = cfg.selectedIndukNomor || '';
             this.alasanPemecahan = cfg.alasanPemecahan || '';
 
-            if (Array.isArray(cfg.oldItems) && cfg.oldItems.length >= 2) {
-                this.subBerkas = cfg.oldItems.map((item, idx) => ({
+            if (Array.isArray(cfg.oldItems) && cfg.oldItems.length >= 1) {
+                const mapped = cfg.oldItems.map((item, idx) => ({
                     nomor_surat_pecahan: item.nomor_surat_pecahan ?? '',
                     judul_pengadaan: item.judul_pengadaan ?? '',
                     jenis_pengadaan_split: item.jenis_pengadaan_split || (idx === 0 ? 'barang' : 'jasa_lainnya'),
                     estimasi_pagu_pecahan: item.estimasi_pagu_pecahan ?? '',
                 }));
+                while (mapped.length < 2) {
+                    mapped.push({
+                        nomor_surat_pecahan: this.selectedIndukNomor ? `${this.selectedIndukNomor}.PBJ.${mapped.length + 1}` : '',
+                        judul_pengadaan: '',
+                        jenis_pengadaan_split: 'jasa_lainnya',
+                        estimasi_pagu_pecahan: '',
+                    });
+                }
+                this.subBerkas = mapped;
                 this.syncParentPaguOnly();
             } else if (this.selectedIndukNomor) {
                 this.onSelectInduk();

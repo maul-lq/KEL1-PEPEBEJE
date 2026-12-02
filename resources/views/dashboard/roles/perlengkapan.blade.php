@@ -70,22 +70,26 @@
             @forelse($jadwalPengirimanList as $itemKirim)
                 @php
                     $isLangsung = !empty($itemKirim['is_langsung']);
+                    $isTidakSesuai = !empty($itemKirim['is_tidak_sesuai']);
                     $batasKirimRaw = $itemKirim['batas_kirim'] ?? null;
                     $batasKirimLabel = (!empty($batasKirimRaw) && strtotime((string) $batasKirimRaw))
                         ? date('d M Y', strtotime((string) $batasKirimRaw))
                         : ($batasKirimRaw ?: '-');
                     $refPrefix = $isLangsung ? 'Belanja Langsung <= 50 Juta' : 'No. Kontrak';
+                    $cardHref = ($isTidakSesuai && $bastHref && !empty($itemKirim['id_penerimaan']))
+                        ? ($bastHref . '#tindak-lanjut-' . $itemKirim['id_penerimaan'])
+                        : $bastHref;
                 @endphp
                 <x-figma-action-card
                     :index="$loop->index"
                     variant="action"
                     :title="$itemKirim['judul_paket'] ?? 'Paket Pengadaan'"
-                    :meta="$refPrefix . ': ' . ($itemKirim['nomor_referensi'] ?? '-') . ' • Batas: ' . $batasKirimLabel"
+                    :meta="$refPrefix . ': ' . ($itemKirim['nomor_referensi'] ?? '-') . ($isTidakSesuai ? ' • Diperiksa: ' : ' • Batas: ') . $batasKirimLabel"
                     :submeta="'Rekanan: ' . ($itemKirim['vendor_nama'] ?? 'Penyedia Resmi')"
-                    badge="Siap Periksa"
-                    badgeClass="bg-[#fff5df] text-[#99660d]"
-                    :href="$bastHref"
-                    buttonLabel="Buka"
+                    :badge="$itemKirim['badge_label'] ?? 'Siap Periksa'"
+                    :badgeClass="$itemKirim['badge_class'] ?? 'bg-[#fff5df] text-[#99660d]'"
+                    :href="$cardHref"
+                    :buttonLabel="$isTidakSesuai ? 'Tindak Lanjut' : 'Buka'"
                 />
             @empty
                 <x-figma-empty

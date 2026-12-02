@@ -406,6 +406,34 @@ it('verifies PKT-10-TP, PKT-11-TF, and PKT-14-TW multi-row split jenis and docum
             'estimasi_total_pagu' => 'Total alokasi pemecahan paket melebihi estimasi pagu permohonan induk.',
         ]);
 
+    // PKT-11-TF (kasus Sub-1 langsung diisi Rp200 juta > pagu induk sementara Sub-2 kosong): wajib tetap memunculkan pesan kelebihan pagu induk.
+    $this->actingAs($ppbj)
+        ->followingRedirects()
+        ->from(route('paket.index'))
+        ->post(route('paket.split-jenis'), [
+            'from_modal_split_jenis' => '1',
+            'nomor_surat_induk' => $induk100->nomor_surat,
+            'alasan_pemecahan' => '',
+            'items' => [
+                [
+                    'nomor_surat_pecahan' => '014/PL4.TIK/2026.PBJ.1',
+                    'judul_pengadaan' => 'Sub 1 Barang',
+                    'jenis_pengadaan_split' => 'barang',
+                    'estimasi_pagu_pecahan' => 200000000,
+                ],
+                [
+                    'nomor_surat_pecahan' => '',
+                    'judul_pengadaan' => '',
+                    'jenis_pengadaan_split' => 'jasa_lainnya',
+                    'estimasi_pagu_pecahan' => '',
+                ],
+            ],
+        ])
+        ->assertOk()
+        ->assertSee('Total alokasi pemecahan paket melebihi estimasi pagu permohonan induk.')
+        ->assertSee('id="modal-split-jenis"', false)
+        ->assertSee('data-show="1"', false);
+
     expect((float) $induk100->fresh()->estimasi_total_pagu)->toBe(100000000.0)
         ->and(PermohonanPengadaan::where('nomor_surat_induk_split', $induk100->nomor_surat)->count())->toBe(0);
 

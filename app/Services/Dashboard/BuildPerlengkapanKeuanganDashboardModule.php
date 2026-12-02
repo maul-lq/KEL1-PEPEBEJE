@@ -127,25 +127,75 @@ class BuildPerlengkapanKeuanganDashboardModule
                 ];
             });
 
+        $tidakSesuaiList = PenerimaanBarang::with(['paket.vendor', 'paket.permohonan.unit', 'kontrak'])
+            ->whereIn('status_fisik', [PenerimaanBarang::STATUS_TIDAK_SESUAI, PenerimaanBarang::STATUS_PENDING])
+            ->latest('waktu_selesai_inspeksi')
+            ->take(5)
+            ->get()
+            ->map(function (PenerimaanBarang $penerimaan): array {
+                $paket = $penerimaan->paket;
+                $isLangsung = $paket?->jalur_routing === PaketPengadaan::ROUTING_LANGSUNG;
+
+                return [
+                    'id_penerimaan' => $penerimaan->id_penerimaan,
+                    'id_paket' => $penerimaan->nomor_paket,
+                    'nomor_referensi' => $penerimaan->kontrak?->nomor_spk ?? $penerimaan->nomor_paket,
+                    'judul_paket' => $paket?->nama_paket ?? $penerimaan->nomor_paket,
+                    'vendor_nama' => $paket?->vendor?->nama_vendor ?? ($isLangsung ? 'Belanja Langsung' : 'Penyedia Resmi'),
+                    'unit_nama' => $paket?->permohonan?->unit?->nama_unit ?? ($paket?->permohonan?->kode_unit ?? '-'),
+                    'jenis_jalur' => $isLangsung ? 'Belanja Langsung <=50Jt' : 'Kontrak Kerja',
+                    'is_langsung' => $isLangsung,
+                    'is_tidak_sesuai' => true,
+                    'badge_label' => 'Tidak Sesuai',
+                    'badge_class' => 'bg-rose-50 text-rose-700',
+                    'batas_kirim' => $penerimaan->tanggal_penerimaan
+                        ? date('d M Y', strtotime((string) $penerimaan->tanggal_penerimaan))
+                        : '-',
+                    'tanggal_sort' => (string) ($penerimaan->waktu_selesai_inspeksi ?? $penerimaan->created_at),
+                ];
+            });
+
+        $statusSah = [PenerimaanBarang::STATUS_TERIMA, PenerimaanBarang::STATUS_DITERIMA_LENGKAP, 'sesuai'];
+        $jumlahTindakLanjut = PenerimaanBarang::whereIn('status_fisik', [
+            PenerimaanBarang::STATUS_TIDAK_SESUAI,
+            PenerimaanBarang::STATUS_PENDING,
+            PenerimaanBarang::STATUS_MENUNGGU_BAST,
+        ])->count();
+
         $data['stats'] = array_merge($data['stats'], [
             'spk_masuk' => KontrakSPK::count() + PaketPengadaan::where('jalur_routing', PaketPengadaan::ROUTING_LANGSUNG)
-                ->where('status_paket', PaketPengadaan::STATUS_BELANJA_LANGSUNG_SELESAI)
+                ->whereIn('status_paket', [
+                    PaketPengadaan::STATUS_BELANJA_LANGSUNG_SELESAI,
+                    'penerimaan_tidak_sesuai',
+                    'penerimaan_pending',
+                    'pemeriksaan_fisik',
+                ])
                 ->count(),
             'belum_diperiksa' => KontrakSPK::whereDoesntHave('paket.penerimaanBarang')->count()
                 + PaketPengadaan::where('jalur_routing', PaketPengadaan::ROUTING_LANGSUNG)
                     ->where('status_paket', PaketPengadaan::STATUS_BELANJA_LANGSUNG_SELESAI)
                     ->whereDoesntHave('penerimaanBarang')
-                    ->count(),
-            'total_bast' => PenerimaanBarang::count(),
-            'belanja_barang' => PenerimaanBarang::where('kategori_belanja', 'belanja_barang')->count(),
-            'belanja_modal' => PenerimaanBarang::where('kategori_belanja', 'belanja_modal')->count(),
+                    ->count()
+                + $jumlahTindakLanjut,
+            'total_bast' => PenerimaanBarang::whereIn('status_fisik', $statusSah)
+                ->whereNotNull('ttd_digital_bast')
+                ->count(),
+            'belanja_barang' => PenerimaanBarang::whereIn('status_fisik', $statusSah)
+                ->where('kategori_belanja', 'belanja_barang')
+                ->count(),
+            'belanja_modal' => PenerimaanBarang::whereIn('status_fisik', $statusSah)
+                ->where('kategori_belanja', 'belanja_modal')
+                ->count(),
         ]);
 
-        $data['jadwal_pengiriman'] = $pendingSpk->concat($pendingLangsung)
+        // menggabungkan barang tidak sesuai ke antrean Perlu Tindakan Anda agar petugas Perlengkapan tidak kehilangan pantauan paket tertahan.
+        $data['jadwal_pengiriman'] = $tidakSesuaiList->concat($pendingSpk)->concat($pendingLangsung)
             ->sortByDesc('tanggal_sort')
             ->take(5)
             ->values();
         $data['bast_terbaru'] = PenerimaanBarang::with(['paket.vendor', 'user'])
+            ->whereIn('status_fisik', $statusSah)
+            ->whereNotNull('ttd_digital_bast')
             ->latest('tanggal_penerimaan')
             ->take(10)
             ->get();

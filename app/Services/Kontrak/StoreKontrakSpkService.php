@@ -18,8 +18,10 @@ use App\Models\Vendor;
 use App\Rules\DokumenUploadRule;
 use App\Services\PengadaanNotificationService;
 use App\Services\PengadaanRoutingService;
+use Closure;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -72,11 +74,46 @@ class StoreKontrakSpkService
             'tanggal_mulai' => ['required', 'date'],
             'tanggal_selesai' => ['required', 'date', 'after_or_equal:tanggal_mulai'],
             'catatan_spk' => ['nullable', 'string'],
-            'file_spk' => ['nullable', DokumenUploadRule::pdfOnly()],
+            'file_spk' => [
+                'required',
+                // mewajibkan berkas kontrak perikatan murni berformat PDF (menolak Word, gambar, maupun berkas lain yang diganti nama).
+                function (string $attribute, mixed $value, Closure $fail): void {
+                    if (! ($value instanceof UploadedFile) || ! $value->isValid()) {
+                        $fail('Berkas SPK/Kontrak harus berupa dokumen resmi berformat PDF.');
+
+                        return;
+                    }
+
+                    $ext = strtolower($value->getClientOriginalExtension());
+                    $mime = strtolower((string) $value->getMimeType());
+                    $allowedMimes = [
+                        'application/pdf',
+                        'application/x-pdf',
+                        'application/x-empty',
+                        'inode/x-empty',
+                        'application/octet-stream',
+                    ];
+                    $realPath = $value->getRealPath();
+                    $headerBytes = ($realPath && is_readable($realPath)) ? (string) file_get_contents($realPath, false, null, 0, 4) : '';
+                    $isDisguisedNonPdf = str_starts_with($headerBytes, "PK\x03\x04")
+                        || str_starts_with($headerBytes, "\xFF\xD8\xFF")
+                        || str_starts_with($headerBytes, "\x89PNG")
+                        || str_starts_with($headerBytes, "\xD0\xCF\x11\xE0");
+
+                    if ($ext !== 'pdf' || ($mime !== '' && ! in_array($mime, $allowedMimes, true)) || $isDisguisedNonPdf) {
+                        $fail('Berkas SPK/Kontrak harus berupa dokumen resmi berformat PDF.');
+
+                        return;
+                    }
+
+                    DokumenUploadRule::pdfOnly()->validate($attribute, $value, $fail);
+                },
+            ],
             'sifat_kontrak' => ['nullable', 'string'],
             'jadwal_pengiriman' => ['nullable', 'date'],
         ], [
             'nama_vendor.required' => 'Nama Vendor pemenang wajib diisi sebelum mengunggah dokumen kontrak.',
+            'file_spk.required' => 'Berkas SPK/Kontrak resmi berformat PDF wajib diunggah.',
         ]);
 
         $paket = PaketPengadaan::with('permohonan')->where('nomor_paket', $validated['kode_paket'])->firstOrFail();
@@ -136,10 +173,7 @@ class StoreKontrakSpkService
             default => KontrakSPK::TIPE_LUMPSUM,
         };
 
-        $fileSpkPath = 'spk/'.str_replace(['/', '\\'], '_', $validated['nomor_kontrak_spk']).'.pdf';
-        if ($request->hasFile('file_spk')) {
-            $fileSpkPath = $request->file('file_spk')->store('spk', 'public');
-        }
+        $fileSpkPath = $request->file('file_spk')->store('spk', 'public');
 
         $selisihEfisiensi = max(0, $hpsLama - $nilaiKontrak);
         $namaVendor = trim($validated['nama_vendor']);

@@ -81,6 +81,23 @@ trait NotifikasiActionResolver
             }
         }
 
+        if (str_contains($judul, 'klaim garansi') || str_contains($judul, 'tidak sesuai')) {
+            if ($user?->hasAnyPermission(['paket.create', 'paket.view_all', 'paket.view_assigned'])) {
+                $nomorPaketTarget = $this->reminder?->nomor_paket;
+
+                return [
+                    'label' => 'Tindak Lanjuti Paket ↗',
+                    'url' => $nomorPaketTarget ? route('paket.show', $nomorPaketTarget) : route('paket.index'),
+                ];
+            }
+            if ($user?->hasAnyPermission(['penerimaan.bast_create', 'penerimaan.view'])) {
+                return ['label' => 'Periksa Serah Terima ↗', 'url' => route('penerimaan.index')];
+            }
+            if ($user?->hasPermission('monitoring.view')) {
+                return ['label' => 'Pantau Pengadaan ↗', 'url' => route('monitoring.index')];
+            }
+        }
+
         if (
             in_array($tipe, [Reminder::TIPE_PENGIRIMAN, Reminder::TIPE_H_MINUS_2_TERMIN], true)
             || str_contains($judul, 'pengiriman')

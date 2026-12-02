@@ -76,11 +76,16 @@ final class CalculatePermohonanSiklusStep
                 return 7;
             }
 
-            $penerimaan = $paket->relationLoaded('penerimaanBarang')
-                ? $paket->penerimaanBarang->first()
-                : $paket->penerimaanBarang()->first();
+            $penerimaanList = $paket->relationLoaded('penerimaanBarang')
+                ? $paket->penerimaanBarang
+                : $paket->penerimaanBarang()->get();
 
-            if ($penerimaan && (! empty($penerimaan->nomor_bast) || ! empty($penerimaan->ttd_digital_bast))) {
+            $hasBastSah = $penerimaanList->contains(
+                fn ($item): bool => in_array((string) $item->status_fisik, ['terima', 'diterima_lengkap', 'sesuai'], true)
+                    && ! empty($item->ttd_digital_bast)
+            );
+
+            if ($hasBastSah) {
                 return 7;
             }
 
@@ -88,7 +93,7 @@ final class CalculatePermohonanSiklusStep
                 ? $paket->reminders->isNotEmpty()
                 : $paket->reminders()->exists();
 
-            if ($penerimaan || $hasReminders || in_array(strtolower((string) $paket->status_paket), ['pengiriman', 'pemeriksaan_fisik', 'proses_penerimaan'], true)) {
+            if ($penerimaanList->isNotEmpty() || $hasReminders || in_array(strtolower((string) $paket->status_paket), ['pengiriman', 'pemeriksaan_fisik', 'proses_penerimaan', 'penerimaan_pending', 'penerimaan_tidak_sesuai'], true)) {
                 return 6;
             }
 

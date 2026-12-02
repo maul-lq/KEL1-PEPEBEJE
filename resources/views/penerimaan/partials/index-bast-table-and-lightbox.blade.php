@@ -109,6 +109,10 @@
                                         <code class="text-[10px] bg-slate-100 text-slate-700 px-1.5 py-0.5 rounded font-mono">
                                             {{ substr($b->ttd_digital_bast, 0, 16) }}...
                                         </code>
+                                    @elseif($b->status_fisik === 'tidak_sesuai')
+                                        <span class="text-[11px] text-rose-700 font-semibold">Klaim Garansi / Tindak Lanjut</span>
+                                    @elseif($b->status_fisik === 'pending')
+                                        <span class="text-[11px] text-amber-700 font-semibold">Pemeriksaan Lanjutan</span>
                                     @else
                                         <span class="text-[11px] text-amber-700 font-semibold">Menunggu Pengesahan</span>
                                     @endif
@@ -123,6 +127,13 @@
                                         >
                                             <svg class="size-3.5 text-rose-500" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M4 4a2 2 0 012-2h4.586A2 2 0 0112 2.586L15.414 6A2 2 0 0116 7.414V16a2 2 0 01-2 2H6a2 2 0 01-2-2V4zm2 6a1 1 0 011-1h6a1 1 0 110 2H7a1 1 0 01-1-1zm1 3a1 1 0 100 2h6a1 1 0 100-2H7z" clip-rule="evenodd"/></svg>
                                             Unduh PDF
+                                        </a>
+                                    @elseif(Auth::user()?->hasPermission('penerimaan.bast_create') && in_array($b->status_fisik, ['tidak_sesuai', 'pending'], true))
+                                        <a
+                                            href="#tindak-lanjut-{{ $b->id_penerimaan }}"
+                                            class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-rose-200 bg-rose-50 text-xs font-semibold text-rose-700 hover:bg-rose-100 transition shadow-xs"
+                                        >
+                                            Tindak Lanjuti &uarr;
                                         </a>
                                     @else
                                         <span class="text-[11px] text-slate-400">-</span>

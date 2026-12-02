@@ -79,8 +79,36 @@ class SplitPermohonanJenisService
      */
     private function handleMultiItems(Request $request, User $user): RedirectResponse
     {
+        $request->validate([
+            'nomor_surat_induk' => ['required', 'exists:permohonan_pengadaan,nomor_surat'],
+            'items' => ['required', 'array'],
+        ], [
+            'nomor_surat_induk.required' => 'Surat permohonan induk wajib dipilih.',
+            'nomor_surat_induk.exists' => 'Surat permohonan induk tidak ditemukan.',
+            'items.required' => 'Rincian sub-paket pecahan wajib diisi.',
+        ]);
+
         $nomorInduk = (string) $request->input('nomor_surat_induk', '');
         $rawItems = $request->input('items', []);
+
+        $induk = PermohonanPengadaan::with(['verifikasiParalel'])->findOrFail($nomorInduk);
+        $paguInduk = (float) ($induk->estimasi_total_pagu ?? $induk->anggaran_diajukan ?? 0);
+
+        $totalSplitAwal = 0.0;
+        if (is_array($rawItems)) {
+            foreach ($rawItems as $row) {
+                if (is_array($row) && isset($row['estimasi_pagu_pecahan']) && is_numeric($row['estimasi_pagu_pecahan'])) {
+                    $totalSplitAwal += (float) $row['estimasi_pagu_pecahan'];
+                }
+            }
+        }
+
+        // memprioritaskan pesan kelebihan pagu induk walau baris sub-paket lainnya atau alasan belum terisi penuh.
+        if (round($totalSplitAwal, 2) > round($paguInduk, 2)) {
+            return back()->withErrors([
+                'estimasi_total_pagu' => 'Total alokasi pemecahan paket melebihi estimasi pagu permohonan induk.',
+            ])->withInput();
+        }
 
         // melengkapi nomor surat pecahan otomatis bila baris tertentu dikosongkan oleh pengguna.
         if ($nomorInduk !== '' && is_array($rawItems)) {
@@ -102,14 +130,17 @@ class SplitPermohonanJenisService
             'items.*.jenis_pengadaan_split' => ['required', 'string', 'in:'.implode(',', self::ALLOWED_JENIS)],
             'items.*.estimasi_pagu_pecahan' => ['required', 'numeric', 'min:1'],
         ], [
+            'alasan_pemecahan.required' => 'Alasan pemecahan jenis pengadaan wajib diisi.',
             'items.min' => 'Pemecahan jenis pengadaan wajib memuat minimal 2 sub-berkas.',
+            'items.*.nomor_surat_pecahan.required' => 'Nomor surat setiap sub-paket wajib diisi.',
             'items.*.nomor_surat_pecahan.unique' => 'Nomor surat pecahan :input sudah terdaftar di sistem.',
             'items.*.nomor_surat_pecahan.distinct' => 'Nomor surat antar sub-berkas pecahan tidak boleh kembar.',
+            'items.*.judul_pengadaan.required' => 'Judul pengadaan setiap sub-paket wajib diisi.',
+            'items.*.jenis_pengadaan_split.required' => 'Jenis pengadaan setiap sub-paket wajib dipilih.',
+            'items.*.estimasi_pagu_pecahan.required' => 'Nominal alokasi pagu setiap sub-paket wajib diisi.',
             'items.*.estimasi_pagu_pecahan.min' => 'Nominal pagu setiap sub-berkas minimal Rp 1.',
         ]);
 
-        $induk = PermohonanPengadaan::with(['verifikasiParalel'])->findOrFail($validated['nomor_surat_induk']);
-        $paguInduk = (float) ($induk->estimasi_total_pagu ?? $induk->anggaran_diajukan ?? 0);
         $totalSplit = array_reduce(
             $validated['items'],
             fn (float $carry, array $item): float => $carry + (float) $item['estimasi_pagu_pecahan'],
@@ -167,7 +198,23 @@ class SplitPermohonanJenisService
      */
     private function handleSingleItem(Request $request, User $user): RedirectResponse
     {
-        $nomorInduk = $request->input('nomor_surat_induk');
+        $request->validate([
+            'nomor_surat_induk' => ['required', 'exists:permohonan_pengadaan,nomor_surat'],
+        ], [
+            'nomor_surat_induk.required' => 'Surat permohonan induk wajib dipilih.',
+            'nomor_surat_induk.exists' => 'Surat permohonan induk tidak ditemukan.',
+        ]);
+
+        $nomorInduk = (string) $request->input('nomor_surat_induk');
+        $induk = PermohonanPengadaan::with(['verifikasiParalel'])->findOrFail($nomorInduk);
+        $paguInduk = (float) ($induk->estimasi_total_pagu ?? $induk->anggaran_diajukan ?? 0);
+
+        if (is_numeric($request->input('estimasi_total_pagu')) && round((float) $request->input('estimasi_total_pagu'), 2) > round($paguInduk, 2)) {
+            return back()->withErrors([
+                'estimasi_total_pagu' => 'Total alokasi pemecahan paket melebihi estimasi pagu permohonan induk.',
+            ])->withInput();
+        }
+
         if (! $request->filled('nomor_surat_baru') && $nomorInduk) {
             $countChild = PermohonanPengadaan::where('nomor_surat_induk_split', $nomorInduk)->count();
             $request->merge(['nomor_surat_baru' => $nomorInduk.'.PBJ.'.($countChild + 1)]);
@@ -180,10 +227,13 @@ class SplitPermohonanJenisService
             'jenis_pengadaan_split' => ['required', 'string', 'in:'.implode(',', self::ALLOWED_JENIS)],
             'estimasi_total_pagu' => ['required', 'numeric', 'min:1'],
             'alasan_pemecahan' => ['required', 'string'],
+        ], [
+            'judul_pengadaan.required' => 'Judul pengadaan sub-paket wajib diisi.',
+            'estimasi_total_pagu.required' => 'Nominal alokasi pagu wajib diisi.',
+            'estimasi_total_pagu.min' => 'Nominal pagu sub-berkas minimal Rp 1.',
+            'alasan_pemecahan.required' => 'Alasan pemecahan jenis pengadaan wajib diisi.',
         ]);
 
-        $induk = PermohonanPengadaan::with(['verifikasiParalel'])->findOrFail($validated['nomor_surat_induk']);
-        $paguInduk = (float) ($induk->estimasi_total_pagu ?? $induk->anggaran_diajukan ?? 0);
         $nominalSplit = (float) $validated['estimasi_total_pagu'];
 
         // mencegah pemecahan tunggal melampaui atau menyisakan pagu permohonan induk yang telah disetujui.

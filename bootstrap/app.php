@@ -83,7 +83,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         // mencegat PostTooLargeException karena PHP/Laravel melemparnya sebelum validasi form berjalan; tanpa ini user hanya melihat error 413 polos.
         $exceptions->render(function (PostTooLargeException $e, Request $request) {
-            $pesan = 'Ukuran berkas yang diunggah melebihi batas maksimal server. Pastikan setiap berkas tidak melebihi 10 MB dan total unggahan berada dalam batas yang diizinkan (NFR 11).';
+            $pesan = 'Ukuran berkas yang diunggah melebihi batas maksimal server. Pastikan setiap berkas tidak melebihi 10 MB dan total unggahan berada dalam batas yang diizinkan.';
 
             if ($request->expectsJson()) {
                 return response()->json([

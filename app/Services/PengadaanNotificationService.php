@@ -169,6 +169,20 @@ class PengadaanNotificationService
         $this->executionNotifier->notifyPenerimaanBarang($bast);
     }
 
+    /**
+     * meneruskan pengiriman notifikasi klaim garansi barang tidak sesuai ke Unit Pengadaan dan unit pemohon.
+     *
+     * @param  PenerimaanBarang  $bast  catatan pemeriksaan fisik berstatus tidak sesuai.
+     * @return void Tidak mengembalikan nilai.
+     *
+     * Contoh pemanggilan:
+     * `$this->notificationService->notifyBarangTidakSesuai($penerimaan);`
+     */
+    public function notifyBarangTidakSesuai(PenerimaanBarang $bast): void
+    {
+        $this->executionNotifier->notifyBarangTidakSesuai($bast);
+    }
+
     public function notifyPengajuanBayar(Pembayaran $pembayaran, ?MemoBayar $memoLevel1 = null, ?MemoBayar $memoLevel2 = null): void
     {
         $this->executionNotifier->notifyPengajuanBayar($pembayaran, $memoLevel1, $memoLevel2);

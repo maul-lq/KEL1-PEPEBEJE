@@ -15,6 +15,7 @@ use App\Models\DokumentasiPenerimaanBarang;
 use App\Models\KontrakSPK;
 use App\Models\PaketPengadaan;
 use App\Models\PenerimaanBarang;
+use App\Models\Reminder;
 use App\Models\User;
 use App\Rules\DokumenUploadRule;
 use App\Services\PengadaanNotificationService;
@@ -80,8 +81,8 @@ class ProcessPenerimaanBastService
             'nomor_paket' => ['required_without:nomor_kontrak_spk', 'nullable', 'exists:paket_pengadaan,nomor_paket'],
             'nomor_bast' => ['required', 'string', 'max:100', 'unique:penerimaan_barang,nomor_bast'],
             'tanggal_terima' => ['required', 'date'],
-            'kondisi_barang' => ['nullable', 'string'],
-            'status_fisik' => ['nullable', 'string'],
+            'kondisi_barang' => ['nullable', 'string', 'in:terima,diterima_lengkap,sesuai,tidak_sesuai'],
+            'status_fisik' => ['nullable', 'string', 'in:terima,diterima_lengkap,sesuai,tidak_sesuai'],
             'kategori_belanja' => ['nullable', 'string', 'in:belanja_barang,belanja_modal'],
             'foto_barang' => ['nullable'],
             'foto_barang.*' => ['nullable', DokumenUploadRule::pdfOrImage()],
@@ -93,6 +94,15 @@ class ProcessPenerimaanBastService
 
         $kondisiInput = $validated['status_fisik'] ?? $validated['kondisi_barang'] ?? 'terima';
         $isTerimaInput = in_array($kondisiInput, ['terima', 'diterima_lengkap', 'sesuai'], true);
+        $isTidakSesuai = ! $isTerimaInput;
+
+        // mewajibkan rincian kerusakan/kekurangan/uji lanjutan saat kondisi barang tidak sesuai agar tindak lanjut memiliki dasar jelas.
+        if ($isTidakSesuai && empty(trim((string) ($validated['catatan_pemeriksaan'] ?? '')))) {
+            return back()->withErrors([
+                'catatan_pemeriksaan' => 'Catatan pemeriksaan barang wajib diisi saat kondisi barang tidak sesuai.',
+            ])->withInput();
+        }
+
         $canSignBast = $user->hasPermission('penerimaan.bast_sign');
 
         $nomorPaket = $validated['nomor_paket'] ?? null;
@@ -105,7 +115,7 @@ class ProcessPenerimaanBastService
             ? $request->file('file_penerimaan_pihak3')->store('pihak3', 'public')
             : null;
 
-        // hanya menerbitkan tanda tangan digital dan mengesahkan BAST bila pengguna memegang izin penerimaan.bast_sign; jika tidak, tahan di menunggu_bast.
+        // hanya menerbitkan tanda tangan digital dan mengesahkan BAST bila barang sesuai pesanan serta pengguna memegang izin penerimaan.bast_sign.
         $langsungSahkanBast = $canSignBast && $isTerimaInput;
         $statusFisikFinal = ! $isTerimaInput
             ? $kondisiInput
@@ -113,7 +123,7 @@ class ProcessPenerimaanBastService
 
         $bastSignedPath = null;
         $tokenHmac = null;
-        if ($canSignBast) {
+        if ($langsungSahkanBast) {
             $bastSignedPath = $request->hasFile('file_bast_signed')
                 ? $request->file('file_bast_signed')->store('bast', 'public')
                 : ('bast/'.str_replace(['/', '\\'], '_', $validated['nomor_bast']).'.pdf');
@@ -136,14 +146,56 @@ class ProcessPenerimaanBastService
 
         $this->simpanFotoDokumentasi($request, $penerimaan, $validated['keterangan_foto'] ?? null);
 
-        $paket = PaketPengadaan::find($nomorPaket);
+        $paket = PaketPengadaan::with('vendor')->find($nomorPaket);
         if ($paket) {
             $paket->status_paket = match (true) {
                 $langsungSahkanBast => 'penerimaan_selesai',
                 $isTerimaInput => 'pemeriksaan_fisik',
+                $isTidakSesuai => 'penerimaan_tidak_sesuai',
                 default => 'penerimaan_pending',
             };
             $paket->save();
+        }
+
+        if ($isTidakSesuai) {
+            $namaVendor = $paket?->vendor?->nama_vendor ?? 'Rekanan Penyedia';
+            $namaPaket = $paket?->nama_paket ?? $nomorPaket;
+
+            // mempertahankan jadwal pengingat aktif (H+3) agar paket tidak sesuai tetap terpantau hingga barang pengganti dinyatakan sesuai.
+            Reminder::updateOrCreate(
+                [
+                    'nomor_paket' => $nomorPaket,
+                    'tipe_reminder' => Reminder::TIPE_PENGIRIMAN,
+                    'parent_reminder_id' => null,
+                ],
+                [
+                    'waktu_trigger' => now()->addDays(3)->startOfDay(),
+                    'interval_bulan' => null,
+                    'is_recurring' => false,
+                    'is_active' => true,
+                    'last_triggered_at' => null,
+                    'target_permissions' => ['penerimaan.bast_create', 'paket.create', 'spk.create', 'reviu.ppk'],
+                    'judul_alert' => "Tindak Lanjut Barang Tidak Sesuai: {$namaPaket}",
+                    'pesan_alert' => "Paket {$nomorPaket} ({$penerimaan->nomor_bast}, Penyedia: {$namaVendor}) masih berstatus tidak sesuai. Catatan: {$penerimaan->catatan_pemeriksaan}",
+                ]
+            );
+
+            AuditLog::catat(
+                $user->id_user,
+                'LAPORAN_BARANG_TIDAK_SESUAI',
+                'penerimaan_barang',
+                $penerimaan->nomor_bast,
+                null,
+                PenerimaanBarang::STATUS_TIDAK_SESUAI,
+                "Pemeriksaan fisik paket {$nomorPaket} mencatat kondisi barang tidak sesuai (Penyedia: {$namaVendor}): {$penerimaan->catatan_pemeriksaan}"
+            );
+
+            $this->notificationService->notifyBarangTidakSesuai($penerimaan);
+
+            return redirect()->route('penerimaan.index')->with(
+                'success',
+                "Laporan ketidaksesuaian barang nomor {$penerimaan->nomor_bast} berhasil disimpan. Pengingat tindak lanjut aktif dan notifikasi telah dikirim ke Unit Pengadaan dan PPK."
+            );
         }
 
         if (! $canSignBast && $isTerimaInput) {
@@ -209,6 +261,11 @@ class ProcessPenerimaanBastService
                 ->with('error', "Berita Acara Serah Terima {$penerimaan->nomor_bast} sudah disahkan sebelumnya.");
         }
 
+        if (in_array($penerimaan->status_fisik, [PenerimaanBarang::STATUS_TIDAK_SESUAI, PenerimaanBarang::STATUS_PENDING], true)) {
+            return redirect()->route('penerimaan.index')
+                ->with('error', "Catatan pemeriksaan {$penerimaan->nomor_bast} berstatus {$penerimaan->status_fisik}. Lakukan pemeriksaan ulang setelah barang pengganti tiba.");
+        }
+
         $bastSignedPath = $request->hasFile('file_bast_signed')
             ? $request->file('file_bast_signed')->store('bast', 'public')
             : ($penerimaan->file_bast_signed ?: ('bast/'.str_replace(['/', '\\'], '_', $penerimaan->nomor_bast).'.pdf'));
@@ -244,6 +301,103 @@ class ProcessPenerimaanBastService
         return redirect()->route('penerimaan.index')->with(
             'success',
             "Berita Acara Serah Terima nomor {$penerimaan->nomor_bast} berhasil disahkan dan diteruskan ke Unit Pengadaan."
+        );
+    }
+
+    /**
+     * Mengubah status catatan pemeriksaan `tidak_sesuai` menjadi `terima` (atau `menunggu_bast`) pada baris yang sama setelah barang pengganti dinyatakan sesuai.
+     *
+     * @param  Request  $request  Payload opsional tanggal terima baru, foto barang pengganti, berkas BAST, dan catatan pemeriksaan terbaru.
+     * @param  int  $idPenerimaan  Primary key `id_penerimaan` yang sedang dalam tindak lanjut ketidaksesuaian.
+     * @param  User  $user  Petugas pemegang izin `penerimaan.bast_create` (dan opsional `penerimaan.bast_sign`).
+     * @return RedirectResponse Redirect ke `penerimaan.index` setelah status serah terima diperbarui.
+     *
+     * Contoh pemanggilan:
+     * `return $service->resolveTidakSesuai($request, $id, Auth::user());`
+     */
+    public function resolveTidakSesuai(Request $request, int $idPenerimaan, User $user): RedirectResponse
+    {
+        $validated = $request->validate([
+            'tanggal_terima' => ['nullable', 'date'],
+            'foto_barang' => ['nullable'],
+            'foto_barang.*' => ['nullable', DokumenUploadRule::pdfOrImage()],
+            'keterangan_foto' => ['nullable', 'string', 'max:255'],
+            'file_bast_signed' => ['nullable', DokumenUploadRule::pdfOrImage()],
+            'catatan_pemeriksaan' => ['nullable', 'string'],
+        ]);
+
+        $penerimaan = PenerimaanBarang::findOrFail($idPenerimaan);
+
+        if (! in_array($penerimaan->status_fisik, [PenerimaanBarang::STATUS_TIDAK_SESUAI, PenerimaanBarang::STATUS_PENDING], true)) {
+            return redirect()->route('penerimaan.index')
+                ->with('error', "Catatan pemeriksaan {$penerimaan->nomor_bast} tidak berada dalam status tindak lanjut barang tidak sesuai.");
+        }
+
+        $canSignBast = $user->hasPermission('penerimaan.bast_sign');
+        $statusLama = $penerimaan->status_fisik;
+
+        if (! empty($validated['tanggal_terima'])) {
+            $penerimaan->tanggal_penerimaan = $validated['tanggal_terima'];
+        }
+        if (! empty(trim((string) ($validated['catatan_pemeriksaan'] ?? '')))) {
+            $penerimaan->catatan_pemeriksaan = trim((string) $validated['catatan_pemeriksaan']);
+        }
+        $penerimaan->waktu_selesai_inspeksi = now();
+
+        if ($canSignBast) {
+            $penerimaan->status_fisik = PenerimaanBarang::STATUS_TERIMA;
+            $penerimaan->ttd_digital_bast = PenerimaanBarang::generateSignatureToken($penerimaan->nomor_bast, $user->id_user);
+            $penerimaan->file_bast_signed = $request->hasFile('file_bast_signed')
+                ? $request->file('file_bast_signed')->store('bast', 'public')
+                : ('bast/'.str_replace(['/', '\\'], '_', $penerimaan->nomor_bast).'.pdf');
+        } else {
+            $penerimaan->status_fisik = PenerimaanBarang::STATUS_MENUNGGU_BAST;
+        }
+        $penerimaan->save();
+
+        if ($request->hasFile('foto_barang')) {
+            $this->simpanFotoDokumentasi($request, $penerimaan, $validated['keterangan_foto'] ?? 'Foto barang pengganti sesuai');
+        }
+
+        $paket = PaketPengadaan::find($penerimaan->nomor_paket);
+        if ($paket) {
+            $paket->status_paket = $canSignBast ? 'penerimaan_selesai' : 'pemeriksaan_fisik';
+            $paket->save();
+        }
+
+        if ($canSignBast) {
+            AuditLog::catat(
+                $user->id_user,
+                'PERBARUI_TIDAK_SESUAI_TERIMA',
+                'penerimaan_barang',
+                $penerimaan->nomor_bast,
+                $statusLama,
+                PenerimaanBarang::STATUS_TERIMA,
+                "Barang pengganti paket {$penerimaan->nomor_paket} dinyatakan sesuai; BAST {$penerimaan->nomor_bast} disahkan dan diteruskan ke Unit Pengadaan."
+            );
+
+            PengadaanRoutingService::deactivateForPaket($penerimaan->nomor_paket, true);
+            $this->notificationService->notifyPenerimaanBarang($penerimaan);
+
+            return redirect()->route('penerimaan.index')->with(
+                'success',
+                "Barang pada serah terima {$penerimaan->nomor_bast} dinyatakan sesuai. BAST resmi telah disahkan dan diteruskan ke Unit Pengadaan."
+            );
+        }
+
+        AuditLog::catat(
+            $user->id_user,
+            'PERBARUI_TIDAK_SESUAI_MENUNGGU_BAST',
+            'penerimaan_barang',
+            $penerimaan->nomor_bast,
+            $statusLama,
+            PenerimaanBarang::STATUS_MENUNGGU_BAST,
+            "Barang pengganti paket {$penerimaan->nomor_paket} dinyatakan sesuai; menunggu pengesahan BAST {$penerimaan->nomor_bast}."
+        );
+
+        return redirect()->route('penerimaan.index')->with(
+            'success',
+            "Barang pada nomor {$penerimaan->nomor_bast} telah dinyatakan sesuai dan masuk ke antrean pengesahan BAST."
         );
     }
 

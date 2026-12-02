@@ -85,7 +85,7 @@ export function getStepNumber(statusRaw) {
     if (['penyusunan_dokumen', 'anggaran', 'disetujui', 'diproses_ppbj', 'paket_terdaftar', 'disetujui_wadir2_dan_ppk', 'terdaftar'].includes(s)) return 3;
     if (['persetujuan_2', 'review_direktur', 'reviu_dokumen', 'reviu_dokumen_disetujui', 'menunggu_approval_ppk', 'menunggu_reviu_pp', 'menunggu_reviu_ppk', 'perlu_perbaikan'].includes(s)) return 4;
     if (['pembelian', 'surat_pesanan', 'kontrak', 'spk_terbit', 'belanja_langsung', 'belanja_langsung_selesai', 'surat_pesanan_terbit', 'surat_kontrak_terbit', 'disetujui_ppk_siap_belanja_pp', 'siap_upload_dokumen_ppbj'].includes(s)) return 5;
-    if (['penerimaan', 'penerimaan_pending', 'bapp', 'bast', 'pengingat_h2', 'pengiriman', 'pemeriksaan_fisik', 'proses_penerimaan'].includes(s)) return 6;
+    if (['penerimaan', 'penerimaan_pending', 'penerimaan_tidak_sesuai', 'bapp', 'bast', 'pengingat_h2', 'pengiriman', 'pemeriksaan_fisik', 'proses_penerimaan'].includes(s)) return 6;
     if (['pembayaran', 'spm', 'sp2d', 'bast_terbit', 'penerimaan_selesai', 'pengajuan_pembayaran', 'reviu_memo', 'perintah_bayar', 'spp_terbit', 'menunggu_pembayaran', 'menunggu_memo'].includes(s)) return 7;
     if (['selesai', 'sp2d_lunas', 'lunas', 'cair', 'pencairan'].includes(s)) return 8;
     return 1;

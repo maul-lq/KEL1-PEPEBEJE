@@ -1,6 +1,5 @@
 -- ============================================================================
 -- SISTEM INFORMASI MANAJEMEN PENGADAAN BARANG DAN JASA (SIM-PBJ)
--- SUMBER TRUTH: 1Jorking (ERD_ver2.erdplus, FR-NFR Kel 1 v1.2, Sequence, & BPMN)
 -- DIALECT: PostgreSQL 14+
 -- ============================================================================
 

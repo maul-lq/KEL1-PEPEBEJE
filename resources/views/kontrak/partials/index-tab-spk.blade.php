@@ -42,8 +42,17 @@
                 <h2 class="text-base font-bold text-[#213153]">Terbitkan Dokumen Kontrak Kerja</h2>
             </div>
 
-            <form action="{{ route('kontrak.store') }}" method="POST" enctype="multipart/form-data" class="space-y-6">
+            <form action="{{ route('kontrak.store') }}" method="POST" enctype="multipart/form-data" @submit="onSubmitSpkForm($event)" class="space-y-6">
                 @csrf
+                <input type="hidden" name="from_tab_spk" value="1">
+
+                <div
+                    x-show="spkFileError"
+                    x-cloak
+                    role="alert"
+                    class="p-3.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-medium"
+                    x-text="spkFileError"
+                ></div>
 
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
 
@@ -235,17 +244,30 @@
                     </div>
 
                     {{-- Berkas Pindaian PDF --}}
-                    <div>
+                    <div
+                        @dragover.prevent="isDraggingSpkFile = true"
+                        @dragleave.prevent="isDraggingSpkFile = false"
+                        @drop.prevent="onDropSpkFile($event)"
+                    >
                         <label for="file_spk" class="block text-xs font-bold text-slate-700 mb-1">
-                            Unggah Berkas Kontrak (PDF, Maks. 10 MB)
+                            Unggah Berkas Kontrak (PDF, Maks. 10 MB) <span class="text-rose-500">*</span>
                         </label>
                         <input
                             type="file"
                             id="file_spk"
                             name="file_spk"
+                            :required="!spkFileError"
                             accept=".pdf,application/pdf"
-                            class="w-full h-11 rounded-xl border border-slate-200 bg-white p-2 text-xs text-slate-800 file:mr-3 file:py-1 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-[#0969da] hover:file:bg-blue-100"
+                            @change="onChangeSpkFile($event)"
+                            :class="(spkFileError || (!spkFileTouched && {{ $errors->has('file_spk') ? 'true' : 'false' }}))
+                                ? 'border-rose-400 bg-rose-50/40'
+                                : (isDraggingSpkFile ? 'border-[#0969da] bg-blue-50/40' : 'border-slate-200 bg-white')"
+                            class="w-full h-11 rounded-xl border p-2 text-xs text-slate-800 transition file:mr-3 file:py-1 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-[#0969da] hover:file:bg-blue-100"
                         />
+                        @error('file_spk')
+                            <p x-show="!spkFileTouched" class="text-[11px] text-rose-600 mt-1 font-medium">{{ $message }}</p>
+                        @enderror
+                        <p x-show="spkFileError" x-cloak class="text-[11px] text-rose-600 mt-1 font-medium" x-text="spkFileError"></p>
                     </div>
 
                     {{-- Catatan / Ketentuan Khusus --}}

@@ -278,6 +278,27 @@
             'outline' => 'bg-transparent text-sky-800 border-sky-400',
             'solid' => 'bg-sky-600 text-white border-transparent',
         ],
+        'tidak_sesuai' => [
+            'label' => 'Tidak Sesuai',
+            'dot' => 'bg-rose-500',
+            'soft' => 'bg-rose-50 text-rose-700 border-rose-200',
+            'outline' => 'bg-transparent text-rose-700 border-rose-400',
+            'solid' => 'bg-rose-600 text-white border-transparent',
+        ],
+        'penerimaan_tidak_sesuai' => [
+            'label' => 'Barang Tidak Sesuai',
+            'dot' => 'bg-rose-500 animate-pulse',
+            'soft' => 'bg-rose-50 text-rose-700 border-rose-200',
+            'outline' => 'bg-transparent text-rose-700 border-rose-400',
+            'solid' => 'bg-rose-600 text-white border-transparent',
+        ],
+        'penerimaan_pending' => [
+            'label' => 'Pemeriksaan Lanjutan',
+            'dot' => 'bg-amber-500 animate-pulse',
+            'soft' => 'bg-amber-50 text-amber-800 border-amber-300',
+            'outline' => 'bg-transparent text-amber-800 border-amber-400',
+            'solid' => 'bg-amber-600 text-white border-transparent',
+        ],
         'spk_terbit' => [
             'label' => 'Kontrak Terbit',
             'dot' => 'bg-indigo-500',

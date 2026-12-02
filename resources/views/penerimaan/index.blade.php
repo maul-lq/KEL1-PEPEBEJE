@@ -27,6 +27,17 @@
     {{-- 1. Stepper 8 Siklus --}}
     <x-stepper-8-siklus :currentStep="7" status="bast_terbit" />
 
+    @if($errors->any())
+            <div class="mb-6 p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs">
+                <p class="font-bold mb-1">Periksa kembali input formulir:</p>
+                <ul class="list-disc list-inside space-y-0.5">
+                    @foreach($errors->all() as $error)
+                        <li>{{ $error }}</li>
+                    @endforeach
+                </ul>
+            </div>
+    @endif
+
     {{-- 2. Header --}}
     <div class="rounded-2xl bg-white p-6 shadow-sm border border-slate-200/80">
         <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
@@ -52,7 +63,7 @@
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <x-stat-card
             title="Total Serah Terima Terbit"
-            :value="$bastList->total()"
+            :value="$stats['total_bast_terbit'] ?? 0"
             icon="document"
             color="navy"
             subtitle="Pemeriksaan barang disahkan"
@@ -60,7 +71,7 @@
 
         <x-stat-card
             title="Belanja Modal (Aset Tetap)"
-            :value="$bastList->where('kategori_belanja', 'belanja_modal')->count()"
+            :value="$stats['belanja_modal'] ?? 0"
             icon="box"
             color="blue"
             badge="Aset"
@@ -70,7 +81,7 @@
 
         <x-stat-card
             title="Belanja Barang (Persediaan)"
-            :value="$bastList->where('kategori_belanja', 'belanja_barang')->count()"
+            :value="$stats['belanja_barang'] ?? 0"
             icon="check"
             color="teal"
             badge="Persediaan"
@@ -80,17 +91,19 @@
 
         <x-stat-card
             title="Paket Siap Diperiksa"
-            :value="$kontrakList->count() + $belanjaLangsungList->count()"
+            :value="$stats['paket_perlu_tindakan'] ?? ($kontrakList->count() + $belanjaLangsungList->count() + ($antreanTidakSesuai?->count() ?? 0) + ($antreanPengesahanBast?->count() ?? 0))"
             icon="bell"
             color="amber"
             badge="Antrean"
             badgeColor="bg-amber-50 text-amber-700 border-amber-200"
-            subtitle="Kontrak &amp; belanja langsung siap diperiksa"
+            subtitle="Siap periksa &amp; tindak lanjut barang"
         />
     </div>
 
-    @include('penerimaan.partials.index-form-inspeksi')
+    {{-- menempatkan antrean tindak lanjut tidak sesuai dan pengesahan BAST di atas formulir baru agar paket tertahan langsung terlihat. --}}
+    @include('penerimaan.partials.index-tindak-lanjut-tidak-sesuai')
     @include('penerimaan.partials.index-sign-bast')
+    @include('penerimaan.partials.index-form-inspeksi')
     @include('penerimaan.partials.index-bast-table-and-lightbox')
 
 </div>

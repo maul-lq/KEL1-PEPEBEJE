@@ -227,6 +227,37 @@ class PengadaanExecutionNotifier
     }
 
     /**
+     * mengirim notifikasi tindak lanjut barang tidak sesuai kepada pemegang izin Unit Pengadaan (PPBJ) dan PPK penanggung jawab paket.
+     *
+     * @param  PenerimaanBarang  $bast  entitas pemeriksaan barang yang berstatus tidak sesuai.
+     * @return void Tidak mengembalikan nilai.
+     *
+     * Contoh pemanggilan:
+     * `$notifier->notifyBarangTidakSesuai($penerimaan);`
+     */
+    public function notifyBarangTidakSesuai(PenerimaanBarang $bast): void
+    {
+        $bast->loadMissing(['paket.vendor', 'paket.kontrakSpk', 'paket.permohonan']);
+        $nomorBast = $bast->nomor_bast;
+        $namaPaket = $bast->paket?->nama_paket ?? 'Barang/Jasa Pengadaan';
+        $namaVendor = $bast->paket?->vendor?->nama_vendor ?? 'Rekanan Penyedia';
+        $catatan = trim((string) ($bast->catatan_pemeriksaan ?: 'Terdapat kerusakan fisik, kekurangan jumlah, atau kebutuhan pemeriksaan lanjutan.'));
+
+        // menyiarkan notifikasi berbasis izin RBAC ke pemegang kewenangan pengadaan (PPBJ) untuk menindaklanjuti ke rekanan penyedia.
+        $judulPpbj = "Klaim Garansi / Barang Tidak Sesuai: {$nomorBast}";
+        $pesanPpbj = "Pemeriksaan fisik paket '{$namaPaket}' menemukan kondisi barang tidak sesuai (Penyedia: {$namaVendor}). Catatan: {$catatan} Segera tindak lanjuti klaim garansi atau penggantian barang ke rekanan penyedia.";
+        $this->dispatcher->kirimKeIzin(['paket.create', 'spk.create'], $judulPpbj, $pesanPpbj, 'pengiriman', $bast->nomor_paket);
+
+        // mengirim pemberitahuan terisolasi hanya kepada PPK penanggung jawab paket agar 3 akun PPK lain tidak terganggu.
+        $ppkUserId = $bast->paket?->id_user_ppk ?? $bast->paket?->permohonan?->id_user_ppk_awal;
+        if ($ppkUserId) {
+            $judulPpk = "Tindak Lanjut Barang Tidak Sesuai: {$nomorBast}";
+            $pesanPpk = "Pemeriksaan fisik paket '{$namaPaket}' oleh Unit Perlengkapan berstatus tidak sesuai (Penyedia: {$namaVendor}). Catatan: {$catatan} Paket tetap berada pada tahap pemeriksaan hingga barang pengganti dinyatakan sesuai.";
+            $this->dispatcher->kirimKeUser($ppkUserId, $judulPpk, $pesanPpk, 'pengiriman', $bast->nomor_paket);
+        }
+    }
+
+    /**
      * mengirim permintaan persetujuan memo pembayaran secara paralel kepada Wadir 2 dan PPK terkait.
      *
      * @param  Pembayaran  $pembayaran  pengajuan pembayaran baru.
