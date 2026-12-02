@@ -5,7 +5,7 @@
  *
  * Penulis   : Rizlrad Fz
  * Lisensi   : GNU General Public License v3.0 (GPL-3.0)
- * Ringkasan : Menguji skenario KONT-07-TV (kewajiban berkas kontrak berformat PDF) serta TERIMA-03-TP (pencatatan kondisi barang tidak sesuai/cacat, notifikasi klaim garansi, dan pemeriksaan ulang).
+ * Ringkasan : Menguji skenario KONT-07-TV (kewajiban berkas kontrak berformat PDF) serta TERIMA-03-TP (pencatatan kondisi barang tidak sesuai/cacat, notifikasi klaim garansi, dan pemeriksaan ulang), dan TERIMA-09-TP (tanda tangan digital BAST HMAC-SHA256).
  */
 
 use App\Models\AlokasiMAK;
@@ -185,12 +185,14 @@ it('verifies TERIMA-03-TP records damaged goods, activates reminder, notifies PP
         ])
         ->assertRedirect(route('kontrak.index'));
 
-    // memastikan dropdown hanya menampilkan pilihan terima dan tidak_sesuai (tanpa pending).
+    // memastikan dropdown hanya menampilkan terima/tidak_sesuai, input Surat Jalan & catatan otomatis lama dihapus, dan input BAST PDF wajib tampil.
     $this->actingAs($perlengkapan)
         ->get(route('penerimaan.index'))
         ->assertOk()
         ->assertSee('value="tidak_sesuai"', false)
-        ->assertDontSee('value="pending"', false);
+        ->assertDontSee('value="pending"', false)
+        ->assertDontSee('name="file_penerimaan_pihak3"', false)
+        ->assertDontSee('sistem membuat dokumen serah terima bertanda tangan digital secara otomatis');
 
     // mewajibkan catatan pemeriksaan diisi apabila kondisi tidak_sesuai dipilih.
     $this->actingAs($perlengkapan)
@@ -287,11 +289,12 @@ it('verifies TERIMA-03-TP records damaged goods, activates reminder, notifies PP
         ->post(route('penerimaan.resolve-tidak-sesuai', $penerimaanCacat->id_penerimaan))
         ->assertForbidden();
 
-    // saat barang pengganti tiba dan bagus, status baris yang sama langsung diubah menjadi terima tanpa membuat BAST ganda.
+    // saat barang pengganti tiba dan bagus, pemegang bast_sign wajib mengunggah BAST PDF sebelum mengubah baris sama menjadi terima.
     $this->actingAs($perlengkapan)
         ->post(route('penerimaan.resolve-tidak-sesuai', $penerimaanCacat->id_penerimaan), [
             'foto_barang' => [UploadedFile::fake()->image('laptop_pengganti_ok.jpg')],
             'catatan_pemeriksaan' => '2 unit laptop pengganti telah tiba dalam kondisi baik dan lengkap.',
+            'file_bast_signed' => UploadedFile::fake()->create('bast_cacat_resolved.pdf', 120, 'application/pdf'),
         ])
         ->assertRedirect(route('penerimaan.index'))
         ->assertSessionHas('success');
@@ -304,4 +307,191 @@ it('verifies TERIMA-03-TP records damaged goods, activates reminder, notifies PP
         ->and($paket->fresh()->status_paket)->toBe('penerimaan_selesai')
         ->and($paket->fresh()->permohonan->current_tahap)->toBe(7)
         ->and($reminderAktif->fresh()->is_active)->toBeFalse();
+});
+
+/**
+ * Memverifikasi TERIMA-09-TP:
+ * kolom ttd_digital_bast berisi HMAC-SHA256 dari nomor BAST, id pemeriksa, dan waktu inspeksi yang tersimpan,
+ * sehingga token bisa dihitung ulang dan langsung gagal bila salah satu data diubah.
+ */
+it('verifies TERIMA-09-TP signs BAST with HMAC-SHA256 over nomor BAST, pemeriksa, and waktu inspeksi', function (): void {
+    Storage::fake('public');
+
+    $ppbj = User::where('username', 'ppbj')->firstOrFail();
+    $perlengkapan = User::where('username', 'perlengkapan')->firstOrFail();
+    $paket = siapkanPaketSiapKontrak('023/PL4.TIK/2026', 'PKT/2026/023', 110000000);
+
+    $this->actingAs($ppbj)
+        ->post(route('kontrak.store'), [
+            'kode_paket' => $paket->nomor_paket,
+            'nama_vendor' => 'PT Mitra Komputer Nusantara',
+            'nomor_kontrak_spk' => 'SPK-PNJ/20261202/023',
+            'nilai_kontrak' => 108000000,
+            'tipe_dokumen' => 'spk',
+            'tanggal_mulai' => now()->format('Y-m-d'),
+            'tanggal_selesai' => now()->addDays(20)->format('Y-m-d'),
+            'file_spk' => UploadedFile::fake()->create('spk_023.pdf', 150, 'application/pdf'),
+        ])
+        ->assertRedirect(route('kontrak.index'));
+
+    $this->actingAs($perlengkapan)
+        ->post(route('penerimaan.store'), [
+            'nomor_kontrak_spk' => 'SPK-PNJ/20261202/023',
+            'nomor_bast' => 'BAST/2026/TIK/009',
+            'tanggal_terima' => now()->format('Y-m-d'),
+            'status_fisik' => 'terima',
+            'kategori_belanja' => 'belanja_modal',
+            'file_bast_signed' => UploadedFile::fake()->create('bast_009.pdf', 120, 'application/pdf'),
+            'catatan_pemeriksaan' => 'Jumlah dan spesifikasi sesuai kontrak.',
+        ])
+        ->assertRedirect(route('penerimaan.index'))
+        ->assertSessionHas('success');
+
+    $bast = PenerimaanBarang::where('nomor_bast', 'BAST/2026/TIK/009')->firstOrFail();
+    $payload = 'BAST:BAST/2026/TIK/009|PETUGAS:'.$perlengkapan->id_user.'|TIME:'.$bast->waktu_selesai_inspeksi->toIso8601String();
+
+    // menghitung HMAC secara manual dari data tersimpan agar isi payload (nomor BAST, pemeriksa, waktu inspeksi) ikut teruji.
+    expect($bast->ttd_digital_bast)->toMatch('/^[a-f0-9]{64}$/')
+        ->and($bast->ttd_digital_bast)->toBe(hash_hmac('sha256', $payload, (string) config('app.key')))
+        ->and($bast->verifyTtdDigital())->toBeTrue();
+
+    // mengubah nomor BAST atau waktu inspeksi di database membuat tanda tangan tidak lagi cocok.
+    $bastDiubah = $bast->replicate();
+    $bastDiubah->nomor_bast = 'BAST/2026/TIK/999';
+    expect($bastDiubah->verifyTtdDigital())->toBeFalse();
+
+    $bastDiubah = $bast->replicate();
+    $bastDiubah->waktu_selesai_inspeksi = $bast->waktu_selesai_inspeksi->copy()->addMinute();
+    expect($bastDiubah->verifyTtdDigital())->toBeFalse();
+
+    // rincian tanda tangan digital (nomor BAST, pemeriksa, waktu pemeriksaan, dan hash 64 karakter) dimuat di popover Kode Verifikasi.
+    $this->actingAs($perlengkapan)
+        ->get(route('penerimaan.index'))
+        ->assertOk()
+        ->assertSee('bastSignaturePopover')
+        ->assertSee('Tanda Tangan Digital BAST')
+        ->assertSee($bast->ttd_digital_bast)
+        ->assertSee($perlengkapan->nama)
+        ->assertSee(substr($bast->ttd_digital_bast, 0, 16).'...');
+});
+
+/**
+ * Memverifikasi TERIMA-09-TP pada jalur Antrean Pengesahan BAST:
+ * pengesah dan pemeriksa bisa berbeda orang, tetapi hash tetap mengikat pemeriksa fisik dan waktu inspeksi aslinya.
+ */
+it('verifies TERIMA-09-TP binds HMAC to the original pemeriksa when another user signs the BAST', function (): void {
+    $staffPemeriksa = User::where('username', 'ppbj')->firstOrFail();
+    $pengesah = User::where('username', 'perlengkapan')->firstOrFail();
+    $paket = siapkanPaketSiapKontrak('024/PL4.TIK/2026', 'PKT/2026/024', 105000000);
+    $waktuInspeksi = now()->subHour()->startOfSecond();
+
+    $bast = PenerimaanBarang::create([
+        'nomor_bast' => 'BAST/2026/TIK/010',
+        'nomor_paket' => $paket->nomor_paket,
+        'id_user' => $staffPemeriksa->id_user,
+        'tanggal_penerimaan' => now()->format('Y-m-d'),
+        'status_fisik' => PenerimaanBarang::STATUS_MENUNGGU_BAST,
+        'kategori_belanja' => PenerimaanBarang::KATEGORI_BELANJA_BARANG,
+        'waktu_selesai_inspeksi' => $waktuInspeksi,
+    ]);
+
+    $this->actingAs($pengesah)
+        ->post(route('penerimaan.sign', $bast->id_penerimaan), [
+            'file_bast_signed' => UploadedFile::fake()->create('bast_010_signed.pdf', 120, 'application/pdf'),
+        ])
+        ->assertRedirect(route('penerimaan.index'))
+        ->assertSessionHas('success');
+
+    $bast->refresh();
+    $tokenPemeriksa = PenerimaanBarang::generateSignatureToken('BAST/2026/TIK/010', $staffPemeriksa->id_user, $waktuInspeksi->toIso8601String());
+
+    expect($bast->status_fisik)->toBe(PenerimaanBarang::STATUS_TERIMA)
+        ->and($bast->waktu_selesai_inspeksi->equalTo($waktuInspeksi))->toBeTrue()
+        ->and($bast->ttd_digital_bast)->toBe($tokenPemeriksa)
+        ->and($bast->verifyTtdDigital())->toBeTrue();
+});
+
+/**
+ * Memverifikasi kewajiban berkas PDF BAST bertanda tangan serta pengaliran file asli saat Unduh PDF diklik:
+ * menolak pengesahan tanpa PDF, menolak berkas gambar/disamarkan, menerima PDF resmi, lalu mengunduh file asli unggahan.
+ */
+it('requires strict PDF for file_bast_signed when signing BAST and streams the uploaded PDF on download', function (): void {
+    Storage::fake('public');
+
+    $ppbj = User::where('username', 'ppbj')->firstOrFail();
+    $perlengkapan = User::where('username', 'perlengkapan')->firstOrFail();
+    $paket = siapkanPaketSiapKontrak('025/PL4.TIK/2026', 'PKT/2026/025', 115000000);
+
+    $this->actingAs($ppbj)
+        ->post(route('kontrak.store'), [
+            'kode_paket' => $paket->nomor_paket,
+            'nama_vendor' => 'PT Mitra Komputer Nusantara',
+            'nomor_kontrak_spk' => 'SPK-PNJ/20261202/025',
+            'nilai_kontrak' => 112000000,
+            'tipe_dokumen' => 'spk',
+            'tanggal_mulai' => now()->format('Y-m-d'),
+            'tanggal_selesai' => now()->addDays(20)->format('Y-m-d'),
+            'file_spk' => UploadedFile::fake()->create('spk_025.pdf', 150, 'application/pdf'),
+        ])
+        ->assertRedirect(route('kontrak.index'));
+
+    // menolak penerbitan BAST langsung bila file_bast_signed dikosongkan.
+    $this->actingAs($perlengkapan)
+        ->from(route('penerimaan.index'))
+        ->post(route('penerimaan.store'), [
+            'nomor_kontrak_spk' => 'SPK-PNJ/20261202/025',
+            'nomor_bast' => 'BAST/2026/PDF/001',
+            'tanggal_terima' => now()->format('Y-m-d'),
+            'status_fisik' => 'terima',
+            'kategori_belanja' => 'belanja_modal',
+        ])
+        ->assertRedirect(route('penerimaan.index'))
+        ->assertSessionHasErrors([
+            'file_bast_signed' => 'Bukti serah terima bertanda tangan berformat PDF wajib diunggah.',
+        ]);
+
+    // menolak unggahan non-PDF (.jpg) dan gambar JPEG yang diganti ekstensi ke .pdf.
+    foreach ([
+        UploadedFile::fake()->image('scan_bast.jpg'),
+        UploadedFile::fake()->createWithContent('bast_palsu.pdf', "\xFF\xD8\xFF\xE0notapdf"),
+    ] as $badFile) {
+        $this->actingAs($perlengkapan)
+            ->from(route('penerimaan.index'))
+            ->post(route('penerimaan.store'), [
+                'nomor_kontrak_spk' => 'SPK-PNJ/20261202/025',
+                'nomor_bast' => 'BAST/2026/PDF/001',
+                'tanggal_terima' => now()->format('Y-m-d'),
+                'status_fisik' => 'terima',
+                'kategori_belanja' => 'belanja_modal',
+                'file_bast_signed' => $badFile,
+            ])
+            ->assertRedirect(route('penerimaan.index'))
+            ->assertSessionHasErrors([
+                'file_bast_signed' => 'Bukti serah terima bertanda tangan harus berupa dokumen resmi berformat PDF.',
+            ]);
+    }
+
+    // unggahan PDF resmi tersimpan dan rute dokumen.pdf menyalurkan isi berkas asli tersebut.
+    $uploadedPdfContent = "%PDF-1.4\n%BAST-ASLI-UNGGAHAN-PENGUJI\n%%EOF";
+    $this->actingAs($perlengkapan)
+        ->post(route('penerimaan.store'), [
+            'nomor_kontrak_spk' => 'SPK-PNJ/20261202/025',
+            'nomor_bast' => 'BAST/2026/PDF/001',
+            'tanggal_terima' => now()->format('Y-m-d'),
+            'status_fisik' => 'terima',
+            'kategori_belanja' => 'belanja_modal',
+            'file_bast_signed' => UploadedFile::fake()->createWithContent('bast_resmi.pdf', $uploadedPdfContent),
+        ])
+        ->assertRedirect(route('penerimaan.index'))
+        ->assertSessionHas('success');
+
+    $bast = PenerimaanBarang::where('nomor_bast', 'BAST/2026/PDF/001')->firstOrFail();
+    Storage::disk('public')->assertExists($bast->file_bast_signed);
+
+    $downloadResponse = $this->actingAs($perlengkapan)
+        ->get(route('dokumen.pdf', ['jenis' => 'bast', 'id' => $bast->nomor_bast]))
+        ->assertOk()
+        ->assertHeader('Content-Type', 'application/pdf');
+
+    expect($downloadResponse->getContent())->toBe($uploadedPdfContent);
 });

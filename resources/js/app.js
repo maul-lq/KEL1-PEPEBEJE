@@ -50,6 +50,7 @@ import {
 } from './modules/profile/app.js';
 import { paketCreate, paketEdit, paketIndexPage, paketSplitJenis } from './modules/paket/app.js';
 import { kontrakManager } from './modules/kontrak/app.js';
+import { bastSignaturePopover, penerimaanBastForm } from './modules/penerimaan/app.js';
 import {
     initPembayaranPencairan,
     pembayaranPengajuan,
@@ -103,6 +104,8 @@ const alpineComponents = {
     paketIndexPage,
     paketSplitJenis,
     kontrakManager,
+    bastSignaturePopover,
+    penerimaanBastForm,
     pembayaranPengajuan,
     pembayaranRejectRow,
 };

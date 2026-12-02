@@ -6,7 +6,7 @@
  * Ringkasan : Mengelola tab dokumen perikatan, pratinjau paket, dan pengisian otomatis batas kontrak definitif pada formulir SPK/Kontrak.
  */
 
-import { formatRupiahId, parseJsonDataset } from '../shared/app.js';
+import { formatRupiahId, getStrictPdfValidationError, parseJsonDataset } from '../shared/app.js';
 
 /**
  * Memeriksa apakah berkas kontrak perikatan yang dipilih/di-drop murni berformat dokumen PDF (maksimal 10 MB).
@@ -18,24 +18,11 @@ import { formatRupiahId, parseJsonDataset } from '../shared/app.js';
  * Contoh pemanggilan: `const galat = getSpkFileValidationError(file);`
  */
 function getSpkFileValidationError(file) {
-    if (!file) {
-        return '';
-    }
-
-    const parts = String(file.name || '').split('.');
-    const ext = parts.length > 1 ? parts.pop().toLowerCase() : '';
-    const mime = String(file.type || '').toLowerCase();
-    const allowedMimes = ['application/pdf', 'application/x-pdf'];
-
-    if (ext !== 'pdf' || (mime !== '' && !allowedMimes.includes(mime))) {
-        return 'Berkas SPK/Kontrak harus berupa dokumen resmi berformat PDF.';
-    }
-
-    if (file.size > 10 * 1024 * 1024) {
-        return 'Ukuran berkas SPK/Kontrak melebihi batas maksimal 10 MB.';
-    }
-
-    return '';
+    return getStrictPdfValidationError(
+        file,
+        'Berkas SPK/Kontrak harus berupa dokumen resmi berformat PDF.',
+        'Ukuran berkas SPK/Kontrak melebihi batas maksimal 10 MB.',
+    );
 }
 
 /**

@@ -17,7 +17,7 @@
   Contoh pemanggilan: `@include('penerimaan.partials.index-bast-table-and-lightbox')`
 --}}
     {{-- 5. Tabel Daftar Dokumen Serah Terima --}}
-    <div class="rounded-2xl bg-white shadow-sm border border-slate-200/80 overflow-hidden">
+    <div x-data="bastSignaturePopover" @keydown.escape.window="dismiss()" class="rounded-2xl bg-white shadow-sm border border-slate-200/80 overflow-hidden">
         <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
             <div>
                 <h3 class="text-sm font-bold text-[#213153]">Daftar Dokumen Serah Terima Barang</h3>
@@ -52,7 +52,7 @@
                                 </td>
 
                                 <td class="px-5 py-4">
-                                    <span class="font-mono font-semibold text-slate-800 block">{{ $b->nomor_paket }}</span>
+                                    <span class="font-mono font-semibold text-slate-800 block"><a href="{{ route('paket.show', $b->nomor_paket) }}" class="hover:underline">{{ $b->nomor_paket }}</a></span>
                                     <span class="text-[11px] text-slate-400 font-mono mt-0.5 block">{{ $b->nomor_kontrak_spk ?: ($b->paket && $b->paket->nomor_kwitansi_belanja ? 'Kwitansi: ' . $b->paket->nomor_kwitansi_belanja : 'Belanja Langsung') }}</span>
                                 </td>
 
@@ -60,7 +60,7 @@
                                     <div class="font-medium text-slate-800">{{ $b->tanggal_penerimaan ? \Carbon\Carbon::parse($b->tanggal_penerimaan)->format('d/m/Y') : '-' }}</div>
                                     @if($b->waktu_selesai_inspeksi)
                                         <div class="text-[10px] text-slate-400 font-mono mt-0.5" title="Waktu Selesai Pemeriksaan Fisik">
-                                            Selesai: {{ \Carbon\Carbon::parse($b->waktu_selesai_inspeksi)->format('H:i') }} WIB
+                                            Selesai: {{ \Carbon\Carbon::parse($b->waktu_selesai_inspeksi)->format('H:i:s') }} WIB
                                         </div>
                                     @endif
                                 </td>
@@ -106,9 +106,28 @@
 
                                 <td class="px-5 py-4">
                                     @if(!empty($b->ttd_digital_bast))
-                                        <code class="text-[10px] bg-slate-100 text-slate-700 px-1.5 py-0.5 rounded font-mono">
+                                        @php
+                                            $sigPayload = [
+                                                'id' => $b->id_penerimaan,
+                                                'nomor_bast' => $b->nomor_bast,
+                                                'pemeriksa' => $b->user?->nama ?? '-',
+                                                'waktu_pemeriksaan' => $b->waktu_selesai_inspeksi
+                                                    ? \Carbon\Carbon::parse($b->waktu_selesai_inspeksi)->format('d/m/Y H:i:s') . ' WIB'
+                                                    : '-',
+                                                'kode_verifikasi' => $b->ttd_digital_bast,
+                                            ];
+                                        @endphp
+                                        {{-- menampilkan 16 karakter awal agar tabel tetap ringkas; arahkan kursor untuk pratinjau atau klik agar popover rincian BAST tetap terbuka. --}}
+                                        <button
+                                            type="button"
+                                            @mouseenter="onHover({{ \Illuminate\Support\Js::from($sigPayload) }}, $el)"
+                                            @mouseleave="onLeave()"
+                                            @click.stop="onPin({{ \Illuminate\Support\Js::from($sigPayload) }}, $el)"
+                                            class="inline-flex items-center text-[10px] bg-slate-100 hover:bg-slate-200/80 text-slate-700 px-1.5 py-0.5 rounded font-mono transition cursor-pointer border border-transparent hover:border-slate-300"
+                                            title="Arahkan kursor atau klik untuk melihat rincian tanda tangan digital BAST"
+                                        >
                                             {{ substr($b->ttd_digital_bast, 0, 16) }}...
-                                        </code>
+                                        </button>
                                     @elseif($b->status_fisik === 'tidak_sesuai')
                                         <span class="text-[11px] text-rose-700 font-semibold">Klaim Garansi / Tindak Lanjut</span>
                                     @elseif($b->status_fisik === 'pending')
@@ -149,6 +168,53 @@
                 {{ $bastList->links() }}
             </div>
         @endif
+
+        {{-- Popover Tanda Tangan Digital BAST (muncul saat hover, menetap saat diklik, tutup lewat tombol x atau klik luar) --}}
+        <div
+            x-show="active !== null"
+            x-cloak
+            x-transition.opacity.duration.150ms
+            @mouseenter="cancelClose()"
+            @mouseleave="onLeave()"
+            @click.outside="dismiss()"
+            :style="{ top: posTop + 'px', left: posLeft + 'px' }"
+            class="fixed z-50 w-[340px] max-w-[calc(100vw-2rem)] rounded-xl bg-white p-4 shadow-xl border border-slate-200 text-left"
+            role="dialog"
+            aria-label="Tanda Tangan Digital BAST"
+        >
+            <div class="flex items-center justify-between gap-2 pb-2.5 mb-2.5 border-b border-slate-100">
+                <h4 class="text-xs font-bold text-[#213153]">Tanda Tangan Digital BAST</h4>
+                <button
+                    type="button"
+                    @click="dismiss()"
+                    aria-label="Tutup"
+                    class="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 transition"
+                >
+                    <svg class="size-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+
+            <dl class="space-y-2 text-[11px]">
+                <div>
+                    <dt class="text-slate-500">Nomor Serah Terima</dt>
+                    <dd class="font-mono font-semibold text-slate-800 mt-0.5" x-text="active?.nomor_bast"></dd>
+                </div>
+                <div>
+                    <dt class="text-slate-500">Pemeriksa</dt>
+                    <dd class="font-medium text-slate-800 mt-0.5" x-text="active?.pemeriksa"></dd>
+                </div>
+                <div>
+                    <dt class="text-slate-500">Waktu Pemeriksaan</dt>
+                    <dd class="font-mono text-slate-800 mt-0.5" x-text="active?.waktu_pemeriksaan"></dd>
+                </div>
+                <div>
+                    <dt class="text-slate-500">Kode Verifikasi</dt>
+                    <dd class="mt-1">
+                        <code class="block rounded-lg bg-slate-50 border border-slate-200 px-2.5 py-2 font-mono text-[10px] text-slate-700 break-all select-all" x-text="active?.kode_verifikasi"></code>
+                    </dd>
+                </div>
+            </dl>
+        </div>
     </div>
 
     {{-- Lightbox Modal untuk Thumbnail Foto Barang --}}

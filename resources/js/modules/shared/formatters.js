@@ -73,3 +73,32 @@ export function formatRupiahInput(val) {
     rupiah = split[1] !== undefined ? `${rupiah},${split[1]}` : rupiah;
     return rupiah ? `Rp ${rupiah}` : '';
 }
+
+/**
+ * Memeriksa apakah berkas unggahan di browser murni berformat dokumen PDF dan tidak melampaui batas 10 MB.
+ *
+ * Tujuan: menyatukan validasi klien untuk seluruh formulir berkas PDF resmi (SPK, BAST) tanpa duplikasi logika.
+ * Parameter: `{File|null} file`, `{string} invalidFormatMessage`, `{string} maxSizeMessage`.
+ * Nilai kembali: `{string}` Pesan kesalahan validasi, atau string kosong bila berkas valid/kosong.
+ * Contoh pemanggilan: `const err = getStrictPdfValidationError(file, 'Harus PDF.', 'Maksimal 10 MB.');`
+ */
+export function getStrictPdfValidationError(file, invalidFormatMessage, maxSizeMessage) {
+    if (!file) {
+        return '';
+    }
+
+    const parts = String(file.name || '').split('.');
+    const ext = parts.length > 1 ? parts.pop().toLowerCase() : '';
+    const mime = String(file.type || '').toLowerCase();
+    const allowedMimes = ['application/pdf', 'application/x-pdf'];
+
+    if (ext !== 'pdf' || (mime !== '' && !allowedMimes.includes(mime))) {
+        return invalidFormatMessage;
+    }
+
+    if (file.size > 10 * 1024 * 1024) {
+        return maxSizeMessage;
+    }
+
+    return '';
+}

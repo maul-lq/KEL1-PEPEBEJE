@@ -168,17 +168,41 @@ class PenerimaanBarang extends Model
     }
 
     /**
+     * menghitung ulang token HMAC dari kolom yang tersimpan (nomor BAST, id pemeriksa, waktu inspeksi) agar keaslian BAST bisa dicek kapan pun.
+     *
+     * @return string|null mengembalikan digest HMAC-SHA256, atau null bila waktu inspeksi/pemeriksa belum tercatat.
+     *
+     * Contoh pemanggilan:
+     * `$token = $bast->computeSignatureToken();`
+     */
+    public function computeSignatureToken(): ?string
+    {
+        // tanpa waktu inspeksi atau pemeriksa, payload tidak lengkap sehingga token tidak boleh dibentuk.
+        if (! $this->waktu_selesai_inspeksi || ! $this->id_user) {
+            return null;
+        }
+
+        return self::generateSignatureToken(
+            (string) $this->nomor_bast,
+            (int) $this->id_user,
+            $this->waktu_selesai_inspeksi->toIso8601String()
+        );
+    }
+
+    /**
      * memverifikasi integritas token tanda tangan digital BAST dengan perbandingan waktu konstan.
      *
-     * @param  string  $expectedToken  menerima token HMAC pembanding hasil komputasi ulang.
+     * @param  string|null  $expectedToken  menerima token pembanding; bila null, token dihitung ulang dari kolom tersimpan.
      * @return bool mengembalikan true jika tanda tangan identik, atau false jika kosong/berbeda.
      *
      * Contoh pemanggilan:
-     * `$valid = $bast->verifyTtdDigital($expectedHash);`
+     * `$valid = $bast->verifyTtdDigital();`
      */
-    public function verifyTtdDigital(string $expectedToken): bool
+    public function verifyTtdDigital(?string $expectedToken = null): bool
     {
-        if (empty($this->ttd_digital_bast)) {
+        $expectedToken ??= $this->computeSignatureToken();
+
+        if (empty($this->ttd_digital_bast) || empty($expectedToken)) {
             return false;
         }
 
