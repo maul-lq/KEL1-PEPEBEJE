@@ -23,14 +23,14 @@
     @php
         $canSignBastNow = Auth::user()?->hasPermission('penerimaan.bast_sign') ?? false;
     @endphp
-    <div class="rounded-2xl bg-white p-6 md:p-8 shadow-sm border border-slate-200/80">
+    <div x-data="penerimaanBastForm" data-initial-status="{{ old('status_fisik', 'terima') }}" class="rounded-2xl bg-white p-6 md:p-8 shadow-sm border border-slate-200/80">
         <div class="border-b border-slate-100 pb-4 mb-6">
             <h2 class="text-base font-bold text-[#213153]">
                 {{ $canSignBastNow ? 'Formulir Pemeriksaan & Serah Terima Barang' : 'Formulir Pemeriksaan Fisik Barang' }}
             </h2>
         </div>
 
-        <form action="{{ route('penerimaan.store') }}" method="POST" enctype="multipart/form-data" class="space-y-6">
+        <form action="{{ route('penerimaan.store') }}" method="POST" enctype="multipart/form-data" @submit="onSubmitPdfCheck($event, 'main', $refs.mainBastFile, {{ $canSignBastNow ? 'true' : 'false' }} && statusFisik === 'terima')" class="space-y-6">
             @csrf
             <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
 
@@ -106,6 +106,7 @@
                     <select
                         id="status_fisik"
                         name="status_fisik"
+                        x-model="statusFisik"
                         required
                         class="w-full h-11 rounded-xl border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-800 focus:border-[#0969da] focus:ring-2 focus:ring-[#0969da]/20"
                     >
@@ -157,33 +158,38 @@
                 </div>
 
                 @if($canSignBastNow)
-                <div>
+                {{-- hanya tampil dan wajib diunggah saat kondisi terima dipilih karena BAST bertanda tangan belum terbit pada kondisi tidak_sesuai. --}}
+                <div
+                    x-show="statusFisik === 'terima'"
+                    x-cloak
+                    @dragover.prevent="dragging['main'] = true"
+                    @dragleave.prevent="dragging['main'] = false"
+                    @drop.prevent="onDropPdf($event, 'main', $refs.mainBastFile)"
+                    :class="dragging['main'] ? 'ring-2 ring-[#0969da]/30 rounded-xl p-2 -m-2 bg-blue-50/40' : ''"
+                    class="md:col-span-2"
+                >
                     <label for="file_bast_signed" class="block text-xs font-bold text-slate-700 mb-1">
-                        Unggah Bukti Serah Terima Bertanda Tangan <span class="text-slate-400 font-normal">(Opsional)</span>
+                        Unggah Bukti Serah Terima Bertanda Tangan (PDF) <span class="text-rose-500">*</span>
                     </label>
                     <input
                         type="file"
                         id="file_bast_signed"
                         name="file_bast_signed"
-                        accept=".pdf,image/*"
-                        class="w-full text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-[#0969da] hover:file:bg-blue-100"
+                        x-ref="mainBastFile"
+                        accept=".pdf"
+                        :required="statusFisik === 'terima'"
+                        :disabled="statusFisik !== 'terima'"
+                        @change="onChangePdf($event, 'main')"
+                        :class="errors['main'] ? 'border-rose-400 bg-rose-50/40' : '{{ $errors->has('file_bast_signed') ? 'border-rose-400 bg-rose-50/40' : 'border-slate-200 bg-white' }}'"
+                        class="w-full rounded-xl border p-2 text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-[#0969da] hover:file:bg-blue-100"
                     />
-                    <p class="text-[11px] text-slate-400 mt-1">Jika kosong, sistem membuat dokumen serah terima bertanda tangan digital secara otomatis.</p>
+                    <p class="text-[11px] text-slate-400 mt-1">Format wajib: PDF (maks. 10 MB).</p>
+                    <p x-show="errors['main']" x-cloak x-text="errors['main']" role="alert" class="text-[11px] text-rose-600 mt-1 font-medium"></p>
+                    @error('file_bast_signed')
+                        <p class="text-[11px] text-rose-600 mt-1 font-medium">{{ $message }}</p>
+                    @enderror
                 </div>
                 @endif
-
-                <div class="md:col-span-2">
-                    <label for="file_penerimaan_pihak3" class="block text-xs font-bold text-slate-700 mb-1">
-                        Surat Jalan / Bukti Pengiriman
-                    </label>
-                    <input
-                        type="file"
-                        id="file_penerimaan_pihak3"
-                        name="file_penerimaan_pihak3"
-                        accept=".pdf,image/*"
-                        class="w-full text-xs text-slate-600 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-[#0969da] hover:file:bg-blue-100"
-                    />
-                </div>
 
                 <div class="md:col-span-2">
                     <label for="catatan_pemeriksaan" class="block text-xs font-bold text-slate-700 mb-1">

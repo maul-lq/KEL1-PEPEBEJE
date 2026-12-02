@@ -23,6 +23,7 @@ use App\Services\PengadaanRoutingService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 
 /**
  * Layanan Pemrosesan Pemeriksaan Fisik & Pengesahan BAST (ProcessPenerimaanBastService)
@@ -76,6 +77,12 @@ class ProcessPenerimaanBastService
             $request->merge(['status_fisik' => $request->input('kondisi_barang')]);
         }
 
+        $kondisiInput = (string) ($request->input('status_fisik') ?: $request->input('kondisi_barang') ?: 'terima');
+        $isTerimaInput = in_array($kondisiInput, ['terima', 'diterima_lengkap', 'sesuai'], true);
+        $canSignBast = $user->hasPermission('penerimaan.bast_sign');
+        // hanya mewajibkan dan menerbitkan berkas BAST bertanda tangan PDF saat barang dinyatakan sesuai serta pengguna memegang izin penerimaan.bast_sign.
+        $langsungSahkanBast = $canSignBast && $isTerimaInput;
+
         $validated = $request->validate([
             'nomor_kontrak_spk' => ['required_without:nomor_paket', 'nullable', 'exists:kontrak_spk,nomor_spk'],
             'nomor_paket' => ['required_without:nomor_kontrak_spk', 'nullable', 'exists:paket_pengadaan,nomor_paket'],
@@ -87,13 +94,10 @@ class ProcessPenerimaanBastService
             'foto_barang' => ['nullable'],
             'foto_barang.*' => ['nullable', DokumenUploadRule::pdfOrImage()],
             'keterangan_foto' => ['nullable', 'string', 'max:255'],
-            'file_bast_signed' => ['nullable', DokumenUploadRule::pdfOrImage()],
-            'file_penerimaan_pihak3' => ['nullable', DokumenUploadRule::pdfOrImage()],
+            'file_bast_signed' => $this->bastSignedRules($langsungSahkanBast),
             'catatan_pemeriksaan' => ['nullable', 'string'],
-        ]);
+        ], $this->bastSignedMessages());
 
-        $kondisiInput = $validated['status_fisik'] ?? $validated['kondisi_barang'] ?? 'terima';
-        $isTerimaInput = in_array($kondisiInput, ['terima', 'diterima_lengkap', 'sesuai'], true);
         $isTidakSesuai = ! $isTerimaInput;
 
         // mewajibkan rincian kerusakan/kekurangan/uji lanjutan saat kondisi barang tidak sesuai agar tindak lanjut memiliki dasar jelas.
@@ -103,31 +107,23 @@ class ProcessPenerimaanBastService
             ])->withInput();
         }
 
-        $canSignBast = $user->hasPermission('penerimaan.bast_sign');
-
         $nomorPaket = $validated['nomor_paket'] ?? null;
         if (empty($nomorPaket)) {
             $spk = KontrakSPK::where('nomor_spk', $validated['nomor_kontrak_spk'])->firstOrFail();
             $nomorPaket = $spk->nomor_paket;
         }
 
-        $pihak3Path = $request->hasFile('file_penerimaan_pihak3')
-            ? $request->file('file_penerimaan_pihak3')->store('pihak3', 'public')
-            : null;
-
-        // hanya menerbitkan tanda tangan digital dan mengesahkan BAST bila barang sesuai pesanan serta pengguna memegang izin penerimaan.bast_sign.
-        $langsungSahkanBast = $canSignBast && $isTerimaInput;
         $statusFisikFinal = ! $isTerimaInput
             ? $kondisiInput
             : ($canSignBast ? $kondisiInput : PenerimaanBarang::STATUS_MENUNGGU_BAST);
 
         $bastSignedPath = null;
         $tokenHmac = null;
+        // memakai satu stempel waktu (dibulatkan ke detik sesuai presisi kolom timestamp) untuk waktu inspeksi dan payload HMAC agar token bisa dihitung ulang dari data tersimpan.
+        $waktuInspeksi = now()->startOfSecond();
         if ($langsungSahkanBast) {
-            $bastSignedPath = $request->hasFile('file_bast_signed')
-                ? $request->file('file_bast_signed')->store('bast', 'public')
-                : ('bast/'.str_replace(['/', '\\'], '_', $validated['nomor_bast']).'.pdf');
-            $tokenHmac = PenerimaanBarang::generateSignatureToken($validated['nomor_bast'], $user->id_user);
+            $bastSignedPath = $request->file('file_bast_signed')->store('bast', 'public');
+            $tokenHmac = PenerimaanBarang::generateSignatureToken($validated['nomor_bast'], $user->id_user, $waktuInspeksi->toIso8601String());
         }
 
         $penerimaan = PenerimaanBarang::create([
@@ -139,9 +135,9 @@ class ProcessPenerimaanBastService
             'kategori_belanja' => $validated['kategori_belanja'] ?? PenerimaanBarang::KATEGORI_BELANJA_BARANG,
             'ttd_digital_bast' => $tokenHmac,
             'file_bast_signed' => $bastSignedPath,
-            'file_penerimaan_pihak3' => $pihak3Path,
+            'file_penerimaan_pihak3' => null,
             'catatan_pemeriksaan' => $validated['catatan_pemeriksaan'] ?? null,
-            'waktu_selesai_inspeksi' => now(),
+            'waktu_selesai_inspeksi' => $waktuInspeksi,
         ]);
 
         $this->simpanFotoDokumentasi($request, $penerimaan, $validated['keterangan_foto'] ?? null);
@@ -249,11 +245,7 @@ class ProcessPenerimaanBastService
      */
     public function signBast(Request $request, int $idPenerimaan, User $user): RedirectResponse
     {
-        $validated = $request->validate([
-            'file_bast_signed' => ['nullable', DokumenUploadRule::pdfOrImage()],
-            'catatan_pemeriksaan' => ['nullable', 'string'],
-        ]);
-
+        // mencari entitas BAST terlebih dahulu agar ID tidak dikenal tetap menghasilkan 404 sebelum validasi berkas.
         $penerimaan = PenerimaanBarang::findOrFail($idPenerimaan);
 
         if ($penerimaan->status_fisik === PenerimaanBarang::STATUS_TERIMA && ! empty($penerimaan->ttd_digital_bast)) {
@@ -266,13 +258,18 @@ class ProcessPenerimaanBastService
                 ->with('error', "Catatan pemeriksaan {$penerimaan->nomor_bast} berstatus {$penerimaan->status_fisik}. Lakukan pemeriksaan ulang setelah barang pengganti tiba.");
         }
 
-        $bastSignedPath = $request->hasFile('file_bast_signed')
-            ? $request->file('file_bast_signed')->store('bast', 'public')
-            : ($penerimaan->file_bast_signed ?: ('bast/'.str_replace(['/', '\\'], '_', $penerimaan->nomor_bast).'.pdf'));
+        $validated = $request->validate([
+            'file_bast_signed' => $this->bastSignedRules(true),
+            'catatan_pemeriksaan' => ['nullable', 'string'],
+        ], $this->bastSignedMessages());
+
+        $bastSignedPath = $request->file('file_bast_signed')->store('bast', 'public');
 
         $statusLama = $penerimaan->status_fisik;
         $penerimaan->status_fisik = PenerimaanBarang::STATUS_TERIMA;
-        $penerimaan->ttd_digital_bast = PenerimaanBarang::generateSignatureToken($penerimaan->nomor_bast, $user->id_user);
+        // waktu inspeksi lama dipertahankan dan hanya diisi bila kosong, lalu hash diikat ke pemeriksa fisik (id_user baris ini), bukan ke pengesah yang tercatat di audit log.
+        $penerimaan->waktu_selesai_inspeksi ??= now()->startOfSecond();
+        $penerimaan->ttd_digital_bast = $penerimaan->computeSignatureToken();
         $penerimaan->file_bast_signed = $bastSignedPath;
         if (! empty($validated['catatan_pemeriksaan'])) {
             $penerimaan->catatan_pemeriksaan = $validated['catatan_pemeriksaan'];
@@ -317,15 +314,6 @@ class ProcessPenerimaanBastService
      */
     public function resolveTidakSesuai(Request $request, int $idPenerimaan, User $user): RedirectResponse
     {
-        $validated = $request->validate([
-            'tanggal_terima' => ['nullable', 'date'],
-            'foto_barang' => ['nullable'],
-            'foto_barang.*' => ['nullable', DokumenUploadRule::pdfOrImage()],
-            'keterangan_foto' => ['nullable', 'string', 'max:255'],
-            'file_bast_signed' => ['nullable', DokumenUploadRule::pdfOrImage()],
-            'catatan_pemeriksaan' => ['nullable', 'string'],
-        ]);
-
         $penerimaan = PenerimaanBarang::findOrFail($idPenerimaan);
 
         if (! in_array($penerimaan->status_fisik, [PenerimaanBarang::STATUS_TIDAK_SESUAI, PenerimaanBarang::STATUS_PENDING], true)) {
@@ -334,6 +322,16 @@ class ProcessPenerimaanBastService
         }
 
         $canSignBast = $user->hasPermission('penerimaan.bast_sign');
+
+        $validated = $request->validate([
+            'tanggal_terima' => ['nullable', 'date'],
+            'foto_barang' => ['nullable'],
+            'foto_barang.*' => ['nullable', DokumenUploadRule::pdfOrImage()],
+            'keterangan_foto' => ['nullable', 'string', 'max:255'],
+            'file_bast_signed' => $this->bastSignedRules($canSignBast),
+            'catatan_pemeriksaan' => ['nullable', 'string'],
+        ], $this->bastSignedMessages());
+
         $statusLama = $penerimaan->status_fisik;
 
         if (! empty($validated['tanggal_terima'])) {
@@ -342,14 +340,13 @@ class ProcessPenerimaanBastService
         if (! empty(trim((string) ($validated['catatan_pemeriksaan'] ?? '')))) {
             $penerimaan->catatan_pemeriksaan = trim((string) $validated['catatan_pemeriksaan']);
         }
-        $penerimaan->waktu_selesai_inspeksi = now();
+        $penerimaan->waktu_selesai_inspeksi = now()->startOfSecond();
 
         if ($canSignBast) {
             $penerimaan->status_fisik = PenerimaanBarang::STATUS_TERIMA;
-            $penerimaan->ttd_digital_bast = PenerimaanBarang::generateSignatureToken($penerimaan->nomor_bast, $user->id_user);
-            $penerimaan->file_bast_signed = $request->hasFile('file_bast_signed')
-                ? $request->file('file_bast_signed')->store('bast', 'public')
-                : ('bast/'.str_replace(['/', '\\'], '_', $penerimaan->nomor_bast).'.pdf');
+            // hash diikat ke pemeriksa tercatat dan waktu inspeksi ulang barang pengganti agar bisa dihitung ulang lewat verifyTtdDigital().
+            $penerimaan->ttd_digital_bast = $penerimaan->computeSignatureToken();
+            $penerimaan->file_bast_signed = $request->file('file_bast_signed')->store('bast', 'public');
         } else {
             $penerimaan->status_fisik = PenerimaanBarang::STATUS_MENUNGGU_BAST;
         }
@@ -437,5 +434,38 @@ class ProcessPenerimaanBastService
             'foto_dokumentasi' => 'dokumentasi_barang/item_default.jpg',
             'keterangan_foto' => $keteranganInput ?? 'Foto fisik barang item terlihat',
         ]);
+    }
+
+    /**
+     * Menyusun aturan validasi berkas BAST bertanda tangan (`file_bast_signed`) yang wajib PDF saat pengesahan berlangsung.
+     *
+     * @param  bool  $required  Menandakan apakah BAST langsung disahkan pada langkah ini.
+     * @return array<int, mixed> Daftar aturan validasi Laravel untuk field `file_bast_signed`.
+     *
+     * Contoh pemanggilan:
+     * `'file_bast_signed' => $this->bastSignedRules($langsungSahkanBast)`
+     */
+    private function bastSignedRules(bool $required): array
+    {
+        return [
+            Rule::requiredIf($required),
+            'nullable',
+            DokumenUploadRule::strictPdfClosure('Bukti serah terima bertanda tangan harus berupa dokumen resmi berformat PDF.'),
+        ];
+    }
+
+    /**
+     * Menyediakan pesan error berbahasa Indonesia saat berkas PDF BAST bertanda tangan belum diunggah.
+     *
+     * @return array<string, string> Peta pesan validasi khusus `file_bast_signed`.
+     *
+     * Contoh pemanggilan:
+     * `$request->validate($rules, $this->bastSignedMessages());`
+     */
+    private function bastSignedMessages(): array
+    {
+        return [
+            'file_bast_signed.required' => 'Bukti serah terima bertanda tangan berformat PDF wajib diunggah.',
+        ];
     }
 }

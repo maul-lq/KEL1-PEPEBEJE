@@ -21,7 +21,7 @@
     @php
         $canSignResolvedBast = Auth::user()?->hasPermission('penerimaan.bast_sign') ?? false;
     @endphp
-    <div class="rounded-2xl bg-white p-6 md:p-8 shadow-sm border border-rose-200/80 space-y-5">
+    <div x-data="penerimaanBastForm" class="rounded-2xl bg-white p-6 md:p-8 shadow-sm border border-rose-200/80 space-y-5">
         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-slate-100 pb-4">
             <div>
                 <h2 class="text-base font-bold text-[#213153]">Antrean Tindak Lanjut Barang Tidak Sesuai</h2>
@@ -66,9 +66,10 @@
                         </p>
                     @endif
 
-                    <form action="{{ route('penerimaan.resolve-tidak-sesuai', $item->id_penerimaan) }}" method="POST" enctype="multipart/form-data" class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end bg-white p-4 rounded-xl border border-slate-200">
+                    @php $resolveFormKey = 'resolve-' . $item->id_penerimaan; @endphp
+                    <form action="{{ route('penerimaan.resolve-tidak-sesuai', $item->id_penerimaan) }}" method="POST" enctype="multipart/form-data" @submit="onSubmitPdfCheck($event, '{{ $resolveFormKey }}', $refs['resolveBastFile_{{ $item->id_penerimaan }}'], {{ $canSignResolvedBast ? 'true' : 'false' }})" class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end bg-white p-4 rounded-xl border border-slate-200">
                         @csrf
-                        <div class="md:col-span-4">
+                        <div class="{{ $canSignResolvedBast ? 'md:col-span-3' : 'md:col-span-4' }}">
                             <label class="block text-xs font-bold text-slate-700 mb-1">
                                 Foto Barang Pengganti <span class="text-slate-400 font-normal">(Opsional)</span>
                             </label>
@@ -80,7 +81,30 @@
                                 class="w-full text-xs text-slate-600 file:mr-2.5 file:py-1 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-[#0969da] hover:file:bg-blue-100"
                             />
                         </div>
-                        <div class="md:col-span-5">
+                        @if($canSignResolvedBast)
+                        <div
+                            class="md:col-span-4"
+                            @dragover.prevent="dragging['{{ $resolveFormKey }}'] = true"
+                            @dragleave.prevent="dragging['{{ $resolveFormKey }}'] = false"
+                            @drop.prevent="onDropPdf($event, '{{ $resolveFormKey }}', $refs['resolveBastFile_{{ $item->id_penerimaan }}'])"
+                        >
+                            <label class="block text-xs font-bold text-slate-700 mb-1">
+                                Unggah BAST Bertanda Tangan (PDF) <span class="text-rose-500">*</span>
+                            </label>
+                            <input
+                                type="file"
+                                name="file_bast_signed"
+                                x-ref="resolveBastFile_{{ $item->id_penerimaan }}"
+                                accept=".pdf"
+                                required
+                                @change="onChangePdf($event, '{{ $resolveFormKey }}')"
+                                :class="errors['{{ $resolveFormKey }}'] ? 'border-rose-400 bg-rose-50/40' : 'border-slate-200 bg-white'"
+                                class="w-full rounded-lg border p-1.5 text-xs text-slate-600 file:mr-2.5 file:py-1 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-teal-50 file:text-teal-800 hover:file:bg-teal-100"
+                            />
+                            <p x-show="errors['{{ $resolveFormKey }}']" x-cloak x-text="errors['{{ $resolveFormKey }}']" role="alert" class="text-[11px] text-rose-600 mt-1 font-medium"></p>
+                        </div>
+                        @endif
+                        <div class="{{ $canSignResolvedBast ? 'md:col-span-3' : 'md:col-span-5' }}">
                             <label class="block text-xs font-bold text-slate-700 mb-1">
                                 Catatan Hasil Pemeriksaan Ulang <span class="text-slate-400 font-normal">(Opsional)</span>
                             </label>
@@ -91,7 +115,7 @@
                                 class="w-full h-9 rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-800 focus:border-teal-600 focus:outline-none"
                             />
                         </div>
-                        <div class="md:col-span-3 flex justify-end">
+                        <div class="{{ $canSignResolvedBast ? 'md:col-span-2' : 'md:col-span-3' }} flex justify-end">
                             <button
                                 type="submit"
                                 class="w-full md:w-auto px-5 py-2 rounded-xl bg-[#087F79] text-xs font-bold text-white hover:bg-[#06635e] shadow-xs transition inline-flex items-center justify-center gap-1.5 cursor-pointer"

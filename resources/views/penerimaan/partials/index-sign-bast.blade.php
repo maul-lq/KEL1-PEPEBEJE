@@ -16,7 +16,7 @@
   Contoh pemanggilan: `@include('penerimaan.partials.index-sign-bast')`
 --}}
 @if(Auth::user()?->hasPermission('penerimaan.bast_sign') && isset($antreanPengesahanBast) && $antreanPengesahanBast->isNotEmpty())
-    <div class="rounded-2xl bg-white p-6 md:p-8 shadow-sm border border-teal-200/80 space-y-5">
+    <div x-data="penerimaanBastForm" class="rounded-2xl bg-white p-6 md:p-8 shadow-sm border border-teal-200/80 space-y-5">
         <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 border-b border-slate-100 pb-4">
             <div>
                 <h2 class="text-base font-bold text-[#213153]">Antrean Pengesahan Berita Acara Serah Terima</h2>
@@ -61,18 +61,29 @@
                         </p>
                     @endif
 
-                    <form action="{{ route('penerimaan.sign', $item->id_penerimaan) }}" method="POST" enctype="multipart/form-data" class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end bg-white p-4 rounded-xl border border-slate-200">
+                    @php $signFormKey = 'sign-' . $item->id_penerimaan; @endphp
+                    <form action="{{ route('penerimaan.sign', $item->id_penerimaan) }}" method="POST" enctype="multipart/form-data" @submit="onSubmitPdfCheck($event, '{{ $signFormKey }}', $refs['signBastFile_{{ $item->id_penerimaan }}'], true)" class="grid grid-cols-1 md:grid-cols-12 gap-3 items-end bg-white p-4 rounded-xl border border-slate-200">
                         @csrf
-                        <div class="md:col-span-5">
+                        <div
+                            class="md:col-span-5"
+                            @dragover.prevent="dragging['{{ $signFormKey }}'] = true"
+                            @dragleave.prevent="dragging['{{ $signFormKey }}'] = false"
+                            @drop.prevent="onDropPdf($event, '{{ $signFormKey }}', $refs['signBastFile_{{ $item->id_penerimaan }}'])"
+                        >
                             <label class="block text-xs font-bold text-slate-700 mb-1">
-                                Unggah BAST Bertanda Tangan <span class="text-slate-400 font-normal">(Opsional, PDF/Gambar)</span>
+                                Unggah Bukti Serah Terima Bertanda Tangan (PDF) <span class="text-rose-500">*</span>
                             </label>
                             <input
                                 type="file"
                                 name="file_bast_signed"
-                                accept=".pdf,image/*"
-                                class="w-full text-xs text-slate-600 file:mr-2.5 file:py-1 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-teal-50 file:text-teal-800 hover:file:bg-teal-100"
+                                x-ref="signBastFile_{{ $item->id_penerimaan }}"
+                                accept=".pdf"
+                                required
+                                @change="onChangePdf($event, '{{ $signFormKey }}')"
+                                :class="errors['{{ $signFormKey }}'] ? 'border-rose-400 bg-rose-50/40' : 'border-slate-200 bg-white'"
+                                class="w-full rounded-lg border p-1.5 text-xs text-slate-600 file:mr-2.5 file:py-1 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-teal-50 file:text-teal-800 hover:file:bg-teal-100"
                             />
+                            <p x-show="errors['{{ $signFormKey }}']" x-cloak x-text="errors['{{ $signFormKey }}']" role="alert" class="text-[11px] text-rose-600 mt-1 font-medium"></p>
                         </div>
                         <div class="md:col-span-4">
                             <label class="block text-xs font-bold text-slate-700 mb-1">

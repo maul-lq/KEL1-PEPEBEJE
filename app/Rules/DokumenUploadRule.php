@@ -59,6 +59,52 @@ class DokumenUploadRule implements ValidationRule
     }
 
     /**
+     * menyusun closure validasi PDF ketat yang juga menolak berkas ZIP/DOCX, gambar, maupun OLE yang disamarkan berekstensi `.pdf`.
+     *
+     * @param  string  $invalidMessage  menerima pesan galat domain saat berkas bukan PDF sah.
+     * @return Closure(string, mixed, Closure): void mengembalikan validator closure siap pakai di `$request->validate(...)`.
+     *
+     * Contoh pemanggilan:
+     * `'file_bast_signed' => ['required', DokumenUploadRule::strictPdfClosure('Bukti serah terima bertanda tangan harus berupa dokumen resmi berformat PDF.')]`
+     */
+    public static function strictPdfClosure(string $invalidMessage): Closure
+    {
+        return static function (string $attribute, mixed $value, Closure $fail) use ($invalidMessage): void {
+            if (! ($value instanceof UploadedFile) || ! $value->isValid()) {
+                $fail($invalidMessage);
+
+                return;
+            }
+
+            $ext = strtolower($value->getClientOriginalExtension());
+            $mime = strtolower((string) $value->getMimeType());
+            $allowedMimes = [
+                'application/pdf',
+                'application/x-pdf',
+                'application/x-empty',
+                'inode/x-empty',
+                'application/octet-stream',
+            ];
+
+            $realPath = $value->getRealPath();
+            $headerBytes = ($realPath && is_readable($realPath)) ? (string) file_get_contents($realPath, false, null, 0, 4) : '';
+            // menolak berkas biner ZIP/DOCX, JPEG, PNG, dan DOC lama meskipun namanya diganti menjadi .pdf.
+            $isDisguisedNonPdf = str_starts_with($headerBytes, "PK\x03\x04")
+                || str_starts_with($headerBytes, "\xFF\xD8\xFF")
+                || str_starts_with($headerBytes, "\x89PNG")
+                || str_starts_with($headerBytes, "\xD0\xCF\x11\xE0");
+
+            if ($ext !== 'pdf' || ($mime !== '' && ! in_array($mime, $allowedMimes, true)) || $isDisguisedNonPdf) {
+                $fail($invalidMessage);
+
+                return;
+            }
+
+            self::pdfOnly()->validate($attribute, $value, $fail);
+        };
+    }
+
+    /**
      * menyediakan factory ini untuk unggahan foto dokumentasi fisik barang atau avatar pengguna.
      *
      * @param  int  $maxKilobytes  menerima batas ukuran opsional dalam kilobita (default 10.240 KB).

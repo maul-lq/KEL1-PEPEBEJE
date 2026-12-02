@@ -271,6 +271,7 @@ it('runs split pengadaan pasca-revisi from perencanaan through wadir, ppk, paket
             'tanggal_terima' => '2026-11-29',
             'status_fisik' => 'terima',
             'kategori_belanja' => 'belanja_barang',
+            'file_bast_signed' => UploadedFile::fake()->create("bast_{$idx}.pdf", 60, 'application/pdf'),
         ])->assertRedirect(route('penerimaan.index'));
 
         // 11. Pengajuan tagihan pembayaran -> Memo paralel Wadir II & PPK -> SPP -> SP2D Keuangan.
@@ -579,6 +580,7 @@ it('enforces distinct rbac triggers across penerimaan.view, penerimaan.bast_crea
 
     $this->actingAs($signer)
         ->post(route('penerimaan.sign', $penerimaan->id_penerimaan), [
+            'file_bast_signed' => UploadedFile::fake()->create('bast_split_signed.pdf', 60, 'application/pdf'),
             'catatan_pemeriksaan' => 'Disahkan untuk pencatatan aset tetap.',
         ])
         ->assertRedirect(route('penerimaan.index'));

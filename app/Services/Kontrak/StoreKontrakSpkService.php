@@ -18,10 +18,8 @@ use App\Models\Vendor;
 use App\Rules\DokumenUploadRule;
 use App\Services\PengadaanNotificationService;
 use App\Services\PengadaanRoutingService;
-use Closure;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -77,37 +75,7 @@ class StoreKontrakSpkService
             'file_spk' => [
                 'required',
                 // mewajibkan berkas kontrak perikatan murni berformat PDF (menolak Word, gambar, maupun berkas lain yang diganti nama).
-                function (string $attribute, mixed $value, Closure $fail): void {
-                    if (! ($value instanceof UploadedFile) || ! $value->isValid()) {
-                        $fail('Berkas SPK/Kontrak harus berupa dokumen resmi berformat PDF.');
-
-                        return;
-                    }
-
-                    $ext = strtolower($value->getClientOriginalExtension());
-                    $mime = strtolower((string) $value->getMimeType());
-                    $allowedMimes = [
-                        'application/pdf',
-                        'application/x-pdf',
-                        'application/x-empty',
-                        'inode/x-empty',
-                        'application/octet-stream',
-                    ];
-                    $realPath = $value->getRealPath();
-                    $headerBytes = ($realPath && is_readable($realPath)) ? (string) file_get_contents($realPath, false, null, 0, 4) : '';
-                    $isDisguisedNonPdf = str_starts_with($headerBytes, "PK\x03\x04")
-                        || str_starts_with($headerBytes, "\xFF\xD8\xFF")
-                        || str_starts_with($headerBytes, "\x89PNG")
-                        || str_starts_with($headerBytes, "\xD0\xCF\x11\xE0");
-
-                    if ($ext !== 'pdf' || ($mime !== '' && ! in_array($mime, $allowedMimes, true)) || $isDisguisedNonPdf) {
-                        $fail('Berkas SPK/Kontrak harus berupa dokumen resmi berformat PDF.');
-
-                        return;
-                    }
-
-                    DokumenUploadRule::pdfOnly()->validate($attribute, $value, $fail);
-                },
+                DokumenUploadRule::strictPdfClosure('Berkas SPK/Kontrak harus berupa dokumen resmi berformat PDF.'),
             ],
             'sifat_kontrak' => ['nullable', 'string'],
             'jadwal_pengiriman' => ['nullable', 'date'],

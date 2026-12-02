@@ -17,6 +17,7 @@ use App\Models\PermohonanPengadaan;
 use App\Models\TransaksiPencairan;
 use App\Models\User;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * Layanan Otorisasi dan Streaming Dokumen PDF Resmi
@@ -52,18 +53,33 @@ class AuthorizeAndStreamPdfService
         $jenisKey = strtolower(trim($jenis));
         $candidateIds = array_values(array_unique([$id, urldecode($id), rawurldecode($id)]));
 
+        $uploadedPdfPath = null;
         // memverifikasi keberadaan entitas dan otorisasi per jenis dokumen agar endpoint PDF tidak menjadi celah IDOR lintas peran.
         match ($jenisKey) {
             'permohonan' => $this->authorizePermohonanPdfAccess($user, $candidateIds),
             'paket' => $this->authorizePaketPdfAccess($user, $candidateIds),
             'spk' => $this->authorizeSpkPdfAccess($user, $candidateIds),
-            'bast' => $this->authorizeBastPdfAccess($user, $candidateIds),
+            'bast' => $uploadedPdfPath = $this->authorizeBastPdfAccess($user, $candidateIds),
             'transfer' => $this->authorizeTransferPdfAccess($user, $candidateIds),
             default => abort(404, 'Jenis dokumen PDF tidak dikenali.'),
         };
 
         $safeId = preg_replace('/[^A-Za-z0-9._-]+/', '_', $id) ?: 'dokumen';
         $filename = "Dokumen_{$jenisKey}_{$safeId}.pdf";
+
+        // menyalurkan berkas PDF asli yang diunggah petugas (misalnya BAST bertanda tangan) bila sudah tersedia di storage publik.
+        if (is_string($uploadedPdfPath) && $uploadedPdfPath !== '' && Storage::disk('public')->exists($uploadedPdfPath)) {
+            $ext = strtolower(pathinfo($uploadedPdfPath, PATHINFO_EXTENSION));
+            $contentType = $ext === 'pdf'
+                ? 'application/pdf'
+                : (Storage::disk('public')->mimeType($uploadedPdfPath) ?: 'application/pdf');
+            $downloadName = $ext === 'pdf' ? $filename : "Dokumen_{$jenisKey}_{$safeId}.{$ext}";
+
+            return response(Storage::disk('public')->get($uploadedPdfPath), 200, [
+                'Content-Type' => $contentType,
+                'Content-Disposition' => 'attachment; filename="'.$downloadName.'"',
+            ]);
+        }
         $title = strtoupper('DOKUMEN RESMI '.str_replace('_', ' ', $jenisKey));
         $subtitle = "Nomor Dokumen / Referensi: {$id}";
         $meta = 'Politeknik Negeri Jakarta - Diunduh pada '.now()->format('d/m/Y H:i:s');
@@ -181,16 +197,16 @@ class AuthorizeAndStreamPdfService
     }
 
     /**
-     * Memeriksa hak unduh PDF dokumen Berita Acara Serah Terima (BAST).
+     * Memeriksa hak unduh PDF dokumen Berita Acara Serah Terima (BAST) dan mengembalikan path berkas fisik bila tersedia.
      *
      * @param  User  $user  Pengguna aktif peminta dokumen BAST.
      * @param  array<int, string>  $candidateIds  Variasi nomor BAST.
-     * @return void Tidak mengembalikan nilai.
+     * @return string|null Path relatif di disk `public` apabila BAST bertanda tangan telah diunggah, atau null.
      *
      * Contoh pemanggilan:
-     * `$this->authorizeBastPdfAccess($user, [$id]);`
+     * `$path = $this->authorizeBastPdfAccess($user, [$id]);`
      */
-    private function authorizeBastPdfAccess(User $user, array $candidateIds): void
+    private function authorizeBastPdfAccess(User $user, array $candidateIds): ?string
     {
         if (! $user->hasAnyPermission([
             'penerimaan.view',
@@ -208,7 +224,9 @@ class AuthorizeAndStreamPdfService
             abort(403, 'Akses Ditolak: Anda tidak memiliki izin mengunduh dokumen BAST.');
         }
 
-        PenerimaanBarang::whereIn('nomor_bast', $candidateIds)->firstOrFail();
+        $penerimaan = PenerimaanBarang::whereIn('nomor_bast', $candidateIds)->firstOrFail();
+
+        return $penerimaan->file_bast_signed;
     }
 
     /**
