@@ -185,12 +185,13 @@ it('verifies TERIMA-03-TP records damaged goods, activates reminder, notifies PP
         ])
         ->assertRedirect(route('kontrak.index'));
 
-    // memastikan dropdown hanya menampilkan terima/tidak_sesuai, input Surat Jalan & catatan otomatis lama dihapus, dan input BAST PDF wajib tampil.
+    // memastikan dropdown menampilkan 3 kondisi berbeda (terima, pending, tidak_sesuai) serta input Surat Jalan & catatan otomatis lama tetap dihapus.
     $this->actingAs($perlengkapan)
         ->get(route('penerimaan.index'))
         ->assertOk()
+        ->assertSee('value="terima"', false)
+        ->assertSee('value="pending"', false)
         ->assertSee('value="tidak_sesuai"', false)
-        ->assertDontSee('value="pending"', false)
         ->assertDontSee('name="file_penerimaan_pihak3"', false)
         ->assertDontSee('sistem membuat dokumen serah terima bertanda tangan digital secara otomatis');
 
@@ -272,10 +273,10 @@ it('verifies TERIMA-03-TP records damaged goods, activates reminder, notifies PP
         ->get(route('penerimaan.index'))
         ->assertOk()
         ->assertSeeInOrder([
-            'Antrean Tindak Lanjut Barang Tidak Sesuai',
+            'Antrean Tindak Lanjut Pemeriksaan Barang',
             'Formulir Pemeriksaan',
         ])
-        ->assertSee('Terima &amp; Sahkan BAST', false)
+        ->assertSee('Terima & Sahkan BAST')
         ->assertViewHas('stats', fn (array $stats): bool => $stats['total_bast_terbit'] === 0 && $stats['paket_perlu_tindakan'] >= 1);
 
     $this->actingAs($perlengkapan)
@@ -494,4 +495,144 @@ it('requires strict PDF for file_bast_signed when signing BAST and streams the u
         ->assertHeader('Content-Type', 'application/pdf');
 
     expect($downloadResponse->getContent())->toBe($uploadedPdfContent);
+});
+
+/**
+ * Memverifikasi TERIMA-04-TP serta pembedaan status `pending` vs `tidak_sesuai`:
+ * status pending menahan paket pada penerimaan_pending dengan reminder H+3 khusus Perlengkapan (tanpa notifikasi klaim garansi ke PPBJ/PPK),
+ * serta dapat ditindaklanjuti menjadi tidak_sesuai (memicu klaim garansi ke PPBJ & PPK) maupun terima.
+ */
+it('verifies TERIMA-04-TP distinguishes pending from tidak_sesuai and supports transition from pending to tidak_sesuai then terima', function (): void {
+    Storage::fake('public');
+
+    $ppbj = User::where('username', 'ppbj')->firstOrFail();
+    $ppk1 = User::where('username', 'ppk_1')->firstOrFail();
+    $ppk2 = User::where('username', 'ppk_2')->firstOrFail();
+    $perlengkapan = User::where('username', 'perlengkapan')->firstOrFail();
+    $paket = siapkanPaketSiapKontrak('026/PL4.TIK/2026', 'PKT/2026/026', 130000000);
+
+    $this->actingAs($ppbj)
+        ->post(route('kontrak.store'), [
+            'kode_paket' => $paket->nomor_paket,
+            'nama_vendor' => 'PT Server Infrastruktur Kampus',
+            'nomor_kontrak_spk' => 'SPK-PNJ/20261205/026',
+            'nilai_kontrak' => 128000000,
+            'tipe_dokumen' => 'spk',
+            'tanggal_mulai' => now()->format('Y-m-d'),
+            'tanggal_selesai' => now()->addDays(20)->format('Y-m-d'),
+            'file_spk' => UploadedFile::fake()->create('spk_026.pdf', 150, 'application/pdf'),
+        ])
+        ->assertRedirect(route('kontrak.index'));
+
+    // mewajibkan catatan pemeriksaan saat kondisi pending dipilih.
+    $this->actingAs($perlengkapan)
+        ->from(route('penerimaan.index'))
+        ->post(route('penerimaan.store'), [
+            'nomor_kontrak_spk' => 'SPK-PNJ/20261205/026',
+            'nomor_bast' => 'BAST/2026/PENDING/001',
+            'tanggal_terima' => now()->format('Y-m-d'),
+            'status_fisik' => 'pending',
+            'kategori_belanja' => 'belanja_modal',
+            'catatan_pemeriksaan' => '',
+        ])
+        ->assertRedirect(route('penerimaan.index'))
+        ->assertSessionHasErrors([
+            'catatan_pemeriksaan' => 'Catatan pemeriksaan barang wajib diisi saat kondisi barang pending.',
+        ]);
+
+    // menyimpan pemeriksaan berstatus pending (tanpa wajib PDF BAST, tanpa klaim garansi ke PPBJ/PPK).
+    $catatanUji = 'Menunggu proses instalasi software dan uji stabilitas beban server.';
+    $this->actingAs($perlengkapan)
+        ->post(route('penerimaan.store'), [
+            'nomor_kontrak_spk' => 'SPK-PNJ/20261205/026',
+            'nomor_bast' => 'BAST/2026/PENDING/001',
+            'tanggal_terima' => now()->format('Y-m-d'),
+            'status_fisik' => 'pending',
+            'kategori_belanja' => 'belanja_modal',
+            'catatan_pemeriksaan' => $catatanUji,
+        ])
+        ->assertRedirect(route('penerimaan.index'))
+        ->assertSessionHas('success');
+
+    $penerimaan = PenerimaanBarang::where('nomor_bast', 'BAST/2026/PENDING/001')->firstOrFail();
+    $reminderPending = Reminder::where('nomor_paket', $paket->nomor_paket)
+        ->where('tipe_reminder', Reminder::TIPE_PENGIRIMAN)
+        ->where('is_active', true)
+        ->first();
+
+    expect($penerimaan->status_fisik)->toBe(PenerimaanBarang::STATUS_PENDING)
+        ->and($penerimaan->ttd_digital_bast)->toBeNull()
+        ->and($penerimaan->file_bast_signed)->toBeNull()
+        ->and($paket->fresh()->status_paket)->toBe('penerimaan_pending')
+        ->and($paket->fresh()->permohonan->current_tahap)->toBe(6)
+        ->and(AuditLog::where('jenis_aksi', 'PEMERIKSAAN_BARANG_PENDING')->where('id_entitas', 'BAST/2026/PENDING/001')->exists())->toBeTrue()
+        ->and($reminderPending)->not->toBeNull()
+        ->and($reminderPending->target_permissions)->toBe(['penerimaan.bast_create'])
+        ->and($reminderPending->judul_alert)->toContain('Tindak Lanjut Pemeriksaan Lanjutan');
+
+    // memastikan status pending TIDAK memicu notifikasi klaim garansi ke PPBJ maupun PPK.
+    expect(
+        NotifikasiUser::whereIn('id_user', [$ppbj->id_user, $ppk1->id_user])
+            ->whereHas('reminder', fn ($q) => $q->where('judul_alert', 'like', '%BAST/2026/PENDING/001%'))
+            ->exists()
+    )->toBeFalse();
+
+    // memastikan lencana Pemeriksaan Lanjutan tampil di /penerimaan-barang dan Dashboard Perlengkapan.
+    $this->actingAs($perlengkapan)
+        ->get(route('penerimaan.index'))
+        ->assertOk()
+        ->assertSee('Pemeriksaan Lanjutan')
+        ->assertSee('Hasil Tindak Lanjut');
+
+    $this->actingAs($perlengkapan)
+        ->get(route('dashboard'))
+        ->assertOk()
+        ->assertSee('Pemeriksaan Lanjutan')
+        ->assertSee($paket->nama_paket);
+
+    // saat hasil uji lab gagal, baris pending dapat diturunkan ke tidak_sesuai dan baru saat itu memicu klaim garansi ke PPBJ & PPK penanggung jawab.
+    $this->actingAs($perlengkapan)
+        ->post(route('penerimaan.resolve-tidak-sesuai', $penerimaan->id_penerimaan), [
+            'hasil_tindak_lanjut' => 'tidak_sesuai',
+            'catatan_pemeriksaan' => 'Hasil uji beban gagal: power supply server mati setelah 2 jam.',
+        ])
+        ->assertRedirect(route('penerimaan.index'))
+        ->assertSessionHas('success');
+
+    $penerimaan->refresh();
+    expect($penerimaan->status_fisik)->toBe(PenerimaanBarang::STATUS_TIDAK_SESUAI)
+        ->and($paket->fresh()->status_paket)->toBe('penerimaan_tidak_sesuai')
+        ->and($penerimaan->ttd_digital_bast)->toBeNull()
+        ->and(
+            NotifikasiUser::where('id_user', $ppbj->id_user)
+                ->whereHas('reminder', fn ($q) => $q->where('judul_alert', 'like', '%Klaim Garansi / Barang Tidak Sesuai: BAST/2026/PENDING/001%'))
+                ->exists()
+        )->toBeTrue()
+        ->and(
+            NotifikasiUser::where('id_user', $ppk1->id_user)
+                ->whereHas('reminder', fn ($q) => $q->where('judul_alert', 'like', '%Tindak Lanjut Barang Tidak Sesuai: BAST/2026/PENDING/001%'))
+                ->exists()
+        )->toBeTrue()
+        ->and(
+            NotifikasiUser::where('id_user', $ppk2->id_user)
+                ->whereHas('reminder', fn ($q) => $q->where('judul_alert', 'like', '%BAST/2026/PENDING/001%'))
+                ->exists()
+        )->toBeFalse();
+
+    // setelah unit pengganti lulus uji, baris yang sama disahkan menjadi terima dengan unggahan PDF BAST resmi.
+    $this->actingAs($perlengkapan)
+        ->post(route('penerimaan.resolve-tidak-sesuai', $penerimaan->id_penerimaan), [
+            'hasil_tindak_lanjut' => 'terima',
+            'file_bast_signed' => UploadedFile::fake()->create('bast_server_ok.pdf', 120, 'application/pdf'),
+            'catatan_pemeriksaan' => 'Server pengganti lulus uji stabilitas 24 jam.',
+        ])
+        ->assertRedirect(route('penerimaan.index'))
+        ->assertSessionHas('success');
+
+    $penerimaan->refresh();
+    expect(PenerimaanBarang::where('nomor_paket', $paket->nomor_paket)->count())->toBe(1)
+        ->and($penerimaan->status_fisik)->toBe(PenerimaanBarang::STATUS_TERIMA)
+        ->and($penerimaan->ttd_digital_bast)->not->toBeEmpty()
+        ->and($paket->fresh()->status_paket)->toBe('penerimaan_selesai')
+        ->and($reminderPending->fresh()->is_active)->toBeFalse();
 });

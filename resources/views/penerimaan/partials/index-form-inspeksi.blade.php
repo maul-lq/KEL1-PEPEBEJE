@@ -113,8 +113,11 @@
                         <option value="terima" {{ old('status_fisik', 'terima') === 'terima' ? 'selected' : '' }}>
                             Terima &mdash; Barang sesuai pesanan, siap dibayar
                         </option>
+                        <option value="pending" {{ old('status_fisik') === 'pending' ? 'selected' : '' }}>
+                            Pending &mdash; Dalam instalasi atau uji fungsi lanjutan
+                        </option>
                         <option value="tidak_sesuai" {{ old('status_fisik') === 'tidak_sesuai' ? 'selected' : '' }}>
-                            Tidak Sesuai &mdash; Barang rusak, kurang, atau perlu pemeriksaan lanjutan
+                            Tidak Sesuai &mdash; Barang rusak, cacat, atau jumlah kurang
                         </option>
                     </select>
                 </div>

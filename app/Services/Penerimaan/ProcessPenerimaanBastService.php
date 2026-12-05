@@ -88,8 +88,8 @@ class ProcessPenerimaanBastService
             'nomor_paket' => ['required_without:nomor_kontrak_spk', 'nullable', 'exists:paket_pengadaan,nomor_paket'],
             'nomor_bast' => ['required', 'string', 'max:100', 'unique:penerimaan_barang,nomor_bast'],
             'tanggal_terima' => ['required', 'date'],
-            'kondisi_barang' => ['nullable', 'string', 'in:terima,diterima_lengkap,sesuai,tidak_sesuai'],
-            'status_fisik' => ['nullable', 'string', 'in:terima,diterima_lengkap,sesuai,tidak_sesuai'],
+            'kondisi_barang' => ['nullable', 'string', 'in:terima,diterima_lengkap,sesuai,pending,tidak_sesuai'],
+            'status_fisik' => ['nullable', 'string', 'in:terima,diterima_lengkap,sesuai,pending,tidak_sesuai'],
             'kategori_belanja' => ['nullable', 'string', 'in:belanja_barang,belanja_modal'],
             'foto_barang' => ['nullable'],
             'foto_barang.*' => ['nullable', DokumenUploadRule::pdfOrImage()],
@@ -98,12 +98,17 @@ class ProcessPenerimaanBastService
             'catatan_pemeriksaan' => ['nullable', 'string'],
         ], $this->bastSignedMessages());
 
-        $isTidakSesuai = ! $isTerimaInput;
+        $isPending = $kondisiInput === PenerimaanBarang::STATUS_PENDING;
+        $isTidakSesuai = $kondisiInput === PenerimaanBarang::STATUS_TIDAK_SESUAI;
 
-        // mewajibkan rincian kerusakan/kekurangan/uji lanjutan saat kondisi barang tidak sesuai agar tindak lanjut memiliki dasar jelas.
-        if ($isTidakSesuai && empty(trim((string) ($validated['catatan_pemeriksaan'] ?? '')))) {
+        // mewajibkan rincian kerusakan atau kebutuhan uji fungsi lanjutan saat kondisi tidak_sesuai/pending agar tindak lanjut memiliki dasar jelas.
+        if (($isTidakSesuai || $isPending) && empty(trim((string) ($validated['catatan_pemeriksaan'] ?? '')))) {
+            $pesanCatatan = $isTidakSesuai
+                ? 'Catatan pemeriksaan barang wajib diisi saat kondisi barang tidak sesuai.'
+                : 'Catatan pemeriksaan barang wajib diisi saat kondisi barang pending.';
+
             return back()->withErrors([
-                'catatan_pemeriksaan' => 'Catatan pemeriksaan barang wajib diisi saat kondisi barang tidak sesuai.',
+                'catatan_pemeriksaan' => $pesanCatatan,
             ])->withInput();
         }
 
@@ -153,45 +158,8 @@ class ProcessPenerimaanBastService
             $paket->save();
         }
 
-        if ($isTidakSesuai) {
-            $namaVendor = $paket?->vendor?->nama_vendor ?? 'Rekanan Penyedia';
-            $namaPaket = $paket?->nama_paket ?? $nomorPaket;
-
-            // mempertahankan jadwal pengingat aktif (H+3) agar paket tidak sesuai tetap terpantau hingga barang pengganti dinyatakan sesuai.
-            Reminder::updateOrCreate(
-                [
-                    'nomor_paket' => $nomorPaket,
-                    'tipe_reminder' => Reminder::TIPE_PENGIRIMAN,
-                    'parent_reminder_id' => null,
-                ],
-                [
-                    'waktu_trigger' => now()->addDays(3)->startOfDay(),
-                    'interval_bulan' => null,
-                    'is_recurring' => false,
-                    'is_active' => true,
-                    'last_triggered_at' => null,
-                    'target_permissions' => ['penerimaan.bast_create', 'paket.create', 'spk.create', 'reviu.ppk'],
-                    'judul_alert' => "Tindak Lanjut Barang Tidak Sesuai: {$namaPaket}",
-                    'pesan_alert' => "Paket {$nomorPaket} ({$penerimaan->nomor_bast}, Penyedia: {$namaVendor}) masih berstatus tidak sesuai. Catatan: {$penerimaan->catatan_pemeriksaan}",
-                ]
-            );
-
-            AuditLog::catat(
-                $user->id_user,
-                'LAPORAN_BARANG_TIDAK_SESUAI',
-                'penerimaan_barang',
-                $penerimaan->nomor_bast,
-                null,
-                PenerimaanBarang::STATUS_TIDAK_SESUAI,
-                "Pemeriksaan fisik paket {$nomorPaket} mencatat kondisi barang tidak sesuai (Penyedia: {$namaVendor}): {$penerimaan->catatan_pemeriksaan}"
-            );
-
-            $this->notificationService->notifyBarangTidakSesuai($penerimaan);
-
-            return redirect()->route('penerimaan.index')->with(
-                'success',
-                "Laporan ketidaksesuaian barang nomor {$penerimaan->nomor_bast} berhasil disimpan. Pengingat tindak lanjut aktif dan notifikasi telah dikirim ke Unit Pengadaan dan PPK."
-            );
+        if ($isTidakSesuai || $isPending) {
+            return $this->prosesKondisiTindakLanjut($penerimaan, $paket, $user, null, $isTidakSesuai);
         }
 
         if (! $canSignBast && $isTerimaInput) {
@@ -318,21 +286,33 @@ class ProcessPenerimaanBastService
 
         if (! in_array($penerimaan->status_fisik, [PenerimaanBarang::STATUS_TIDAK_SESUAI, PenerimaanBarang::STATUS_PENDING], true)) {
             return redirect()->route('penerimaan.index')
-                ->with('error', "Catatan pemeriksaan {$penerimaan->nomor_bast} tidak berada dalam status tindak lanjut barang tidak sesuai.");
+                ->with('error', "Catatan pemeriksaan {$penerimaan->nomor_bast} tidak berada dalam status tindak lanjut pemeriksaan barang.");
         }
 
+        $statusLama = $penerimaan->status_fisik;
+        $hasilInput = (string) $request->input('hasil_tindak_lanjut', PenerimaanBarang::STATUS_TERIMA);
+        // hanya baris berstatus pending (uji fungsi/instalasi lanjutan) yang dapat diturunkan menjadi tidak_sesuai bila hasil uji gagal.
+        $ubahKeTidakSesuai = $statusLama === PenerimaanBarang::STATUS_PENDING
+            && $hasilInput === PenerimaanBarang::STATUS_TIDAK_SESUAI;
+
         $canSignBast = $user->hasPermission('penerimaan.bast_sign');
+        $wajibUnggahBastPdf = ! $ubahKeTidakSesuai && $canSignBast;
 
         $validated = $request->validate([
+            'hasil_tindak_lanjut' => ['nullable', 'string', 'in:terima,tidak_sesuai'],
             'tanggal_terima' => ['nullable', 'date'],
             'foto_barang' => ['nullable'],
             'foto_barang.*' => ['nullable', DokumenUploadRule::pdfOrImage()],
             'keterangan_foto' => ['nullable', 'string', 'max:255'],
-            'file_bast_signed' => $this->bastSignedRules($canSignBast),
+            'file_bast_signed' => $this->bastSignedRules($wajibUnggahBastPdf),
             'catatan_pemeriksaan' => ['nullable', 'string'],
         ], $this->bastSignedMessages());
 
-        $statusLama = $penerimaan->status_fisik;
+        if ($ubahKeTidakSesuai && empty(trim((string) ($validated['catatan_pemeriksaan'] ?? '')))) {
+            return back()->withErrors([
+                'catatan_pemeriksaan' => 'Catatan pemeriksaan barang wajib diisi saat mengubah status menjadi tidak sesuai.',
+            ])->withInput();
+        }
 
         if (! empty($validated['tanggal_terima'])) {
             $penerimaan->tanggal_penerimaan = $validated['tanggal_terima'];
@@ -341,6 +321,25 @@ class ProcessPenerimaanBastService
             $penerimaan->catatan_pemeriksaan = trim((string) $validated['catatan_pemeriksaan']);
         }
         $penerimaan->waktu_selesai_inspeksi = now()->startOfSecond();
+
+        if ($ubahKeTidakSesuai) {
+            $penerimaan->status_fisik = PenerimaanBarang::STATUS_TIDAK_SESUAI;
+            $penerimaan->ttd_digital_bast = null;
+            $penerimaan->file_bast_signed = null;
+            $penerimaan->save();
+
+            if ($request->hasFile('foto_barang')) {
+                $this->simpanFotoDokumentasi($request, $penerimaan, $validated['keterangan_foto'] ?? 'Foto bukti ketidaksesuaian hasil uji');
+            }
+
+            $paket = PaketPengadaan::with('vendor')->find($penerimaan->nomor_paket);
+            if ($paket) {
+                $paket->status_paket = 'penerimaan_tidak_sesuai';
+                $paket->save();
+            }
+
+            return $this->prosesKondisiTindakLanjut($penerimaan, $paket, $user, $statusLama, true);
+        }
 
         if ($canSignBast) {
             $penerimaan->status_fisik = PenerimaanBarang::STATUS_TERIMA;
@@ -434,6 +433,103 @@ class ProcessPenerimaanBastService
             'foto_dokumentasi' => 'dokumentasi_barang/item_default.jpg',
             'keterangan_foto' => $keteranganInput ?? 'Foto fisik barang item terlihat',
         ]);
+    }
+
+    /**
+     * Mengaktifkan pengingat tindak lanjut (H+3), mencatat log audit, serta mengirim notifikasi klaim garansi khusus untuk status `tidak_sesuai`.
+     *
+     * @param  PenerimaanBarang  $penerimaan  Catatan pemeriksaan fisik berstatus `pending` atau `tidak_sesuai`.
+     * @param  PaketPengadaan|null  $paket  Paket pengadaan terkait beserta relasi vendor.
+     * @param  User  $user  Petugas pemeriksa yang menyimpan keputusan.
+     * @param  string|null  $statusLama  Status sebelumnya untuk pencatatan audit log.
+     * @param  bool  $isTidakSesuai  True bila kondisi barang cacat/tidak sesuai; false bila masih dalam uji lanjutan (`pending`).
+     * @return RedirectResponse Redirect ke `penerimaan.index` dengan pesan konfirmasi sesuai status.
+     *
+     * Contoh pemanggilan:
+     * `return $this->prosesKondisiTindakLanjut($penerimaan, $paket, $user, null, false);`
+     */
+    private function prosesKondisiTindakLanjut(
+        PenerimaanBarang $penerimaan,
+        ?PaketPengadaan $paket,
+        User $user,
+        ?string $statusLama,
+        bool $isTidakSesuai
+    ): RedirectResponse {
+        $nomorPaket = $penerimaan->nomor_paket;
+        $namaVendor = $paket?->vendor?->nama_vendor ?? 'Rekanan Penyedia';
+        $namaPaket = $paket?->nama_paket ?? $nomorPaket;
+
+        if ($isTidakSesuai) {
+            // mengaktifkan pengingat tindak lanjut (H+3) sekaligus mengirim notifikasi klaim garansi ke PPBJ dan PPK penanggung jawab.
+            Reminder::updateOrCreate(
+                [
+                    'nomor_paket' => $nomorPaket,
+                    'tipe_reminder' => Reminder::TIPE_PENGIRIMAN,
+                    'parent_reminder_id' => null,
+                ],
+                [
+                    'waktu_trigger' => now()->addDays(3)->startOfDay(),
+                    'interval_bulan' => null,
+                    'is_recurring' => false,
+                    'is_active' => true,
+                    'last_triggered_at' => null,
+                    'target_permissions' => ['penerimaan.bast_create', 'paket.create', 'spk.create', 'reviu.ppk'],
+                    'judul_alert' => "Tindak Lanjut Barang Tidak Sesuai: {$namaPaket}",
+                    'pesan_alert' => "Paket {$nomorPaket} ({$penerimaan->nomor_bast}, Penyedia: {$namaVendor}) berstatus tidak sesuai. Catatan: {$penerimaan->catatan_pemeriksaan}",
+                ]
+            );
+
+            AuditLog::catat(
+                $user->id_user,
+                'LAPORAN_BARANG_TIDAK_SESUAI',
+                'penerimaan_barang',
+                $penerimaan->nomor_bast,
+                $statusLama,
+                PenerimaanBarang::STATUS_TIDAK_SESUAI,
+                "Pemeriksaan fisik paket {$nomorPaket} mencatat kondisi barang tidak sesuai (Penyedia: {$namaVendor}): {$penerimaan->catatan_pemeriksaan}"
+            );
+
+            $this->notificationService->notifyBarangTidakSesuai($penerimaan);
+
+            return redirect()->route('penerimaan.index')->with(
+                'success',
+                "Laporan ketidaksesuaian barang nomor {$penerimaan->nomor_bast} berhasil disimpan. Pengingat tindak lanjut aktif dan notifikasi klaim garansi telah dikirim ke Unit Pengadaan dan PPK."
+            );
+        }
+
+        // status pending hanya mengaktifkan pengingat H+3 untuk Unit Perlengkapan agar uji fungsi/instalasi tetap terpantau tanpa memicu klaim garansi ke PPBJ/PPK.
+        Reminder::updateOrCreate(
+            [
+                'nomor_paket' => $nomorPaket,
+                'tipe_reminder' => Reminder::TIPE_PENGIRIMAN,
+                'parent_reminder_id' => null,
+            ],
+            [
+                'waktu_trigger' => now()->addDays(3)->startOfDay(),
+                'interval_bulan' => null,
+                'is_recurring' => false,
+                'is_active' => true,
+                'last_triggered_at' => null,
+                'target_permissions' => ['penerimaan.bast_create'],
+                'judul_alert' => "Tindak Lanjut Pemeriksaan Lanjutan: {$namaPaket}",
+                'pesan_alert' => "Paket {$nomorPaket} ({$penerimaan->nomor_bast}, Penyedia: {$namaVendor}) masih dalam pemeriksaan lanjutan (pending). Catatan: {$penerimaan->catatan_pemeriksaan}",
+            ]
+        );
+
+        AuditLog::catat(
+            $user->id_user,
+            'PEMERIKSAAN_BARANG_PENDING',
+            'penerimaan_barang',
+            $penerimaan->nomor_bast,
+            $statusLama,
+            PenerimaanBarang::STATUS_PENDING,
+            "Pemeriksaan fisik paket {$nomorPaket} berstatus pending untuk pengujian/instalasi lanjutan: {$penerimaan->catatan_pemeriksaan}"
+        );
+
+        return redirect()->route('penerimaan.index')->with(
+            'success',
+            "Pemeriksaan barang nomor {$penerimaan->nomor_bast} disimpan berstatus pending. Paket tetap dalam pantauan pemeriksaan fisik dan pengingat tindak lanjut aktif."
+        );
     }
 
     /**

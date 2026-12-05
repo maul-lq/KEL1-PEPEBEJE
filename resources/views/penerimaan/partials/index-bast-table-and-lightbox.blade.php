@@ -66,7 +66,8 @@
                                 </td>
 
                                 <td class="px-5 py-4">
-                                    <x-status-badge :status="$b->status_fisik" size="sm" />
+                                    {{-- memetakan status_fisik pending ke lencana penerimaan_pending (Pemeriksaan Lanjutan) agar tidak tertukar dengan status persetujuan permohonan. --}}
+                                    <x-status-badge :status="$b->status_fisik === 'pending' ? 'penerimaan_pending' : $b->status_fisik" size="sm" />
                                 </td>
 
                                 <td class="px-5 py-4">
@@ -150,7 +151,7 @@
                                     @elseif(Auth::user()?->hasPermission('penerimaan.bast_create') && in_array($b->status_fisik, ['tidak_sesuai', 'pending'], true))
                                         <a
                                             href="#tindak-lanjut-{{ $b->id_penerimaan }}"
-                                            class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-rose-200 bg-rose-50 text-xs font-semibold text-rose-700 hover:bg-rose-100 transition shadow-xs"
+                                            class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border text-xs font-semibold transition shadow-xs {{ $b->status_fisik === 'pending' ? 'border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100' : 'border-rose-200 bg-rose-50 text-rose-700 hover:bg-rose-100' }}"
                                         >
                                             Tindak Lanjuti &uarr;
                                         </a>

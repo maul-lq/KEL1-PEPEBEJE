@@ -22,6 +22,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Layanan Pemrosesan Alur Kerja Pembayaran & Pencairan SP2D
@@ -101,7 +102,16 @@ class ProcessPembayaranFlowService
             'file_invoice.required' => 'Berkas invoice tagihan rekanan wajib diunggah.',
         ]);
 
-        $paket = PaketPengadaan::findOrFail($validated['nomor_paket']);
+        $paket = PaketPengadaan::with('kontrakSpk')->findOrFail($validated['nomor_paket']);
+        $nominalPengajuan = round((float) $validated['nominal_pengajuan'], 2);
+        $sisaBatas = $this->resolveSisaBatasPembayaran($paket);
+
+        // menolak pengajuan yang melampaui nilai kontrak/realisasi tersisa sebelum mengunggah berkas atau meneruskan memo ke Wadir II & PPK.
+        if ($nominalPengajuan > $sisaBatas) {
+            throw ValidationException::withMessages([
+                'nominal_pengajuan' => 'Nominal pengajuan tidak boleh melebihi nilai kontrak perikatan.',
+            ]);
+        }
 
         $penunjangPath = $request->hasFile('file_dokumen_penunjang')
             ? $request->file('file_dokumen_penunjang')->store('penunjang', 'public')
@@ -469,5 +479,27 @@ class ProcessPembayaranFlowService
             'success',
             "Pencairan dana nomor {$transaksi->nomor_transaksi_bank} berhasil diselesaikan. Seluruh tahap pengadaan kini selesai!"
         );
+    }
+
+    /**
+     * Menghitung sisa batas nominal pembayaran yang masih dapat diajukan untuk sebuah paket pengadaan.
+     *
+     * @param  PaketPengadaan  $paket  Paket pengadaan beserta relasi dokumen perikatannya (bila ada).
+     * @return float Sisa batas nominal (nilai kontrak atau realisasi belanja dikurangi total termin aktif non-ditolak).
+     *
+     * Contoh pemanggilan:
+     * `$sisaBatas = $this->resolveSisaBatasPembayaran($paket);`
+     */
+    private function resolveSisaBatasPembayaran(PaketPengadaan $paket): float
+    {
+        // memakai nilai kontrak sebagai acuan jalur >50jt, lalu fallback ke harga akhir atau HPS untuk Belanja Langsung <=50jt.
+        $batasPaket = (float) ($paket->kontrakSpk?->nilai_kontrak ?: ($paket->nominal_harga_akhir ?: ($paket->nilai_hps ?: 0)));
+
+        // mengurangi akumulasi termin aktif agar total pengajuan multi-termin tidak melebihi nilai perikatan paket.
+        $sudahDiajukan = (float) Pembayaran::where('nomor_paket', $paket->nomor_paket)
+            ->where('status_pembayaran', '!=', Pembayaran::STATUS_DITOLAK)
+            ->sum('nominal_pengajuan');
+
+        return max(0.0, round($batasPaket - $sudahDiajukan, 2));
     }
 }

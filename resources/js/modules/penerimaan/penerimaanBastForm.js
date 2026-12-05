@@ -21,6 +21,7 @@ import { getStrictPdfValidationError } from '../shared/app.js';
 export function penerimaanBastForm() {
     return {
         statusFisik: 'terima',
+        resolveChoices: {},
         errors: {},
         dragging: {},
 
@@ -31,6 +32,29 @@ export function penerimaanBastForm() {
             const initialStatus = this.$el?.dataset?.initialStatus;
             if (initialStatus) {
                 this.statusFisik = initialStatus;
+            }
+        },
+
+        /**
+         * Mengembalikan pilihan hasil tindak lanjut (`terima` atau `tidak_sesuai`) untuk baris antrean tertentu.
+         *
+         * @param {string} key Kunci unik baris antrean (`resolve-<id>`).
+         * @return {string} Nilai hasil tindak lanjut aktif (bawaan `'terima'`).
+         */
+        getResolveChoice(key) {
+            return this.resolveChoices[key] || 'terima';
+        },
+
+        /**
+         * Memperbarui pilihan hasil tindak lanjut untuk baris pending serta membersihkan galat PDF bila berpindah ke `tidak_sesuai`.
+         *
+         * @param {string} key Kunci unik baris antrean (`resolve-<id>`).
+         * @param {string} value Pilihan baru (`terima` atau `tidak_sesuai`).
+         */
+        setResolveChoice(key, value) {
+            this.resolveChoices[key] = value;
+            if (value !== 'terima') {
+                this.errors[key] = '';
             }
         },
 

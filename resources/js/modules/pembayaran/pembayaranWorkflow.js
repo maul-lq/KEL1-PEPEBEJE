@@ -22,6 +22,7 @@ export function pembayaranPengajuan() {
         selectedPaket: '',
         bastMap: {},
         nominal: '',
+        maxNominal: 0,
         nomorKwitansi: '',
         hasExistingKwitansi: false,
         existingKwitansiUrl: '',
@@ -72,6 +73,8 @@ export function pembayaranPengajuan() {
             const data = this.bastMap[this.selectedPaket];
             if (data) {
                 this.nominal = data.nominal || '';
+                // menyimpan batas nominal paket untuk atribut max input tanpa menimpa old() ketika validasi gagal.
+                this.maxNominal = Number(data.nominal) || 0;
                 this.nomorKwitansi = data.nomor_kwitansi || '';
                 this.hasExistingKwitansi = !!data.file_kwitansi;
                 this.existingKwitansiUrl = data.file_kwitansi || '';
@@ -80,6 +83,7 @@ export function pembayaranPengajuan() {
                 this.fotoList = data.foto_dokumentasi || [];
             } else {
                 this.nominal = '';
+                this.maxNominal = 0;
                 this.nomorKwitansi = '';
                 this.hasExistingKwitansi = false;
                 this.existingKwitansiUrl = '';

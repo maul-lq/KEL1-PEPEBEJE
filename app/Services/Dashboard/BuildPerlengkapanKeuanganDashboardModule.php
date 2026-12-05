@@ -136,6 +136,8 @@ class BuildPerlengkapanKeuanganDashboardModule
                 $paket = $penerimaan->paket;
                 $isLangsung = $paket?->jalur_routing === PaketPengadaan::ROUTING_LANGSUNG;
 
+                $isPending = $penerimaan->status_fisik === PenerimaanBarang::STATUS_PENDING;
+
                 return [
                     'id_penerimaan' => $penerimaan->id_penerimaan,
                     'id_paket' => $penerimaan->nomor_paket,
@@ -146,8 +148,8 @@ class BuildPerlengkapanKeuanganDashboardModule
                     'jenis_jalur' => $isLangsung ? 'Belanja Langsung <=50Jt' : 'Kontrak Kerja',
                     'is_langsung' => $isLangsung,
                     'is_tidak_sesuai' => true,
-                    'badge_label' => 'Tidak Sesuai',
-                    'badge_class' => 'bg-rose-50 text-rose-700',
+                    'badge_label' => $isPending ? 'Pemeriksaan Lanjutan' : 'Tidak Sesuai',
+                    'badge_class' => $isPending ? 'bg-amber-50 text-amber-800' : 'bg-rose-50 text-rose-700',
                     'batas_kirim' => $penerimaan->tanggal_penerimaan
                         ? date('d M Y', strtotime((string) $penerimaan->tanggal_penerimaan))
                         : '-',
