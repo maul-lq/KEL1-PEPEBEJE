@@ -15,6 +15,7 @@ use App\Models\NotifikasiUser;
 use App\Models\PaketPengadaan;
 use App\Models\Pembayaran;
 use App\Models\Reminder;
+use App\Services\Notifikasi\ManageReminderScheduleService;
 use App\Services\PengadaanNotificationService;
 use Carbon\Carbon;
 
@@ -121,16 +122,17 @@ class SyncPengadaanReminderScheduleService
     }
 
     /**
-     * Menyinkronkan jadwal reminder pengiriman (sekali jalan maupun berkala bulanan/tahunan) serta H-2 dari Kontrak/SPK.
+     * Menyinkronkan jadwal reminder pengiriman (sekali jalan maupun berkala bulanan) serta H-2 dari Kontrak/SPK.
      *
      * @param  KontrakSPK  $spk  Entitas kontrak SPK aktif.
      * @param  PaketPengadaan|null  $paket  Paket terkait bila sudah termuat.
+     * @param  array<int, string>|null  $targetPermissions  Daftar izin RBAC penerima pilihan PPBJ (null = gunakan default tanpa menimpa konfigurasi tersimpan).
      * @return void Tidak mengembalikan nilai.
      *
      * Contoh pemanggilan:
-     * `$sync->syncKontrakSchedules($spk);`
+     * `$sync->syncKontrakSchedules($spk, $paket, ['spk.create', 'pembayaran.pencairan_sp2d']);`
      */
-    public function syncKontrakSchedules(KontrakSPK $spk, ?PaketPengadaan $paket = null): void
+    public function syncKontrakSchedules(KontrakSPK $spk, ?PaketPengadaan $paket = null, ?array $targetPermissions = null): void
     {
         $paket = $paket ?? $spk->paket;
         // melewati pembuatan jadwal jika paket sudah final/batal atau SPK masih draft agar pengingat tidak memicu alarm palsu.
@@ -142,24 +144,40 @@ class SyncPengadaanReminderScheduleService
             return;
         }
 
-        $jadwal = $spk->jadwal_pengiriman ?? $spk->tanggal_selesai;
-        if (! $jadwal) {
-            return;
-        }
-
-        $jadwalCarbon = Carbon::parse($jadwal);
-        // memetakan sifat kontrak ke interval bulan agar kontrak rutin otomatis memperpanjang jadwal pengingatnya setelah jatuh tempo.
+        // menyamakan sifat kontrak termin bulanan dan kontrak tahunan menjadi pengingat berkala setiap 1 bulan sesuai FR 12.3.
         $intervalBulan = match ($spk->sifat_kontrak) {
-            'termin_bulanan' => 1,
-            'kontrak_tahunan' => 12,
+            KontrakSPK::TIPE_TERMIN_BULANAN, KontrakSPK::TIPE_KONTRAK_TAHUNAN => 1,
             default => null,
         };
         $isRecurring = $intervalBulan !== null;
+
+        // memulai siklus bulanan dari jadwal_pengiriman (atau tanggal_mulai + 1 bulan bila kosong) agar kontrak tahunan langsung aktif di bulan pertama.
+        if (! empty($spk->jadwal_pengiriman)) {
+            $jadwalCarbon = Carbon::parse($spk->jadwal_pengiriman);
+        } elseif ($isRecurring && ! empty($spk->tanggal_mulai)) {
+            $jadwalCarbon = Carbon::parse($spk->tanggal_mulai)->addMonthsNoOverflow(1);
+            if (! empty($spk->tanggal_selesai)) {
+                $batasAkhir = Carbon::parse($spk->tanggal_selesai);
+                if ($jadwalCarbon->gt($batasAkhir)) {
+                    $jadwalCarbon = $batasAkhir;
+                }
+            }
+        } elseif (! empty($spk->tanggal_selesai)) {
+            $jadwalCarbon = Carbon::parse($spk->tanggal_selesai);
+        } else {
+            return;
+        }
+
         $labelSifat = match ($spk->sifat_kontrak) {
-            'termin_bulanan' => ' (Kontrak Termin Bulanan)',
-            'kontrak_tahunan' => ' (Kontrak Tahunan)',
+            KontrakSPK::TIPE_TERMIN_BULANAN => ' (Kontrak Termin Bulanan)',
+            KontrakSPK::TIPE_KONTRAK_TAHUNAN => ' (Kontrak Tahunan - Berkala Bulanan)',
             default => '',
         };
+
+        $overwriteTargets = $targetPermissions !== null && $targetPermissions !== [];
+        $resolvedPermissions = $overwriteTargets
+            ? array_values(array_unique($targetPermissions))
+            : ManageReminderScheduleService::targetKeysToPermissions(ManageReminderScheduleService::DEFAULT_KONTRAK_TARGET_KEYS);
 
         $this->upsertSchedule(
             [
@@ -172,10 +190,11 @@ class SyncPengadaanReminderScheduleService
                 'interval_bulan' => $intervalBulan,
                 'is_recurring' => $isRecurring,
                 'is_active' => true,
-                'target_permissions' => ['penerimaan.bast_create', 'spk.create', 'reviu.ppk'],
-                'judul_alert' => ($isRecurring ? 'Pengingat Berkala Kontrak: ' : 'Jadwal Pengiriman Barang: ').$paket->nama_paket,
+                'target_permissions' => $resolvedPermissions,
+                'judul_alert' => ($isRecurring ? 'Pengingat Berkala Bulanan Kontrak: ' : 'Jadwal Pengiriman Barang: ').$paket->nama_paket,
                 'pesan_alert' => "Jadwal pengiriman / termin{$labelSifat} kontrak {$spk->nomor_spk} pada tanggal ".$jadwalCarbon->format('d M Y').'.',
-            ]
+            ],
+            $overwriteTargets
         );
 
         $this->upsertSchedule(
@@ -189,10 +208,11 @@ class SyncPengadaanReminderScheduleService
                 'interval_bulan' => null,
                 'is_recurring' => false,
                 'is_active' => true,
-                'target_permissions' => ['penerimaan.bast_create', 'spk.create', 'reviu.ppk'],
+                'target_permissions' => $resolvedPermissions,
                 'judul_alert' => 'H-2 Pengiriman Barang: '.$paket->nama_paket,
                 'pesan_alert' => 'Pengadaan memasuki H-2 batas waktu pengiriman barang sesuai kontrak '.$spk->nomor_spk.' ('.$jadwalCarbon->format('d M Y').'). Mohon koordinasi dengan vendor.',
-            ]
+            ],
+            $overwriteTargets
         );
     }
 
@@ -220,7 +240,8 @@ class SyncPengadaanReminderScheduleService
         $jatuhTempo = Carbon::parse($pembayaran->jatuh_tempo);
         $namaPaket = $pembayaran->paket?->nama_paket ?? $pembayaran->nomor_paket;
         $nominal = number_format((float) ($pembayaran->nominal_pengajuan ?? 0), 0, ',', '.');
-        $targetPermissions = ['pembayaran.pencairan_sp2d', 'pembayaran.spp_terbitkan', 'pembayaran.pengajuan'];
+        // menyertakan PPBJ, Keuangan, dan PPK penanggung jawab secara eksplisit pada jadwal jatuh tempo pembayaran termin (FR 12.1 & 12.2).
+        $targetPermissions = ['pembayaran.pencairan_sp2d', 'pembayaran.spp_terbitkan', 'pembayaran.pengajuan', 'pembayaran.memo_ppk'];
 
         $this->upsertSchedule(
             [
@@ -313,7 +334,7 @@ class SyncPengadaanReminderScheduleService
      * Contoh pemanggilan:
      * `$this->upsertSchedule(['nomor_paket' => $no, 'tipe_reminder' => 'pengiriman', 'parent_reminder_id' => null], $values);`
      */
-    protected function upsertSchedule(array $attributes, array $values): Reminder
+    protected function upsertSchedule(array $attributes, array $values, bool $overwriteTargetPermissions = false): Reminder
     {
         $existing = Reminder::query()->where($attributes)->first();
 
@@ -323,7 +344,11 @@ class SyncPengadaanReminderScheduleService
 
         $existing->interval_bulan = $values['interval_bulan'] ?? $existing->interval_bulan;
         $existing->is_recurring = $values['is_recurring'] ?? $existing->is_recurring;
-        $existing->target_permissions = $values['target_permissions'] ?? $existing->target_permissions;
+
+        // mempertahankan target_permissions yang sudah dikustomisasi PPBJ kecuali pemanggil secara eksplisit mengirim konfigurasi baru.
+        if ($overwriteTargetPermissions || empty($existing->target_permissions)) {
+            $existing->target_permissions = $values['target_permissions'] ?? $existing->target_permissions;
+        }
 
         // hanya mengizinkan pembaruan waktu_trigger apabila jadwal belum pernah terpicu agar siklus berkala yang sedang berjalan tidak mundur kembali ke tanggal awal kontrak.
         if ($existing->last_triggered_at === null) {

@@ -55,6 +55,7 @@ export function kontrakManager() {
         spkHpsMax: 0,
         spkNilaiKontrak: '',
         spkNamaVendor: '',
+        spkSifatKontrak: 'lump_sum',
         spkFileError: '',
         spkFileTouched: false,
         isDraggingSpkFile: false,
@@ -76,6 +77,7 @@ export function kontrakManager() {
             this.spkPaketMap = cfg.spkPaketMap || {};
             this.spkNilaiKontrak = cfg.spkNilaiKontrak ?? '';
             this.spkNamaVendor = cfg.spkNamaVendor || '';
+            this.spkSifatKontrak = cfg.spkSifatKontrak || 'lump_sum';
 
             if (this.spkSelectedPaket && this.spkPaketMap[this.spkSelectedPaket]) {
                 // lewatkan overrideNilai=false pada load awal agar input lama hasil old() tetap dipertahankan.

@@ -16,12 +16,15 @@ use App\Models\PaketPengadaan;
 use App\Models\User;
 use App\Models\Vendor;
 use App\Rules\DokumenUploadRule;
+use App\Services\Notifikasi\ManageReminderScheduleService;
 use App\Services\PengadaanNotificationService;
 use App\Services\PengadaanRoutingService;
+use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 
 /**
  * Layanan Penerbitan & Pengunggahan Dokumen Kontrak/SPK
@@ -79,9 +82,18 @@ class StoreKontrakSpkService
             ],
             'sifat_kontrak' => ['nullable', 'string'],
             'jadwal_pengiriman' => ['nullable', 'date'],
+            // mewajibkan minimal 1 penerima jika formulir UI mengirimkan penanda konfigurasi, namun tetap memberi default aman bagi request tanpa field ini.
+            'reminder_targets' => [
+                Rule::requiredIf($request->boolean('reminder_targets_configured')),
+                'array',
+                'min:1',
+            ],
+            'reminder_targets.*' => ['string', 'in:ppbj,keuangan,ppk,perlengkapan'],
         ], [
             'nama_vendor.required' => 'Nama Vendor pemenang wajib diisi sebelum mengunggah dokumen kontrak.',
             'file_spk.required' => 'Berkas SPK/Kontrak resmi berformat PDF wajib diunggah.',
+            'reminder_targets.required' => 'Pilih minimal satu penerima pengingat jadwal.',
+            'reminder_targets.min' => 'Pilih minimal satu penerima pengingat jadwal.',
         ]);
 
         $paket = PaketPengadaan::with('permohonan')->where('nomor_paket', $validated['kode_paket'])->firstOrFail();
@@ -145,6 +157,30 @@ class StoreKontrakSpkService
 
         $selisihEfisiensi = max(0, $hpsLama - $nilaiKontrak);
         $namaVendor = trim($validated['nama_vendor']);
+        $selectedTargetKeys = ! empty($validated['reminder_targets'])
+            ? array_values(array_unique($validated['reminder_targets']))
+            : ManageReminderScheduleService::DEFAULT_KONTRAK_TARGET_KEYS;
+        $targetPermissions = ManageReminderScheduleService::targetKeysToPermissions($selectedTargetKeys);
+
+        $isRecurringKontrak = in_array($sifatKontrak, [
+            KontrakSPK::TIPE_TERMIN_BULANAN,
+            KontrakSPK::TIPE_KONTRAK_TAHUNAN,
+        ], true);
+        // menghitung jadwal awal non-null sesuai constraint kolom: kontrak berkala tanpa jadwal eksplisit mulai pada tanggal_mulai + 1 bulan (maksimal tanggal_selesai).
+        $jadwalPengiriman = $validated['jadwal_pengiriman'] ?? null;
+        if (empty($jadwalPengiriman)) {
+            if ($isRecurringKontrak) {
+                $awalBulanan = Carbon::parse($validated['tanggal_mulai'])->addMonthsNoOverflow(1);
+                $batasSelesai = Carbon::parse($validated['tanggal_selesai']);
+                $jadwalPengiriman = $awalBulanan->gt($batasSelesai)
+                    ? $batasSelesai->toDateString()
+                    : $awalBulanan->toDateString();
+            } else {
+                $jadwalPengiriman = $validated['tanggal_selesai'];
+            }
+        }
+
+        $lockedAlokasiCount = 0;
 
         /** @var KontrakSPK $kontrak */
         $kontrak = DB::transaction(function () use (
@@ -155,9 +191,11 @@ class StoreKontrakSpkService
             $legalitasPath,
             $tipeDokumen,
             $sifatKontrak,
+            $jadwalPengiriman,
             $hpsLama,
             $nilaiKontrak,
-            $fileSpkPath
+            $fileSpkPath,
+            &$lockedAlokasiCount
         ): KontrakSPK {
             $vendor = Vendor::firstOrCreate(
                 ['nama_vendor' => $namaVendor],
@@ -178,7 +216,7 @@ class StoreKontrakSpkService
                 'tanggal_spk' => now(),
                 'tanggal_mulai' => $validated['tanggal_mulai'],
                 'tanggal_selesai' => $validated['tanggal_selesai'],
-                'jadwal_pengiriman' => $validated['jadwal_pengiriman'] ?? $validated['tanggal_selesai'],
+                'jadwal_pengiriman' => $jadwalPengiriman,
                 'nilai_kontrak' => $nilaiKontrak,
                 'file_spk' => $fileSpkPath,
             ]);
@@ -192,12 +230,27 @@ class StoreKontrakSpkService
 
             $paket->save();
 
+            // mengunci permanen baris alokasi_mak milik paket setelah penyesuaian efisiensi anggaran final selesai tanpa mengunci master rekening anggaran_mak.
+            $lockedAlokasiCount = $paket->kunciAlokasiMak();
+
             return $createdKontrak;
         });
 
         $paket->refresh();
 
-        PengadaanRoutingService::generateReminders($paket, $kontrak);
+        PengadaanRoutingService::generateReminders($paket, $kontrak, $targetPermissions);
+
+        if ($lockedAlokasiCount > 0) {
+            AuditLog::catat(
+                $user->id_user,
+                'KUNCI_ALOKASI_MAK_SPK',
+                'alokasi_mak',
+                (string) ($paket->nomor_surat ?? $paket->nomor_paket),
+                'terbuka',
+                'terkunci_permanen',
+                "Alokasi pos anggaran untuk paket {$paket->nomor_paket} dikunci permanen setelah dokumen kontrak {$kontrak->nomor_spk} terbit."
+            );
+        }
 
         $infoEfisiensi = $selisihEfisiensi > 0
             ? ' (HPS disesuaikan dari Rp '.number_format($hpsLama, 0, ',', '.').' menjadi Rp '.number_format($nilaiKontrak, 0, ',', '.').'; efisiensi Rp '.number_format($selisihEfisiensi, 0, ',', '.').' dikembalikan ke MAK)'

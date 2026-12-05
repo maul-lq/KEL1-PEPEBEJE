@@ -165,7 +165,8 @@ final class CascadeDeletePermohonan
                 $mak->sisa_pagu_mak = (float) $mak->sisa_pagu_mak + (float) $alokasi->nominal_alokasi;
                 $mak->save();
             }
-            $alokasi->delete();
+            // memakai query builder langsung saat pembersihan kaskade arsip selesai/admin agar penghapusan tuntas tidak terhenti oleh guard alokasi terkunci.
+            AlokasiMAK::where('id', $alokasi->id)->delete();
         }
 
         $permohonanFiles = [

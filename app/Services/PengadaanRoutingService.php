@@ -118,14 +118,15 @@ class PengadaanRoutingService
      *
      * @param  KontrakSPK  $spk  Entitas kontrak SPK aktif.
      * @param  PaketPengadaan|null  $paket  Paket opsional bila sudah dimuat.
+     * @param  array<int, string>|null  $targetPermissions  Daftar izin RBAC penerima pilihan PPBJ (opsional).
      * @return void Tidak mengembalikan nilai.
      *
      * Contoh pemanggilan:
-     * `PengadaanRoutingService::syncKontrakSchedules($spk);`
+     * `PengadaanRoutingService::syncKontrakSchedules($spk, $paket, ['spk.create', 'pembayaran.pencairan_sp2d']);`
      */
-    public static function syncKontrakSchedules(KontrakSPK $spk, ?PaketPengadaan $paket = null): void
+    public static function syncKontrakSchedules(KontrakSPK $spk, ?PaketPengadaan $paket = null, ?array $targetPermissions = null): void
     {
-        app(SyncPengadaanReminderScheduleService::class)->syncKontrakSchedules($spk, $paket);
+        app(SyncPengadaanReminderScheduleService::class)->syncKontrakSchedules($spk, $paket, $targetPermissions);
     }
 
     /**
@@ -176,16 +177,17 @@ class PengadaanRoutingService
      *
      * @param  PaketPengadaan  $paket  Konteks paket pengadaan.
      * @param  KontrakSPK|null  $spk  Objek SPK eksplisit opsional.
+     * @param  array<int, string>|null  $targetPermissions  Daftar izin RBAC penerima pilihan PPBJ (opsional).
      * @return void Tidak mengembalikan nilai.
      *
      * Contoh pemanggilan:
-     * `PengadaanRoutingService::generateReminders($paket, $kontrak);`
+     * `PengadaanRoutingService::generateReminders($paket, $kontrak, $targetPermissions);`
      */
-    public static function generateReminders(PaketPengadaan $paket, ?KontrakSPK $spk = null): void
+    public static function generateReminders(PaketPengadaan $paket, ?KontrakSPK $spk = null, ?array $targetPermissions = null): void
     {
         $spk = $spk ?? $paket->kontrakSpk;
         if ($spk) {
-            self::syncKontrakSchedules($spk, $paket);
+            self::syncKontrakSchedules($spk, $paket, $targetPermissions);
         }
     }
 }

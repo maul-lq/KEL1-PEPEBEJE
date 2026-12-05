@@ -10,6 +10,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Reminder;
+use App\Services\Notifikasi\ManageReminderScheduleService;
 use App\Services\Notifikasi\NotifikasiFeedService;
 use App\Services\PengadaanNotificationService;
 use Illuminate\Http\JsonResponse;
@@ -34,11 +36,15 @@ class NotifikasiUserController extends Controller
 {
     public ?NotifikasiFeedService $feedService = null;
 
+    public ?ManageReminderScheduleService $scheduleManager = null;
+
     public function __construct(
         public ?PengadaanNotificationService $notificationService = null,
-        ?NotifikasiFeedService $feedService = null
+        ?NotifikasiFeedService $feedService = null,
+        ?ManageReminderScheduleService $scheduleManager = null
     ) {
         $this->feedService = $feedService ?? new NotifikasiFeedService;
+        $this->scheduleManager = $scheduleManager ?? new ManageReminderScheduleService;
     }
 
     /**
@@ -100,6 +106,29 @@ class NotifikasiUserController extends Controller
     public function dismiss(Request $request, int $id): RedirectResponse
     {
         return $this->dismissNotificationWeb($request, $id);
+    }
+
+    /**
+     * memperbarui konfigurasi tanggal pemicu, penerima RBAC, dan status aktif jadwal pengingat oleh pemegang izin `spk.create`.
+     *
+     * @param  Request  $request  payload pembaruan jadwal dari form tab Jadwal Pengingat.
+     * @param  Reminder  $reminder  model jadwal induk target pembaruan.
+     * @return RedirectResponse redirect kembali ke tab Jadwal Pengingat dengan pesan konfirmasi.
+     *
+     * Contoh pemanggilan:
+     * `PATCH /notifikasi/jadwal/{reminder}`
+     */
+    public function updateJadwalWeb(Request $request, Reminder $reminder): RedirectResponse
+    {
+        $user = Auth::user();
+        if (! $user || ! $user->hasPermission('spk.create')) {
+            abort(403, 'Akses Ditolak: Anda tidak memiliki izin untuk mengatur konfigurasi jadwal pengingat.');
+        }
+
+        $this->scheduleManager->updateSchedule($request, $reminder, $user);
+
+        return redirect()->route('notifikasi.index', ['tab' => 'jadwal'])
+            ->with('success', 'Konfigurasi jadwal pengingat berhasil diperbarui.');
     }
 
     /**

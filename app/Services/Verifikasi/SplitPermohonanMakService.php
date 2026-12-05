@@ -82,6 +82,13 @@ class SplitPermohonanMakService
         ]);
 
         $induk = PermohonanPengadaan::findOrFail($validated['nomor_surat_induk']);
+
+        // menolak pemecahan apabila alokasi MAK surat induk telah dikunci permanen setelah kontrak/SPK terbit.
+        if (AlokasiMAK::where('nomor_surat', $induk->nomor_surat)->where('is_locked', true)->exists()) {
+            return redirect()->route('verifikasi.perencanaan')
+                ->with('error', "Alokasi pos anggaran untuk usulan {$induk->nomor_surat} telah dikunci permanen setelah dokumen kontrak terbit.");
+        }
+
         if (! $induk->canAllocateMakByPerencanaan()) {
             return redirect()->route('verifikasi.perencanaan')
                 ->with('error', "Usulan {$induk->nomor_surat} sudah ditetapkan pos anggarannya sehingga tidak dapat dipecah kembali.");
@@ -180,6 +187,13 @@ class SplitPermohonanMakService
         ]);
 
         $induk = PermohonanPengadaan::findOrFail($validated['nomor_surat_induk']);
+
+        // menolak pemecahan apabila alokasi MAK surat induk telah dikunci permanen setelah kontrak/SPK terbit.
+        if (AlokasiMAK::where('nomor_surat', $induk->nomor_surat)->where('is_locked', true)->exists()) {
+            return redirect()->route('verifikasi.perencanaan')
+                ->with('error', "Alokasi pos anggaran untuk usulan {$induk->nomor_surat} telah dikunci permanen setelah dokumen kontrak terbit.");
+        }
+
         if (! $induk->canAllocateMakByPerencanaan()) {
             return redirect()->route('verifikasi.perencanaan')
                 ->with('error', "Usulan {$induk->nomor_surat} sudah ditetapkan pos anggarannya sehingga tidak dapat dipecah kembali.");

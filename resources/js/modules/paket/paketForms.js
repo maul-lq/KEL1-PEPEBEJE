@@ -45,12 +45,18 @@ function resolveDefaultMetode(routing, currentMetode) {
         return 'Pengadaan Langsung';
     }
     if (routing === 'pp') {
-        if (currentMetode === 'Pengadaan Langsung' || !['SPK', 'Surat Pesanan', 'Surat Kontrak', 'E-Purchasing'].includes(currentMetode)) {
-            return 'SPK';
+        if (
+            currentMetode === 'Pengadaan Langsung'
+            || !['Non-Tender Inaproc', 'Tender SPSE', 'SPK', 'Surat Pesanan', 'Surat Kontrak', 'E-Purchasing'].includes(currentMetode)
+        ) {
+            return 'Non-Tender Inaproc';
         }
     } else if (routing === 'ppk') {
-        if (currentMetode === 'Pengadaan Langsung' || !['Tender', 'E-Purchasing', 'Seleksi', 'Penunjukan Langsung'].includes(currentMetode)) {
-            return 'Tender';
+        if (
+            currentMetode === 'Pengadaan Langsung'
+            || !['Tender SPSE', 'Non-Tender Inaproc', 'Tender', 'E-Purchasing', 'Seleksi', 'Penunjukan Langsung'].includes(currentMetode)
+        ) {
+            return 'Tender SPSE';
         }
     }
     return currentMetode;

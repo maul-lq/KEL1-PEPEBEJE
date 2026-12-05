@@ -16,4 +16,5 @@ return [
     'permohonan_notifier' => PermohonanLifecycleNotifier::class,
     'execution_notifier' => PengadaanExecutionNotifier::class,
     'feed' => NotifikasiFeedService::class,
+    'schedule_manager' => ManageReminderScheduleService::class,
 ];

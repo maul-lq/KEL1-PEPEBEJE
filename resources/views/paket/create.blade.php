@@ -291,22 +291,11 @@
                             <option value="Pengadaan Langsung">Belanja Langsung</option>
                         </template>
 
-                        {{-- Opsi Jalur Pejabat Pengadaan (> 50 Juta s.d 200 Juta) --}}
-                        <template x-if="routing() === 'pp'">
-                            <optgroup label="Metode Jalur Pejabat Pengadaan (50 Jt s.d 200 Jt)">
-                                <option value="SPK">Kontrak Kerja (SPK)</option>
-                                <option value="Surat Pesanan">Surat Pesanan (E-Katalog)</option>
-                                <option value="Surat Kontrak">Surat Kontrak (Rekanan)</option>
-                            </optgroup>
-                        </template>
-
-                        {{-- Opsi Jalur PPK (> 200 Juta) --}}
-                        <template x-if="routing() === 'ppk'">
-                            <optgroup label="Metode Jalur PPK (&gt; 200 Jt)">
-                                <option value="Tender">Tender Terbuka</option>
-                                <option value="E-Purchasing">E-Purchasing (E-Katalog Pemerintah)</option>
-                                <option value="Seleksi">Seleksi Konsultansi</option>
-                                <option value="Penunjukan Langsung">Penunjukan Langsung</option>
+                        {{-- Opsi Jalur > 50 Juta (Seragam: Non-Tender Inaproc/E-Katalog & Tender SPSE) --}}
+                        <template x-if="routing() === 'pp' || routing() === 'ppk'">
+                            <optgroup :label="routing() === 'pp' ? 'Metode Jalur Pejabat Pengadaan (50 Jt s.d 200 Jt)' : 'Metode Jalur PPK (> 200 Jt)'">
+                                <option value="Non-Tender Inaproc">Non-Tender (Inaproc / E-Katalog)</option>
+                                <option value="Tender SPSE">Tender (SPSE)</option>
                             </optgroup>
                         </template>
                     </select>

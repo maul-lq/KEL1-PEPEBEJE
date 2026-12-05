@@ -10,6 +10,7 @@
 
 namespace App\Models;
 
+use App\Services\Notifikasi\ManageReminderScheduleService;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -170,6 +171,32 @@ class Reminder extends Model
             self::TIPE_JATUH_TEMPO_PEMBAYARAN => 'Jatuh Tempo Pembayaran',
             default => ucwords(str_replace('_', ' ', (string) $this->tipe_reminder)),
         };
+    }
+
+    /**
+     * mengembalikan daftar kunci penerima aktif (`ppbj`, `keuangan`, `ppk`, `perlengkapan`) untuk pratinjau form konfigurasi jadwal.
+     *
+     * @return array<int, string> daftar kunci penerima yang cocok dengan `target_permissions` jadwal ini.
+     *
+     * Contoh pemanggilan:
+     * `$keys = $jadwal->target_penerima_keys;`
+     */
+    public function getTargetPenerimaKeysAttribute(): array
+    {
+        return ManageReminderScheduleService::permissionsToTargetKeys($this->target_permissions, $this->tipe_reminder);
+    }
+
+    /**
+     * mengembalikan label singkat daftar penerima aktif jadwal pengingat untuk ditampilkan pada tab Jadwal.
+     *
+     * @return array<int, string> daftar label singkat penerima (mis. `['PPBJ', 'Keuangan', 'PPK']`).
+     *
+     * Contoh pemanggilan:
+     * `$labels = $jadwal->target_penerima_labels;`
+     */
+    public function getTargetPenerimaLabelsAttribute(): array
+    {
+        return ManageReminderScheduleService::permissionsToTargetLabels($this->target_permissions, $this->tipe_reminder);
     }
 
     /**

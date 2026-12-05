@@ -281,6 +281,10 @@ Route::middleware(['auth', 'prevent.back'])->group(function () {
     Route::post('/notifikasi/mark-all-read-alias', [NotifikasiUserController::class, 'markAllReadWeb'])->name('notifikasi.markAllRead');
     Route::post('/notifikasi/{id}/read', [NotifikasiUserController::class, 'markAsReadWeb'])->name('notifikasi.read');
     Route::post('/notifikasi/{id}/dismiss', [NotifikasiUserController::class, 'dismissNotificationWeb'])->name('notifikasi.dismiss');
+    Route::patch('/notifikasi/jadwal/{reminder}', [NotifikasiUserController::class, 'updateJadwalWeb'])
+        ->name('notifikasi.jadwal.update')
+        ->middleware('role:spk.create')
+        ->whereNumber('reminder');
 
     // menyediakan endpoint JSON terpisah untuk polling notifikasi latar agar tidak membebani rendering Blade penuh setiap beberapa detik.
     Route::get('/api/notifikasi-terbaru', [NotifikasiUserController::class, 'notifikasiTerbaru'])->name('notifikasi.terbaru');

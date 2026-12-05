@@ -73,6 +73,12 @@ class AllocateAndSplitMakService
 
         $permohonan = PermohonanPengadaan::findOrFail($validated['nomor_surat']);
 
+        // menolak perubahan alokasi apabila alokasi MAK surat ini sudah dikunci permanen oleh penerbitan kontrak/SPK.
+        if (AlokasiMAK::where('nomor_surat', $permohonan->nomor_surat)->where('is_locked', true)->exists()) {
+            return redirect()->route('verifikasi.perencanaan')
+                ->with('error', "Alokasi pos anggaran untuk usulan {$permohonan->nomor_surat} telah dikunci permanen setelah dokumen kontrak terbit.");
+        }
+
         // mengunci pemilihan/perubahan pos anggaran segera setelah pos anggaran ditetapkan dan usulan masuk ke persetujuan atau pengadaan.
         if (! $permohonan->canAllocateMakByPerencanaan()) {
             return redirect()->route('verifikasi.perencanaan')

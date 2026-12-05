@@ -14,7 +14,6 @@ use App\Models\KontrakSPK;
 use App\Models\NotifikasiUser;
 use App\Models\Pembayaran;
 use App\Models\Reminder;
-use App\Models\Role;
 use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Support\Collection;
@@ -136,7 +135,7 @@ class ReminderSchedulerService
 
             // hanya mengambil jadwal induk (parent_reminder_id IS NULL) agar record riwayat occurrence tidak pernah dianggap jadwal baru.
             $dueSchedules = Reminder::query()
-                ->with(['paket.permohonan', 'paket.penerimaanBarang', 'pembayaran.transaksiPencairan'])
+                ->with(['paket.permohonan', 'paket.kontrakSpk', 'paket.penerimaanBarang', 'pembayaran.transaksiPencairan'])
                 ->whereNull('parent_reminder_id')
                 ->where('is_active', true)
                 ->whereIn('tipe_reminder', Reminder::SCHEDULED_TYPES)
@@ -197,8 +196,16 @@ class ReminderSchedulerService
                         $nextTrigger->addMonthsNoOverflow((int) $schedule->interval_bulan);
                     }
 
-                    $schedule->waktu_trigger = $nextTrigger;
-                    $schedule->is_active = true;
+                    $tanggalSelesaiKontrak = $schedule->paket?->kontrakSpk?->tanggal_selesai;
+                    // menghentikan siklus berkala bulanan secara otomatis begitu jadwal berikutnya sudah melampaui tanggal selesai pekerjaan kontrak.
+                    if ($tanggalSelesaiKontrak && $nextTrigger->gt(Carbon::parse($tanggalSelesaiKontrak)->endOfDay())) {
+                        $schedule->waktu_trigger = $nextTrigger;
+                        $schedule->is_active = false;
+                        $summary['deactivated']++;
+                    } else {
+                        $schedule->waktu_trigger = $nextTrigger;
+                        $schedule->is_active = true;
+                    }
                 } else {
                     $schedule->is_active = false;
                     $summary['deactivated']++;
@@ -246,6 +253,22 @@ class ReminderSchedulerService
             return false;
         }
 
+        // menonaktifkan pengingat berkala bulanan apabila kontrak sudah berstatus selesai/batal atau tanggal pemicu telah melewati tanggal selesai kontrak.
+        if ($schedule->is_recurring && $paket?->kontrakSpk) {
+            $kontrak = $paket->kontrakSpk;
+            if (in_array($kontrak->status_spk, ['selesai', 'batal'], true)) {
+                return true;
+            }
+
+            if (
+                $kontrak->tanggal_selesai
+                && $schedule->waktu_trigger
+                && $schedule->waktu_trigger->gt(Carbon::parse($kontrak->tanggal_selesai)->endOfDay())
+            ) {
+                return true;
+            }
+        }
+
         // menghentikan pengingat pengiriman sekali jalan begitu barang tercatat diterima lengkap oleh Perlengkapan, namun mempertahankan pengingat kontrak berkala.
         if (
             ! $schedule->is_recurring
@@ -279,10 +302,13 @@ class ReminderSchedulerService
                     'pembayaran.pencairan_sp2d',
                     'pembayaran.spp_terbitkan',
                     'pembayaran.pengajuan',
+                    'pembayaran.memo_ppk',
                 ],
                 default => [
                     'penerimaan.bast_create',
                     'spk.create',
+                    'pembayaran.pencairan_sp2d',
+                    'reviu.ppk',
                 ],
             };
         }
@@ -331,11 +357,22 @@ class ReminderSchedulerService
             return true;
         });
 
-        // menambahkan pejabat pelaksana spesifik paket secara eksplisit agar PPK/PP/PPBJ tetap terinfokan meski matriks izin role-nya baru disesuaikan.
-        if ($assignedIds !== []) {
+        // menyertakan pejabat pelaksana paket secara eksplisit hanya jika kelompok izin perannya memang masuk dalam konfigurasi penerima jadwal.
+        $allowPpk = array_intersect($permissions, ['reviu.ppk', 'pembayaran.memo_ppk']) !== [];
+        $allowPp = in_array('reviu.pp', $permissions, true);
+        $allowPpbj = array_intersect($permissions, ['spk.create', 'paket.create', 'pembayaran.pengajuan', 'pembayaran.spp_terbitkan']) !== [];
+
+        $explicitAssignedIds = array_filter([
+            $allowPpk ? $paket?->id_user_ppk : null,
+            $allowPp ? $paket?->id_user_pp : null,
+            $allowPpbj ? $paket?->id_user_ppbj : null,
+            $allowPpbj ? $schedule->pembayaran?->id_user_pengaju : null,
+        ]);
+
+        if ($explicitAssignedIds !== []) {
             $assignedUsers = User::query()
                 ->where('status_aktif', true)
-                ->whereIn('id_user', $assignedIds)
+                ->whereIn('id_user', $explicitAssignedIds)
                 ->get();
 
             $filtered = $filtered->merge($assignedUsers);

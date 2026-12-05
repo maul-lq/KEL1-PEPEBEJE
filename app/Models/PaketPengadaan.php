@@ -307,6 +307,33 @@ class PaketPengadaan extends Model
     }
 
     /**
+     * Mengunci permanen seluruh baris `alokasi_mak` milik permohonan asal paket ini tanpa mengunci master rekening `anggaran_mak`.
+     *
+     * @return int Jumlah baris alokasi MAK yang baru dikunci.
+     *
+     * Contoh pemanggilan:
+     * `$jumlahTerkunci = $paket->kunciAlokasiMak();`
+     */
+    public function kunciAlokasiMak(): int
+    {
+        if (empty($this->nomor_surat)) {
+            return 0;
+        }
+
+        $alokasiList = AlokasiMAK::where('nomor_surat', $this->nomor_surat)->get();
+        $lockedCount = 0;
+
+        foreach ($alokasiList as $alokasi) {
+            if (! $alokasi->isLocked()) {
+                $alokasi->lock();
+                $lockedCount++;
+            }
+        }
+
+        return $lockedCount;
+    }
+
+    /**
      * Menghubungkan paket ke surat permohonan pengadaan asalnya.
      *
      * @return BelongsTo Relasi BelongsTo ke model PermohonanPengadaan.

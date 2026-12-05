@@ -88,6 +88,7 @@
         'spkPaketMap' => (object) $paketSiapSpkMap,
         'spkNilaiKontrak' => old('nilai_kontrak', ''),
         'spkNamaVendor' => old('nama_vendor', ''),
+        'spkSifatKontrak' => old('sifat_kontrak', 'lump_sum'),
     ];
 @endphp
 <div

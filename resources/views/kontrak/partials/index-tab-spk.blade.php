@@ -190,6 +190,7 @@
                         <select
                             id="sifat_kontrak"
                             name="sifat_kontrak"
+                            x-model="spkSifatKontrak"
                             class="w-full h-11 rounded-xl border border-slate-200 bg-white px-3 text-xs text-slate-800 focus:border-[#0969da] focus:ring-2 focus:ring-[#0969da]/20"
                         >
                             <option value="lump_sum" {{ old('sifat_kontrak', 'lump_sum') === 'lump_sum' ? 'selected' : '' }}>Lump Sum (Sekali Selesai)</option>
@@ -198,6 +199,13 @@
                             <option value="termin_bulanan" {{ old('sifat_kontrak') === 'termin_bulanan' ? 'selected' : '' }}>Termin Bulanan</option>
                             <option value="kontrak_tahunan" {{ old('sifat_kontrak') === 'kontrak_tahunan' ? 'selected' : '' }}>Kontrak Tahunan</option>
                         </select>
+                        <p
+                            x-show="spkSifatKontrak === 'termin_bulanan' || spkSifatKontrak === 'kontrak_tahunan'"
+                            x-cloak
+                            class="text-[11px] text-slate-500 mt-1"
+                        >
+                            Pengingat berkala dikirim setiap bulan hingga tanggal selesai pekerjaan.
+                        </p>
                     </div>
 
                     {{-- Tanggal Pelaksanaan --}}
@@ -268,6 +276,38 @@
                             <p x-show="!spkFileTouched" class="text-[11px] text-rose-600 mt-1 font-medium">{{ $message }}</p>
                         @enderror
                         <p x-show="spkFileError" x-cloak class="text-[11px] text-rose-600 mt-1 font-medium" x-text="spkFileError"></p>
+                    </div>
+
+                    {{-- Penerima Pengingat Jadwal --}}
+                    @php
+                        $defaultReminderTargets = \App\Services\Notifikasi\ManageReminderScheduleService::DEFAULT_KONTRAK_TARGET_KEYS;
+                        $selectedReminderTargets = old('reminder_targets_configured')
+                            ? (array) old('reminder_targets', [])
+                            : $defaultReminderTargets;
+                    @endphp
+                    <div class="md:col-span-2 rounded-xl p-4 bg-slate-50 border border-slate-200/80 space-y-3">
+                        <input type="hidden" name="reminder_targets_configured" value="1">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-xs font-bold text-slate-800">Penerima Pengingat Jadwal</span>
+                            <span class="text-[11px] text-slate-500">Pilih minimal satu penerima</span>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                            @foreach(\App\Services\Notifikasi\ManageReminderScheduleService::TARGET_OPTIONS as $targetKey => $targetMeta)
+                                <label class="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700 cursor-pointer hover:border-[#0969da]/50">
+                                    <input
+                                        type="checkbox"
+                                        name="reminder_targets[]"
+                                        value="{{ $targetKey }}"
+                                        {{ in_array($targetKey, $selectedReminderTargets, true) ? 'checked' : '' }}
+                                        class="rounded border-slate-300 text-[#0969da] focus:ring-[#0969da]/30"
+                                    />
+                                    <span class="font-medium">{{ $targetMeta['label'] }}</span>
+                                </label>
+                            @endforeach
+                        </div>
+                        @error('reminder_targets')
+                            <p class="text-[11px] text-rose-600 font-medium">{{ $message }}</p>
+                        @enderror
                     </div>
 
                     {{-- Catatan / Ketentuan Khusus --}}

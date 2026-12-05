@@ -222,6 +222,16 @@ class StoreAndUpdatePaketService
     {
         $paket = PaketPengadaan::with(['permohonan.anggaranMak', 'reviuDokumen'])->where('nomor_paket', $nomorPaket)->firstOrFail();
 
+        // menolak perubahan paket apabila alokasi MAK sudah dikunci permanen setelah dokumen kontrak terbit.
+        if (
+            ! empty($paket->nomor_surat)
+            && AlokasiMAK::where('nomor_surat', $paket->nomor_surat)->where('is_locked', true)->exists()
+        ) {
+            return back()->withErrors([
+                'nilai_hps' => 'Alokasi pos anggaran paket ini telah dikunci permanen setelah dokumen kontrak terbit sehingga tidak dapat diubah.',
+            ])->withInput();
+        }
+
         $validated = $request->validate([
             'nama_paket' => ['required', 'string', 'max:255'],
             'jenis_pengadaan' => ['required', 'string'],
@@ -364,8 +374,9 @@ class StoreAndUpdatePaketService
     private function resolvePlatform(string $metodePengadaan): string
     {
         return match ($metodePengadaan) {
-            PaketPengadaan::METODE_E_KATALOG, PaketPengadaan::METODE_NON_TENDER, 'E-Purchasing', 'Surat Pesanan' => 'Inaproc / E-Katalog',
-            PaketPengadaan::METODE_SPSE, PaketPengadaan::METODE_TENDER, 'Tender' => 'SPSE',
+            PaketPengadaan::METODE_E_KATALOG, PaketPengadaan::METODE_NON_TENDER, 'Non-Tender Inaproc', 'E-Purchasing', 'Surat Pesanan' => 'Inaproc / E-Katalog',
+            PaketPengadaan::METODE_SPSE, PaketPengadaan::METODE_TENDER, 'Tender SPSE', 'Tender', 'Seleksi' => 'SPSE',
+            'Penunjukan Langsung' => 'Non-Tender',
             PaketPengadaan::METODE_BELANJA_LANGSUNG, 'Pengadaan Langsung' => 'Belanja Langsung',
             default => 'SPSE/Inaproc',
         };

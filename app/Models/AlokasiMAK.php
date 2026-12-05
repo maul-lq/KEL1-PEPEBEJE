@@ -10,6 +10,7 @@
 
 namespace App\Models;
 
+use Exception;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -47,22 +48,86 @@ class AlokasiMAK extends Model
         'kode_mak',
         'nominal_alokasi',
         'tanggal_alokasi',
+        'is_locked',
+        'tanggal_kunci',
     ];
 
     /**
-     * mengonversi kolom nominal ke desimal presisi 2 digit dan tanggal ke Carbon agar perhitungan selisih HPS bebas galat pembulatan float mentah.
+     * mengonversi kolom nominal ke desimal presisi 2 digit, flag kunci ke boolean, serta tanggal alokasi/kunci ke Carbon.
      *
      * @return array<string, string> mengembalikan peta tipe cast atribut model.
      *
      * Contoh pemanggilan:
-     * `// Dipanggil otomatis oleh Eloquent saat mengakses $alokasi->nominal_alokasi atau $alokasi->tanggal_alokasi.`
+     * `// Dipanggil otomatis oleh Eloquent saat mengakses $alokasi->nominal_alokasi atau $alokasi->is_locked.`
      */
     protected function casts(): array
     {
         return [
             'nominal_alokasi' => 'decimal:2',
             'tanggal_alokasi' => 'datetime',
+            'is_locked' => 'boolean',
+            'tanggal_kunci' => 'datetime',
         ];
+    }
+
+    /**
+     * menegakkan penguncian permanen di tingkat model Eloquent agar alokasi MAK yang sudah terkunci oleh SPK tidak bisa diubah, dibuka, atau dihapus.
+     *
+     * @return void Tidak mengembalikan nilai.
+     *
+     * Contoh pemanggilan:
+     * `// Dijalankan otomatis oleh Eloquent pada event updating dan deleting.`
+     */
+    protected static function booted(): void
+    {
+        static::updating(function (AlokasiMAK $alokasi): void {
+            // menahan segala perubahan data alokasi maupun upaya membalikkan is_locked ke false begitu dokumen kontrak telah mengunci alokasi ini.
+            if ($alokasi->getOriginal('is_locked')) {
+                if (! $alokasi->is_locked || $alokasi->isDirty(['nomor_surat', 'kode_mak', 'nominal_alokasi'])) {
+                    throw new Exception("Alokasi pos anggaran {$alokasi->kode_mak} untuk surat {$alokasi->nomor_surat} telah dikunci permanen setelah dokumen kontrak terbit.");
+                }
+            }
+        });
+
+        static::deleting(function (AlokasiMAK $alokasi): void {
+            // memeriksa nilai asli (getOriginal) maupun nilai aktif agar pengubahan properti in-memory sebelum delete() tidak dapat melewati penguncian permanen.
+            if ($alokasi->getOriginal('is_locked') || $alokasi->is_locked) {
+                throw new Exception("Alokasi pos anggaran {$alokasi->kode_mak} untuk surat {$alokasi->nomor_surat} tidak dapat dihapus karena telah dikunci permanen.");
+            }
+        });
+    }
+
+    /**
+     * mengecek status penguncian permanen baris alokasi MAK dalam bentuk boolean.
+     *
+     * @return bool mengembalikan true jika alokasi MAK telah dikunci oleh penerbitan kontrak.
+     *
+     * Contoh pemanggilan:
+     * `if ($alokasi->isLocked()) { return back()->withErrors(...); }`
+     */
+    public function isLocked(): bool
+    {
+        return (bool) $this->is_locked;
+    }
+
+    /**
+     * mengunci permanen baris alokasi MAK ini beserta stempel waktu penguncian.
+     *
+     * @return bool mengembalikan true apabila perubahan status kunci berhasil disimpan.
+     *
+     * Contoh pemanggilan:
+     * `$alokasi->lock();`
+     */
+    public function lock(): bool
+    {
+        if ($this->is_locked) {
+            return true;
+        }
+
+        $this->is_locked = true;
+        $this->tanggal_kunci = now();
+
+        return $this->save();
     }
 
     /**

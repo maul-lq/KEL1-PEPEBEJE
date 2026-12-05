@@ -171,6 +171,14 @@
                             <label for="metode_pengadaan" class="block text-xs font-bold text-slate-700 mb-1">
                                 Metode / Mekanisme Pengadaan <span class="text-rose-500">*</span>
                             </label>
+                            @php
+                                $metodeSaatIni = old('metode_pengadaan', $paket->metode_pengadaan);
+                                $opsiMetodeStandar = [
+                                    'Pengadaan Langsung' => 'Belanja Langsung (<= 50 Jt)',
+                                    'Non-Tender Inaproc' => 'Non-Tender (Inaproc / E-Katalog)',
+                                    'Tender SPSE' => 'Tender (SPSE)',
+                                ];
+                            @endphp
                             <select
                                 id="metode_pengadaan"
                                 name="metode_pengadaan"
@@ -178,14 +186,13 @@
                                 required
                                 class="w-full h-11 rounded-xl border border-slate-200 bg-white px-3 text-xs text-slate-800 focus:border-[#0969da] focus:ring-2 focus:ring-[#0969da]/20"
                             >
-                                <option value="Pengadaan Langsung">Pengadaan Langsung (&le; 50 Jt)</option>
-                                <option value="SPK">Kontrak Kerja (SPK)</option>
-                                <option value="Surat Pesanan">Surat Pesanan (E-Katalog)</option>
-                                <option value="Surat Kontrak">Surat Perjanjian Kontrak</option>
-                                <option value="E-Purchasing">E-Purchasing</option>
-                                <option value="Tender">Tender Terbuka (&gt; 200 Jt)</option>
-                                <option value="Seleksi">Seleksi Konsultansi</option>
-                                <option value="Penunjukan Langsung">Penunjukan Langsung</option>
+                                @foreach($opsiMetodeStandar as $mVal => $mLabel)
+                                    <option value="{{ $mVal }}" {{ $metodeSaatIni === $mVal ? 'selected' : '' }}>{{ $mLabel }}</option>
+                                @endforeach
+                                {{-- mempertahankan opsi lama bila paket eksisting tersimpan dengan label metode sebelum penyeragaman. --}}
+                                @if($metodeSaatIni && ! array_key_exists($metodeSaatIni, $opsiMetodeStandar))
+                                    <option value="{{ $metodeSaatIni }}" selected>{{ $metodeSaatIni }}</option>
+                                @endif
                             </select>
                         </div>
                     </div>
