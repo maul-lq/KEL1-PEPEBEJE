@@ -134,13 +134,15 @@
 
                             <div class="space-y-1">
                                 <label class="text-xs font-bold text-slate-700">Penyesuaian Anggaran Pagu (Rp) <span class="text-rose-500">*</span></label>
-                                <input type="number" 
-                                       name="anggaran_diajukan" 
-                                       value="{{ old('anggaran_diajukan', $permohonan->estimasi_total_pagu ?? $permohonan->anggaran_diajukan) }}" 
-                                       step="0.01" 
-                                       min="1" 
-                                       required
-                                       class="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-xs font-mono font-medium focus:border-[#0969da] focus:outline-none focus:ring-2 focus:ring-[#0969da]/20">
+                                <x-rupiah-input
+                                    name="anggaran_diajukan"
+                                    :value="old('anggaran_diajukan', $permohonan->estimasi_total_pagu ?? $permohonan->anggaran_diajukan)"
+                                    min="1"
+                                    required
+                                    placeholder="Contoh: 150.000.000"
+                                    prefix-class="left-3.5 text-xs"
+                                    input-class="w-full rounded-xl border border-slate-300 bg-white pl-10 pr-3.5 py-2 text-xs font-mono font-medium focus:border-[#0969da] focus:outline-none focus:ring-2 focus:ring-[#0969da]/20"
+                                />
                             </div>
 
                             <div class="space-y-1 md:col-span-2">

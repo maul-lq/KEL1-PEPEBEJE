@@ -222,13 +222,10 @@ class StoreAndUpdatePaketService
     {
         $paket = PaketPengadaan::with(['permohonan.anggaranMak', 'reviuDokumen'])->where('nomor_paket', $nomorPaket)->firstOrFail();
 
-        // menolak perubahan paket apabila alokasi MAK sudah dikunci permanen setelah dokumen kontrak terbit.
-        if (
-            ! empty($paket->nomor_surat)
-            && AlokasiMAK::where('nomor_surat', $paket->nomor_surat)->where('is_locked', true)->exists()
-        ) {
+        // menolak perubahan paket apabila dokumen kontrak/SPK untuk paket ini sudah terbit.
+        if ($paket->kontrakSpk()->exists()) {
             return back()->withErrors([
-                'nilai_hps' => 'Alokasi pos anggaran paket ini telah dikunci permanen setelah dokumen kontrak terbit sehingga tidak dapat diubah.',
+                'nilai_hps' => 'Paket pengadaan ini sudah memiliki dokumen kontrak/SPK aktif sehingga tidak dapat diubah.',
             ])->withInput();
         }
 

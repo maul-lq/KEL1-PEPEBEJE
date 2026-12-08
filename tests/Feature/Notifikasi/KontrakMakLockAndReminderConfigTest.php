@@ -5,7 +5,7 @@
  *
  * Penulis   : Rizlrad Fz
  * Lisensi   : GNU General Public License v3.0 (GPL-3.0)
- * Ringkasan : Menguji BR 5 (FR 11 & FR 12): penguncian permanen per-alokasi MAK saat SPK terbit tanpa memblokir master MAK, penyelarasan Metode Pengadaan (Inaproc/SPSE), konfigurasi penerima & jadwal pengingat oleh PPBJ, serta pengingat berkala bulanan kontrak tahunan/termin bulanan.
+ * Ringkasan : Menguji BR 5 (FR 11 & FR 12): kepatuhan otoritas tunggal kunci MAK di Perencanaan saat SPK terbit & proteksi edit paket berkontrak, penyelarasan Metode Pengadaan (Inaproc/SPSE), konfigurasi penerima & jadwal pengingat oleh PPBJ, serta pengingat berkala bulanan kontrak tahunan/termin bulanan.
  */
 
 use App\Models\AlokasiMAK;
@@ -22,6 +22,7 @@ use Carbon\Carbon;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 
 uses(RefreshDatabase::class);
@@ -104,10 +105,11 @@ function buatPaketBr5SiapKontrak(
 }
 
 /**
- * Memverifikasi FR 11.4: penerbitan kontrak mengunci permanen `alokasi_mak` paket terkait (menolak ubah/buka/hapus dan edit paket),
- * sedangkan master `anggaran_mak` tetap terbuka untuk usulan lain dan otoritas kunci master tetap di Perencanaan.
+ * Memverifikasi aturan otoritas tunggal kunci MAK di Perencanaan: penerbitan kontrak/SPK tidak mengunci
+ * master `anggaran_mak` maupun menyisakan kolom kunci pada `alokasi_mak`, usulan lain pada MAK sama tetap berjalan,
+ * dan perubahan paket setelah SPK terbit ditolak berdasarkan eksistensi kontrak aktif.
  */
-it('locks only the packet alokasi_mak permanently upon contract issuance while keeping master MAK open for other proposals', function (): void {
+it('keeps MAK locking exclusively in Perencanaan upon contract issuance while blocking edits on contracted packets', function (): void {
     Storage::fake('public');
 
     $ppbj = User::where('username', 'ppbj')->firstOrFail();
@@ -136,19 +138,14 @@ it('locks only the packet alokasi_mak permanently upon contract issuance while k
     $alokasi = AlokasiMAK::where('nomor_surat', $paket->nomor_surat)->firstOrFail();
     $masterMak = AnggaranMAK::findOrFail($kodeMak);
 
-    expect($alokasi->isLocked())->toBeTrue()
-        ->and($alokasi->tanggal_kunci)->not->toBeNull()
-        ->and((float) $alokasi->nominal_alokasi)->toBe(115000000.0)
+    expect((float) $alokasi->nominal_alokasi)->toBe(115000000.0)
+        ->and(Schema::hasColumn('alokasi_mak', 'is_locked'))->toBeFalse()
+        ->and(Schema::hasColumn('alokasi_mak', 'tanggal_kunci'))->toBeFalse()
         ->and($masterMak->isLocked())->toBeFalse()
         ->and((float) $masterMak->sisa_pagu_mak)->toBe(805000000.0)
-        ->and(AuditLog::where('jenis_aksi', 'KUNCI_ALOKASI_MAK_SPK')->where('id_entitas', $paket->nomor_surat)->exists())->toBeTrue();
+        ->and(AuditLog::where('jenis_aksi', 'KUNCI_ALOKASI_MAK_SPK')->exists())->toBeFalse();
 
-    // memastikan alokasi terkunci tidak dapat diubah, dibuka kuncinya, atau dihapus lewat Eloquent.
-    expect(fn () => $alokasi->update(['nominal_alokasi' => 100000000]))->toThrow(Exception::class)
-        ->and(fn () => $alokasi->update(['is_locked' => false]))->toThrow(Exception::class)
-        ->and(fn () => $alokasi->delete())->toThrow(Exception::class);
-
-    // memastikan pengubahan HPS/paket ditolak setelah alokasi MAK terkunci oleh kontrak.
+    // memastikan pengubahan paket setelah SPK terbit tetap ditolak berdasarkan eksistensi kontrak aktif.
     $this->actingAs($ppbj)
         ->from(route('paket.edit', $paket->nomor_paket))
         ->put(route('paket.update', $paket->nomor_paket), [

@@ -113,14 +113,14 @@ class AnggaranMAK extends Model
             // memeriksa baik nilai asli maupun nilai baru is_locked agar operasi unlock() sendiri tidak ikut diblokir, namun perubahan pagu/uraian saat terkunci ditolak keras.
             if ($mak->getOriginal('is_locked') && $mak->is_locked) {
                 if ($mak->isDirty(['uraian_mak', 'pagu_anggaran', 'sumber_dana', 'tahun_anggaran'])) {
-                    throw new Exception("Data MAK {$mak->kode_mak} telah dikunci permanen karena SPK telah terbit!");
+                    throw new Exception("Data pos anggaran {$mak->kode_mak} sedang dikunci oleh Bagian Perencanaan.");
                 }
             }
         });
 
         static::deleting(function (AnggaranMAK $mak) {
             if ($mak->is_locked) {
-                throw new Exception("Data MAK {$mak->kode_mak} tidak dapat dihapus karena telah dikunci permanen!");
+                throw new Exception("Data pos anggaran {$mak->kode_mak} tidak dapat dihapus saat sedang dikunci oleh Bagian Perencanaan.");
             }
         });
     }

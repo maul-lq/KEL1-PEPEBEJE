@@ -187,16 +187,15 @@
                             <label class="block text-[11px] font-bold text-slate-700 mb-1">
                                 Nominal Alokasi Pagu (Rupiah) <span class="text-rose-500">*</span>
                             </label>
-                            <input
-                                type="number"
-                                :name="`items[${idx}][estimasi_pagu_pecahan]`"
-                                x-model="row.estimasi_pagu_pecahan"
-                                step="0.01"
+                            <x-rupiah-input
+                                bind-name="'items[' + idx + '][estimasi_pagu_pecahan]'"
+                                model="row.estimasi_pagu_pecahan"
                                 min="1"
-                                :required="!isExceeding"
-                                placeholder="Contoh: 80000000"
-                                class="w-full h-10 rounded-xl border border-slate-200 bg-white px-3 text-xs text-slate-800 font-mono focus:border-[#0969da] focus:ring-2 focus:ring-[#0969da]/20"
-                            >
+                                bind-required="!isExceeding"
+                                placeholder="Contoh: 80.000.000"
+                                prefix-class="left-3 text-xs"
+                                input-class="w-full h-10 rounded-xl border border-slate-200 bg-white pl-9 pr-3 text-xs text-slate-800 font-mono focus:border-[#0969da] focus:ring-2 focus:ring-[#0969da]/20"
+                            />
                         </div>
                     </div>
                 </div>

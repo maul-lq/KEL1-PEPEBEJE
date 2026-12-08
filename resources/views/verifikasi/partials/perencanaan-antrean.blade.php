@@ -201,20 +201,19 @@
                             </template>
 
                             <div class="space-y-1">
-                                <div class="flex items-center justify-between">
-                                    <label for="nominal_alokasi_{{ $p->nomor_surat }}" class="block text-xs font-bold text-slate-700">
-                                        Nominal Alokasi Anggaran (Rp) <span class="text-rose-500">*</span>
-                                    </label>
-                                    <span class="text-xs font-bold text-[#0969da] font-mono" x-text="nominal ? 'Rp ' + Number(nominal).toLocaleString('id-ID') : 'Rp 0'"></span>
-                                </div>
-                                <input type="number"
-                                       id="nominal_alokasi_{{ $p->nomor_surat }}"
-                                       name="nominal_alokasi"
-                                       x-model="nominal"
-                                       step="0.01"
-                                       min="1"
-                                       required
-                                       class="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2 text-xs font-mono font-medium focus:border-[#0969da] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0969da]/20">
+                                <label for="nominal_alokasi_{{ $p->nomor_surat }}" class="block text-xs font-bold text-slate-700">
+                                    Nominal Alokasi Anggaran (Rp) <span class="text-rose-500">*</span>
+                                </label>
+                                <x-rupiah-input
+                                    id="nominal_alokasi_{{ $p->nomor_surat }}"
+                                    name="nominal_alokasi"
+                                    model="nominal"
+                                    min="1"
+                                    required
+                                    placeholder="Contoh: 150.000.000"
+                                    prefix-class="left-3.5 text-xs"
+                                    input-class="w-full rounded-xl border border-slate-200 bg-slate-50/50 pl-10 pr-3.5 py-2 text-xs font-mono font-medium focus:border-[#0969da] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0969da]/20"
+                                />
                             </div>
 
                             <div class="space-y-1">

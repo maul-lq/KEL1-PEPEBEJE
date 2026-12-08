@@ -144,22 +144,18 @@
                         <label for="nilai_kontrak" class="block text-xs font-bold text-slate-700 mb-1">
                             Nilai Kontrak (Rupiah) <span class="text-rose-500">*</span>
                         </label>
-                        <div class="relative">
-                            <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center text-xs font-bold text-slate-400 pointer-events-none">Rp</span>
-                            <input
-                                type="number"
-                                id="nilai_kontrak"
-                                name="nilai_kontrak"
-                                x-model="spkNilaiKontrak"
-                                :max="spkHpsMax > 0 ? spkHpsMax : null"
-                                value="{{ old('nilai_kontrak') }}"
-                                step="0.01"
-                                min="1"
-                                required
-                                placeholder="Contoh: 140000000"
-                                class="w-full h-11 rounded-xl border border-slate-200 bg-white pl-10 pr-3 text-xs font-mono font-bold text-slate-800 focus:border-[#0969da] focus:ring-2 focus:ring-[#0969da]/20"
-                            />
-                        </div>
+                        <x-rupiah-input
+                            id="nilai_kontrak"
+                            name="nilai_kontrak"
+                            model="spkNilaiKontrak"
+                            :value="old('nilai_kontrak')"
+                            min="1"
+                            bind-max="spkHpsMax > 0 ? spkHpsMax : null"
+                            required
+                            placeholder="Contoh: 140.000.000"
+                            prefix-class="left-3.5 text-xs"
+                            input-class="w-full h-11 rounded-xl border border-slate-200 bg-white pl-10 pr-3 text-xs font-mono font-bold text-slate-800 focus:border-[#0969da] focus:ring-2 focus:ring-[#0969da]/20"
+                        />
                         <p x-show="spkHpsMax > 0" x-cloak class="text-[11px] text-slate-400 mt-1">
                             Maksimal sesuai perkiraan harga: <span class="font-mono font-semibold text-slate-600" x-text="formatRupiah(spkHpsMax)"></span>.
                         </p>

@@ -206,27 +206,17 @@
                     <label for="nilai_hps" class="block text-xs font-bold text-slate-700 mb-1">
                         Perkiraan Harga (HPS) - Rupiah <span class="text-rose-500">*</span>
                     </label>
-                    <div class="relative">
-                        <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-xs font-bold text-slate-400">
-                            Rp
-                        </span>
-                        <input
-                            type="number"
-                            id="nilai_hps"
-                            name="nilai_hps"
-                            x-model="hps"
-                            @input="syncMetodeWithRouting()"
-                            step="0.01"
-                            min="1"
-                            required
-                            placeholder="75000000"
-                            class="w-full h-11 rounded-xl border border-slate-200 bg-white pl-10 pr-3 text-xs text-slate-800 font-mono font-bold focus:border-[#0969da] focus:ring-2 focus:ring-[#0969da]/20"
-                        />
-                    </div>
-                    <div class="flex items-center justify-between text-[11px] mt-1">
-                        <span class="text-slate-400">Nominal terformat:</span>
-                        <span class="font-bold font-mono text-[#0969da]" x-text="formatRupiah(hps)">Rp 0</span>
-                    </div>
+                    <x-rupiah-input
+                        id="nilai_hps"
+                        name="nilai_hps"
+                        model="hps"
+                        on-change="syncMetodeWithRouting()"
+                        min="1"
+                        required
+                        placeholder="75.000.000"
+                        prefix-class="left-3.5 text-xs"
+                        input-class="w-full h-11 rounded-xl border border-slate-200 bg-white pl-10 pr-3 text-xs text-slate-800 font-mono font-bold focus:border-[#0969da] focus:ring-2 focus:ring-[#0969da]/20"
+                    />
 
                     {{-- Dynamic Reactive MAK Impact Calculation --}}
                     <template x-if="selectedSurat && permohonanMap[selectedSurat]">

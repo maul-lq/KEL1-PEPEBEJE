@@ -22,9 +22,6 @@
     $nomorField = $inAlpine
         ? ':value="selectedItem ? (selectedItem.nomor_surat || selectedItem.nomor) : \'\'"'
         : 'value="' . e($nomorSurat) . '"';
-    $paguField  = $inAlpine
-        ? ':value="selectedItem ? (selectedItem.pagu || selectedItem.anggaran_diajukan || selectedItem.estimasi_total_pagu || \'\') : \'\'"'
-        : 'value="' . e($pagu ?? '') . '"';
 
     // mengevaluasi hak akses murni berbasis izin RBAC agar peran kustom maupun gabungan bekerja konsisten.
     $canWadir2      = $u && $u->hasPermission('verifikasi.wadir_2_decide') && \Illuminate\Support\Facades\Route::has('verifikasi.wadir-2.keputusan');

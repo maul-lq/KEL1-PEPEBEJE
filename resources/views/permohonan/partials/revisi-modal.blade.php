@@ -57,14 +57,15 @@
             <!-- Nominal (Frame 136) -->
             <div class="space-y-1">
                 <label class="block text-xs font-bold text-slate-700">Nominal <span class="text-rose-500">*</span></label>
-                <input type="number" 
-                       name="anggaran_diajukan" 
-                       x-model="revisiNominal"
-                       step="0.01" 
-                       min="1" 
-                       required 
-                       placeholder="Masukkan Nominal"
-                       class="w-full h-10 px-3 rounded-lg border border-slate-300 text-sm font-mono focus:ring-2 focus:ring-[#ffa600]/20 focus:border-[#ffa600] outline-none">
+                <x-rupiah-input
+                    name="anggaran_diajukan"
+                    model="revisiNominal"
+                    min="1"
+                    required
+                    placeholder="Contoh: 150.000.000"
+                    prefix-class="left-3 text-xs"
+                    input-class="w-full h-10 pl-9 pr-3 rounded-lg border border-slate-300 text-sm font-mono focus:ring-2 focus:ring-[#ffa600]/20 focus:border-[#ffa600] outline-none"
+                />
             </div>
 
             <!-- Keterangan Uraian Revisi -->

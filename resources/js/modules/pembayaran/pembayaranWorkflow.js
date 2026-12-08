@@ -128,6 +128,8 @@ function selectPembayaranCair(nomorPembayaran, nominal) {
     const nomInput = document.getElementById('nominal_cair');
     if (nomInput && nominal) {
         nomInput.value = nominal;
+        // beri tahu komponen rupiahInput agar nilai prefill langsung diformat bertitik dan hidden input ikut tersinkron.
+        nomInput.dispatchEvent(new CustomEvent('rupiah-set', { detail: { value: nominal }, bubbles: true }));
     }
 
     const formEl = document.getElementById('form-pencairan-sp2d');
@@ -154,6 +156,8 @@ export function initPembayaranPencairan() {
             const nomInput = document.getElementById('nominal_cair');
             if (nom && nomInput) {
                 nomInput.value = nom;
+                // beri tahu komponen rupiahInput agar tampilan bertitik dan hidden input numerik tersinkron dari pilihan dropdown SPP.
+                nomInput.dispatchEvent(new CustomEvent('rupiah-set', { detail: { value: nom }, bubbles: true }));
             }
         });
     }

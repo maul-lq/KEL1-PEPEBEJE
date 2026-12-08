@@ -115,29 +115,22 @@
                             @enderror
                         </div>
 
-                        <!-- Estimasi Nilai Anggaran with Live Preview -->
+                        <!-- Estimasi Nilai Anggaran -->
                         <div class="space-y-1.5">
-                            <div class="flex items-center justify-between">
-                                <label for="anggaran_diajukan" class="block text-sm font-semibold text-[#213153]">
-                                    Estimasi Nilai Anggaran Usulan (Rp) <span class="text-rose-600">*</span>
-                                </label>
-                                <span class="text-xs font-bold text-[#0969da] font-mono" 
-                                      x-text="nominal ? 'Rp ' + Number(nominal).toLocaleString('id-ID') : 'Rp 0'"></span>
-                            </div>
-                            <div class="relative">
-                                <span class="absolute left-4 top-3 text-sm font-bold text-slate-400">Rp</span>
-                                <input type="number" 
-                                       id="anggaran_diajukan" 
-                                       name="anggaran_diajukan" 
-                                       x-model="nominal"
-                                       value="{{ old('anggaran_diajukan') }}" 
-                                       step="0.01" 
-                                       min="1" 
-                                       placeholder="Contoh: 150000000" 
-                                       required 
-                                       class="w-full h-11 pl-11 pr-4 rounded-xl border @error('anggaran_diajukan') border-rose-300 ring-2 ring-rose-100 @else border-slate-300 @enderror text-sm font-mono text-[#213153] placeholder-slate-400 focus:ring-2 focus:ring-[#0969da]/20 focus:border-[#0969da] outline-none transition-all">
-                            </div>
-                            <p class="text-[11px] text-slate-400 italic">Isi angka saja tanpa titik/koma (contoh: 150000000).</p>
+                            <label for="anggaran_diajukan" class="block text-sm font-semibold text-[#213153]">
+                                Estimasi Nilai Anggaran Usulan (Rp) <span class="text-rose-600">*</span>
+                            </label>
+                            <x-rupiah-input
+                                id="anggaran_diajukan"
+                                name="anggaran_diajukan"
+                                model="nominal"
+                                :value="old('anggaran_diajukan')"
+                                min="1"
+                                required
+                                placeholder="Contoh: 150.000.000"
+                                prefix-class="left-4 text-sm"
+                                :input-class="'w-full h-11 pl-11 pr-4 rounded-xl border ' . ($errors->has('anggaran_diajukan') ? 'border-rose-300 ring-2 ring-rose-100' : 'border-slate-300') . ' text-sm font-mono text-[#213153] placeholder-slate-400 focus:ring-2 focus:ring-[#0969da]/20 focus:border-[#0969da] outline-none transition-all'"
+                            />
                             @error('anggaran_diajukan') 
                                 <span class="text-xs text-rose-600 font-medium">{{ $message }}</span> 
                             @enderror

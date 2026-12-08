@@ -56,7 +56,15 @@
                 </div>
                 <div>
                     <label class="{{ $label }}">Nominal Alokasi (Rp) <span class="text-rose-500">*</span></label>
-                    <input type="number" name="nominal_alokasi" required step="0.01" {!! $paguField !!} class="{{ $field }}">
+                    <x-rupiah-input
+                        name="nominal_alokasi"
+                        sync-expr="selectedItem ? (selectedItem.pagu || selectedItem.anggaran_diajukan || selectedItem.estimasi_total_pagu || '') : ''"
+                        min="1"
+                        required
+                        placeholder="Contoh: 150.000.000"
+                        prefix-class="left-3 text-xs"
+                        input-class="w-full rounded-lg border border-slate-300 bg-white py-2.5 pr-2.5 pl-9 text-xs font-mono text-slate-700 placeholder:text-slate-400 focus:border-[#0969da] focus:ring-2 focus:ring-[#0969da]/20 outline-none transition"
+                    />
                 </div>
             </div>
 
@@ -114,7 +122,15 @@
                 </div>
                 <div>
                     <label class="{{ $label }}">Nominal Alokasi (Rp) <span class="text-rose-500">*</span></label>
-                    <input type="number" name="nominal_alokasi" required step="0.01" {!! $paguField !!} class="{{ $field }}">
+                    <x-rupiah-input
+                        name="nominal_alokasi"
+                        :value="$pagu ?? ''"
+                        min="1"
+                        required
+                        placeholder="Contoh: 150.000.000"
+                        prefix-class="left-3 text-xs"
+                        input-class="w-full rounded-lg border border-slate-300 bg-white py-2.5 pr-2.5 pl-9 text-xs font-mono text-slate-700 placeholder:text-slate-400 focus:border-[#0969da] focus:ring-2 focus:ring-[#0969da]/20 outline-none transition"
+                    />
                 </div>
             </div>
 

@@ -25,8 +25,8 @@ export function splitMakManager(initialData = {}) {
         parentTotalPagu: 0,
         alasanPemecahan: '',
         subBerkas: [
-            { nomor_surat_pecahan: '', judul_pengadaan: '', kode_mak: '', estimasi_pagu_pecahan: 0 },
-            { nomor_surat_pecahan: '', judul_pengadaan: '', kode_mak: '', estimasi_pagu_pecahan: 0 }
+            { nomor_surat_pecahan: '', judul_pengadaan: '', kode_mak: '', estimasi_pagu_pecahan: '' },
+            { nomor_surat_pecahan: '', judul_pengadaan: '', kode_mak: '', estimasi_pagu_pecahan: '' }
         ],
 
         /**
@@ -89,7 +89,7 @@ export function splitMakManager(initialData = {}) {
                 nomor_surat_pecahan: this.selectedIndukNomor ? `${this.selectedIndukNomor}.${nextIdx}` : '',
                 judul_pengadaan: '',
                 kode_mak: '',
-                estimasi_pagu_pecahan: 0
+                estimasi_pagu_pecahan: ''
             });
         },
 

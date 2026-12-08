@@ -180,8 +180,6 @@ class StoreKontrakSpkService
             }
         }
 
-        $lockedAlokasiCount = 0;
-
         /** @var KontrakSPK $kontrak */
         $kontrak = DB::transaction(function () use (
             $validated,
@@ -194,8 +192,7 @@ class StoreKontrakSpkService
             $jadwalPengiriman,
             $hpsLama,
             $nilaiKontrak,
-            $fileSpkPath,
-            &$lockedAlokasiCount
+            $fileSpkPath
         ): KontrakSPK {
             $vendor = Vendor::firstOrCreate(
                 ['nama_vendor' => $namaVendor],
@@ -230,27 +227,12 @@ class StoreKontrakSpkService
 
             $paket->save();
 
-            // mengunci permanen baris alokasi_mak milik paket setelah penyesuaian efisiensi anggaran final selesai tanpa mengunci master rekening anggaran_mak.
-            $lockedAlokasiCount = $paket->kunciAlokasiMak();
-
             return $createdKontrak;
         });
 
         $paket->refresh();
 
         PengadaanRoutingService::generateReminders($paket, $kontrak, $targetPermissions);
-
-        if ($lockedAlokasiCount > 0) {
-            AuditLog::catat(
-                $user->id_user,
-                'KUNCI_ALOKASI_MAK_SPK',
-                'alokasi_mak',
-                (string) ($paket->nomor_surat ?? $paket->nomor_paket),
-                'terbuka',
-                'terkunci_permanen',
-                "Alokasi pos anggaran untuk paket {$paket->nomor_paket} dikunci permanen setelah dokumen kontrak {$kontrak->nomor_spk} terbit."
-            );
-        }
 
         $infoEfisiensi = $selisihEfisiensi > 0
             ? ' (HPS disesuaikan dari Rp '.number_format($hpsLama, 0, ',', '.').' menjadi Rp '.number_format($nilaiKontrak, 0, ',', '.').'; efisiensi Rp '.number_format($selisihEfisiensi, 0, ',', '.').' dikembalikan ke MAK)'

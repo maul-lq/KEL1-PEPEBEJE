@@ -207,20 +207,17 @@
                                 Pagu Awal: <strong>Rp {{ number_format($paket->nilai_hps, 0, ',', '.') }}</strong>
                             </span>
                         </div>
-                        <div class="relative">
-                            <span class="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-slate-400">Rp</span>
-                            <input
-                                type="number"
-                                id="nilai_hps"
-                                name="nilai_hps"
-                                x-model="hps"
-                                @input="syncMetodeWithRouting()"
-                                min="1"
-                                step="0.01"
-                                required
-                                class="w-full h-11 pl-9 pr-3 rounded-xl border border-slate-200 text-xs font-mono font-bold text-slate-800 focus:border-[#0969da] focus:ring-2 focus:ring-[#0969da]/20"
-                            >
-                        </div>
+                        <x-rupiah-input
+                            id="nilai_hps"
+                            name="nilai_hps"
+                            model="hps"
+                            on-change="syncMetodeWithRouting()"
+                            min="1"
+                            required
+                            placeholder="75.000.000"
+                            prefix-class="left-3 text-xs"
+                            input-class="w-full h-11 pl-9 pr-3 rounded-xl border border-slate-200 text-xs font-mono font-bold text-slate-800 focus:border-[#0969da] focus:ring-2 focus:ring-[#0969da]/20"
+                        />
                         @error('nilai_hps')
                             <p class="text-[11px] text-rose-500 mt-1">{{ $message }}</p>
                         @enderror

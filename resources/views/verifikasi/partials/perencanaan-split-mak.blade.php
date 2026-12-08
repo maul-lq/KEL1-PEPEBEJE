@@ -135,13 +135,15 @@
                         <div class="md:col-span-2 space-y-1 flex items-center gap-2">
                             <div class="flex-1 space-y-1">
                                 <label class="text-[11px] font-bold text-slate-600">Estimasi Pagu (Rp)</label>
-                                <input type="number"
-                                       :name="'items[' + idx + '][estimasi_pagu_pecahan]'"
-                                       x-model="row.estimasi_pagu_pecahan"
-                                       min="1"
-                                       step="0.01"
-                                       required
-                                       class="w-full rounded-lg border border-slate-200 bg-slate-50/50 px-3 py-1.5 text-xs font-mono font-medium focus:border-[#0969da] focus:bg-white focus:outline-none">
+                                <x-rupiah-input
+                                    bind-name="'items[' + idx + '][estimasi_pagu_pecahan]'"
+                                    model="row.estimasi_pagu_pecahan"
+                                    min="1"
+                                    required
+                                    placeholder="Contoh: 80.000.000"
+                                    prefix-class="left-2.5 text-xs"
+                                    input-class="w-full rounded-lg border border-slate-200 bg-slate-50/50 pl-8 pr-2.5 py-1.5 text-xs font-mono font-medium focus:border-[#0969da] focus:bg-white focus:outline-none"
+                                />
                             </div>
 
                             <button type="button"

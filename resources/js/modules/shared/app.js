@@ -7,6 +7,7 @@
  */
 
 export { formatRupiahId, formatRupiahInput, getStrictPdfValidationError, parseJsonDataset } from './formatters.js';
+export { formatCanonicalRupiah, parseRupiahSmart, parseTypedRupiah, rupiahInput } from './rupiahInput.js';
 export { initGlobalDomHandlers } from './domHandlers.js';
 export { modalDialog } from './modalDialog.js';
 export { docPreviewModal, dropdownMenu, lightboxViewer } from './overlayControls.js';

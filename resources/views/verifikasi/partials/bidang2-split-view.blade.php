@@ -220,12 +220,16 @@
             </div>
 
             <div class="space-y-1">
-                <div class="flex items-center justify-between">
-                    <label class="text-xs font-bold text-slate-700">Estimasi Pagu Anggaran (Rp) <span class="text-rose-500">*</span></label>
-                    <span class="text-xs font-bold text-[#0969da] font-mono" x-text="nominalModal ? 'Rp ' + Number(nominalModal).toLocaleString('id-ID') : 'Rp 0'"></span>
-                </div>
-                <input type="number" name="anggaran_diajukan" x-model="nominalModal" step="0.01" min="1" required placeholder="Contoh: 150000000"
-                       class="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-xs font-mono font-medium focus:border-[#0969da] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0969da]/20">
+                <label class="text-xs font-bold text-slate-700">Estimasi Pagu Anggaran (Rp) <span class="text-rose-500">*</span></label>
+                <x-rupiah-input
+                    name="anggaran_diajukan"
+                    model="nominalModal"
+                    min="1"
+                    required
+                    placeholder="Contoh: 150.000.000"
+                    prefix-class="left-3 text-xs"
+                    input-class="w-full rounded-xl border border-slate-200 bg-slate-50/50 pl-9 pr-3 py-2 text-xs font-mono font-medium focus:border-[#0969da] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0969da]/20"
+                />
             </div>
 
             <div class="space-y-1">

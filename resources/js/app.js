@@ -31,6 +31,7 @@ import {
     initGlobalDomHandlers,
     lightboxViewer,
     modalDialog,
+    rupiahInput,
 } from './modules/shared/app.js';
 import { appShell, headerNotificationBar } from './modules/layout/app.js';
 import { loginForm, registerForm, resetPasswordForm } from './modules/auth/app.js';
@@ -76,6 +77,7 @@ const alpineComponents = {
     modalDialog,
     docPreviewModal,
     lightboxViewer,
+    rupiahInput,
     appShell,
     headerNotificationBar,
     loginForm,

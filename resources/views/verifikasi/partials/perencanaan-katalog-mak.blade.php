@@ -163,14 +163,15 @@
 
             <div class="space-y-1">
                 <label class="text-xs font-bold text-slate-700">Pagu Awal Anggaran (Rp) <span class="text-rose-500">*</span></label>
-                <input type="number"
-                       name="pagu_anggaran"
-                       value="{{ old('pagu_anggaran') }}"
-                       min="1"
-                       step="0.01"
-                       required
-                       placeholder="Contoh: 150000000"
-                       class="w-full rounded-xl border {{ $errors->has('pagu_anggaran') ? 'border-rose-400 bg-rose-50/40' : 'border-slate-200 bg-slate-50/50' }} px-3.5 py-2 text-xs font-mono font-medium focus:border-[#0969da] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0969da]/20">
+                <x-rupiah-input
+                    name="pagu_anggaran"
+                    :value="old('pagu_anggaran')"
+                    min="1"
+                    required
+                    placeholder="Contoh: 150.000.000"
+                    prefix-class="left-3.5 text-xs"
+                    :input-class="'w-full rounded-xl border ' . ($errors->has('pagu_anggaran') ? 'border-rose-400 bg-rose-50/40' : 'border-slate-200 bg-slate-50/50') . ' pl-10 pr-3.5 py-2 text-xs font-mono font-medium focus:border-[#0969da] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#0969da]/20'"
+                />
                 @error('pagu_anggaran')
                     <p class="mt-1 text-xs font-medium text-rose-600">{{ $message }}</p>
                 @enderror

@@ -42,9 +42,15 @@
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div class="space-y-1">
                     <label class="block text-xs font-bold text-slate-700">Nominal <span class="text-rose-500">*</span></label>
-                    <input type="number" name="anggaran_diajukan" x-model="createNominal" step="0.01" min="1" required placeholder="Masukkan Nominal" 
-                           class="w-full h-10 px-3 rounded-lg border border-slate-300 text-sm font-mono focus:ring-2 focus:ring-[#3b82f6]/20 focus:border-[#3b82f6] outline-none">
-                    <span class="block text-[11px] font-bold text-[#3b82f6] font-mono mt-0.5" x-text="createNominal ? 'Rp ' + Number(createNominal).toLocaleString('id-ID') : ''"></span>
+                    <x-rupiah-input
+                        name="anggaran_diajukan"
+                        model="createNominal"
+                        min="1"
+                        required
+                        placeholder="Contoh: 150.000.000"
+                        prefix-class="left-3 text-xs"
+                        input-class="w-full h-10 pl-9 pr-3 rounded-lg border border-slate-300 text-sm font-mono focus:ring-2 focus:ring-[#3b82f6]/20 focus:border-[#3b82f6] outline-none"
+                    />
                 </div>
 
                 <div class="space-y-1">

@@ -171,18 +171,17 @@
                 <label for="modal_nominal_harga_akhir" class="block text-xs font-bold text-slate-700 mb-1">
                     Nominal Harga Akhir Realisasi (Rupiah)
                 </label>
-                {{-- mempertahankan batas atas HTML `max="50000000"` karena jalur belanja langsung dilarang melewati ambang Rp 50 juta. --}}
-                <input
-                    type="number"
+                {{-- mempertahankan batas atas Rp 50 juta karena jalur belanja langsung dilarang melewati ambang tersebut. --}}
+                <x-rupiah-input
                     id="modal_nominal_harga_akhir"
                     name="nominal_harga_akhir"
-                    value="{{ old('nominal_harga_akhir') }}"
-                    step="0.01"
+                    :value="old('nominal_harga_akhir')"
                     min="1"
                     max="50000000"
                     placeholder="Kosongkan jika sama dengan perkiraan harga"
-                    class="w-full h-10 rounded-xl border {{ $errors->has('nominal_harga_akhir') ? 'border-rose-400 bg-rose-50/40' : 'border-slate-200 bg-white' }} px-3 text-xs text-slate-800 font-mono focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20"
-                >
+                    prefix-class="left-3 text-xs"
+                    :input-class="'w-full h-10 rounded-xl border ' . ($errors->has('nominal_harga_akhir') ? 'border-rose-400 bg-rose-50/40' : 'border-slate-200 bg-white') . ' pl-9 pr-3 text-xs text-slate-800 font-mono focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20'"
+                />
                 @error('nominal_harga_akhir')
                     <p class="text-[11px] text-rose-600 mt-1 font-medium">{{ $message }}</p>
                 @enderror
