@@ -58,7 +58,6 @@ return Application::configure(basePath: dirname(__DIR__))
         // menyediakan alias singkat agar definisi rute di web.php tetap ringkas dan konsisten dengan matriks RBAC.
         $middleware->alias([
             'role' => CheckRole::class,
-            'session.timeout' => SessionTimeout::class,
             'prevent.back' => PreventBackHistory::class,
         ]);
     })

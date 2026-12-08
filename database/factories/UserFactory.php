@@ -22,7 +22,7 @@ use Illuminate\Support\Str;
  * Factory pembangkit instans model `User` untuk kebutuhan pengujian otomatis.
  *
  * Tujuan: menyederhanakan pembuatan akun uji beserta pembuatan peran otomatis bila belum
- * tersedia di database tes, termasuk state mutator registrasi menunggu, ditolak, dan admin.
+ * tersedia di database tes, termasuk state registrasi menunggu dan penetapan role spesifik.
  *
  * @extends Factory<User>
  *
@@ -93,28 +93,6 @@ class UserFactory extends Factory
     }
 
     /**
-     * Mengubah state factory menjadi pendaftar yang ditolak oleh Administrator.
-     *
-     * Tujuan: memfasilitasi pengujian kasus akun berstatus ditolak lengkap dengan alasan
-     * penolakan default maupun kustom.
-     *
-     * @param  string  $alasan  Pesan alasan penolakan pendaftaran pengguna.
-     * @return static Instance factory dengan status registrasi ditolak.
-     *
-     * Contoh pemanggilan:
-     * `$rejected = User::factory()->ditolak('NIP tidak terdaftar')->create();`
-     */
-    public function ditolak(string $alasan = 'Data persyaratan belum lengkap'): static
-    {
-        return $this->state(fn (array $attributes) => [
-            'status_aktif' => false,
-            'status_registrasi' => User::STATUS_REGISTRASI_DITOLAK,
-            'alasan_penolakan' => $alasan,
-            'tanggal_approval' => now(),
-        ]);
-    }
-
-    /**
      * Menetapkan peran RBAC tertentu ke user uji berdasarkan slug `nama_role`.
      *
      * Tujuan: menghindari ketergantungan urutan ID role dengan memetakan slug ke `id_role`
@@ -140,24 +118,5 @@ class UserFactory extends Factory
 
             return ['id_role' => $role->id];
         });
-    }
-
-    /**
-     * Mengubah state factory menjadi pengguna Administrator aktif dan terverifikasi.
-     *
-     * Tujuan: menyediakan pintasan ekspresif untuk test manajemen pengguna, role, dan approval.
-     *
-     * @return static Instance factory pengguna berstatus admin aktif.
-     *
-     * Contoh pemanggilan:
-     * `$admin = User::factory()->admin()->create();`
-     */
-    public function admin(): static
-    {
-        return $this->withRole(User::ROLE_ADMIN, 'Administrator')->state(fn (array $attributes) => [
-            'status_aktif' => true,
-            'status_registrasi' => User::STATUS_REGISTRASI_DISETUJUI,
-            'tanggal_approval' => now(),
-        ]);
     }
 }

@@ -81,23 +81,4 @@ class ResetPasswordNotification extends Notification
             ->line('Jika Anda tidak mengajukan permintaan ini, abaikan email ini dan kata sandi Anda tidak akan berubah.')
             ->salutation("Salam hormat,\nUnit Layanan Pengadaan (SIM-PBJ)\nPoliteknik Negeri Jakarta");
     }
-
-    /**
-     * menyediakan representasi array metadata notifikasi tanpa membocorkan token mentah.
-     *
-     * @param  object  $notifiable  menerima model penerima notifikasi sesuai kontrak Laravel.
-     * @return array<string, mixed> mengembalikan metadata ringkas pengiriman tautan reset.
-     *
-     * Contoh pemanggilan:
-     * `$data = $notification->toArray($user);`
-     */
-    public function toArray(object $notifiable): array
-    {
-        // sengaja tidak menyertakan nilai $this->token agar rahasia pemulihan tidak terekam di array/log notifikasi.
-        return [
-            'email' => method_exists($notifiable, 'getEmailForPasswordReset')
-                ? $notifiable->getEmailForPasswordReset()
-                : ($notifiable->email ?? null),
-        ];
-    }
 }

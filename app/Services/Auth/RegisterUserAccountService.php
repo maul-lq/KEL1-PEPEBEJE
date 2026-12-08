@@ -5,13 +5,12 @@
  *
  * Penulis   : Rizlrad Fz
  * Lisensi   : GNU General Public License v3.0 (GPL-3.0)
- * Ringkasan : Menangani normalisasi alias input, validasi, pembuatan akun menunggu persetujuan Admin, dan notifikasi registrasi baru.
+ * Ringkasan : Menangani validasi formulir, pembuatan akun menunggu persetujuan Admin, dan notifikasi registrasi baru.
  */
 
 namespace App\Services\Auth;
 
 use App\Models\Role;
-use App\Models\Unit;
 use App\Models\User;
 use App\Services\PengadaanNotificationService;
 use Illuminate\Http\Request;
@@ -42,22 +41,6 @@ class RegisterUserAccountService
      */
     public function handle(Request $request): User
     {
-        // menormalkan alias field form/test terdahulu ke nama kolom resmi sebelum validasi dijalankan.
-        if ($request->filled('name') && ! $request->filled('nama')) {
-            $request->merge(['nama' => $request->name]);
-        }
-        if ($request->filled('phone') && ! $request->filled('no_hp')) {
-            $request->merge(['no_hp' => $request->phone]);
-        }
-        if ($request->filled('unit_kerja') && ! $request->filled('kode_unit')) {
-            $unit = Unit::where('kode_unit', $request->unit_kerja)
-                ->orWhere('nama_unit', 'like', "%{$request->unit_kerja}%")
-                ->first();
-            if ($unit) {
-                $request->merge(['kode_unit' => $unit->kode_unit]);
-            }
-        }
-
         $validated = $request->validate([
             'nip' => ['required', 'string', 'max:30', 'unique:users,nip'],
             'username' => ['required', 'string', 'max:50', 'unique:users,username'],

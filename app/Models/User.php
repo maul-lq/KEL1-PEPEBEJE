@@ -15,7 +15,6 @@ use App\Models\Concerns\UserRbacHelpers;
 use App\Notifications\ResetPasswordNotification;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
@@ -91,8 +90,6 @@ class User extends Authenticatable
         'username',
         'email',
         'nama',
-        'name',
-        'unit_kerja',
         'password',
         'jabatan',
         'id_role',
@@ -194,149 +191,6 @@ class User extends Authenticatable
     public function unit(): BelongsTo
     {
         return $this->belongsTo(Unit::class, 'kode_unit', 'kode_unit');
-    }
-
-    /**
-     * Menghubungkan pengguna ke seluruh permohonan pengadaan yang ia ajukan.
-     *
-     * @return HasMany Relasi HasMany ke model PermohonanPengadaan.
-     *
-     * Contoh pemanggilan:
-     * `$usulanSaya = $user->permohonanPengadaan;`
-     */
-    public function permohonanPengadaan(): HasMany
-    {
-        return $this->hasMany(PermohonanPengadaan::class, 'id_user', 'id_user');
-    }
-
-    /**
-     * Menghubungkan pengguna (Perencanaan) ke daftar MAK yang ia buat atau tetapkan.
-     *
-     * @return HasMany Relasi HasMany ke model AnggaranMAK.
-     *
-     * Contoh pemanggilan:
-     * `$daftarMak = $user->anggaranMak;`
-     */
-    public function anggaranMak(): HasMany
-    {
-        return $this->hasMany(AnggaranMAK::class, 'id_user', 'id_user');
-    }
-
-    /**
-     * Menghubungkan pengguna PPBJ ke seluruh paket pengadaan yang ia registrasikan.
-     *
-     * @return HasMany Relasi HasMany ke model PaketPengadaan (`id_user_ppbj`).
-     *
-     * Contoh pemanggilan:
-     * `$paket = $user->paketPpbj;`
-     */
-    public function paketPpbj(): HasMany
-    {
-        return $this->hasMany(PaketPengadaan::class, 'id_user_ppbj', 'id_user');
-    }
-
-    /**
-     * Menghubungkan pengguna Pejabat Pengadaan (PP) ke paket jalur 50-200jt yang ditugaskan padanya.
-     *
-     * @return HasMany Relasi HasMany ke model PaketPengadaan (`id_user_pp`).
-     *
-     * Contoh pemanggilan:
-     * `$paketPp = $user->paketPp;`
-     */
-    public function paketPp(): HasMany
-    {
-        return $this->hasMany(PaketPengadaan::class, 'id_user_pp', 'id_user');
-    }
-
-    /**
-     * Menghubungkan pengguna PPK ke paket-paket yang menjadi tanggung jawab komitmennya.
-     *
-     * @return HasMany Relasi HasMany ke model PaketPengadaan (`id_user_ppk`).
-     *
-     * Contoh pemanggilan:
-     * `$paketPpk = $user->paketPpk;`
-     */
-    public function paketPpk(): HasMany
-    {
-        return $this->hasMany(PaketPengadaan::class, 'id_user_ppk', 'id_user');
-    }
-
-    /**
-     * Menghubungkan pengguna verifikator ke catatan keputusan verifikasi awal yang pernah dibuatnya.
-     *
-     * @return HasMany Relasi HasMany ke model VerifikasiParalel.
-     *
-     * Contoh pemanggilan:
-     * `$catatanVerifikasi = $user->verifikasiParalel;`
-     */
-    public function verifikasiParalel(): HasMany
-    {
-        return $this->hasMany(VerifikasiParalel::class, 'id_user', 'id_user');
-    }
-
-    /**
-     * Menghubungkan pengguna penelaah (PP/PPK) ke riwayat reviu dokumen yang telah ditulisnya.
-     *
-     * @return HasMany Relasi HasMany ke model ReviuDokumen.
-     *
-     * Contoh pemanggilan:
-     * `$reviu = $user->reviuDokumen;`
-     */
-    public function reviuDokumen(): HasMany
-    {
-        return $this->hasMany(ReviuDokumen::class, 'id_user', 'id_user');
-    }
-
-    /**
-     * Menghubungkan pengguna (Wadir 2/PPK) ke daftar memo pembayaran yang disetujuinya.
-     *
-     * @return HasMany Relasi HasMany ke model MemoBayar.
-     *
-     * Contoh pemanggilan:
-     * `$memo = $user->memoBayar;`
-     */
-    public function memoBayar(): HasMany
-    {
-        return $this->hasMany(MemoBayar::class, 'id_user', 'id_user');
-    }
-
-    /**
-     * Menghubungkan staf Keuangan ke daftar transaksi pencairan SP2D yang dieksekusinya.
-     *
-     * @return HasMany Relasi HasMany ke model TransaksiPencairan.
-     *
-     * Contoh pemanggilan:
-     * `$transaksi = $user->transaksiPencairan;`
-     */
-    public function transaksiPencairan(): HasMany
-    {
-        return $this->hasMany(TransaksiPencairan::class, 'id_user', 'id_user');
-    }
-
-    /**
-     * Menghubungkan pengguna ke kotak masuk notifikasi personal miliknya.
-     *
-     * @return HasMany Relasi HasMany ke model NotifikasiUser.
-     *
-     * Contoh pemanggilan:
-     * `$notifs = $user->notifikasiUser()->where('is_read', false)->get();`
-     */
-    public function notifikasiUser(): HasMany
-    {
-        return $this->hasMany(NotifikasiUser::class, 'id_user', 'id_user');
-    }
-
-    /**
-     * Menghubungkan pengguna ke seluruh jejak audit aktivitas yang dilakukannya.
-     *
-     * @return HasMany Relasi HasMany ke model AuditLog.
-     *
-     * Contoh pemanggilan:
-     * `$logs = $user->auditLogs;`
-     */
-    public function auditLogs(): HasMany
-    {
-        return $this->hasMany(AuditLog::class, 'id_user', 'id_user');
     }
 
     /**

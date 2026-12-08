@@ -136,10 +136,10 @@
                                 <span>{{ session('warning') }}</span>
                             </div>
                         @endif
-                        @if(session('status') || session('info'))
+                        @if(session('status'))
                             <div class="mt-4 flex items-start gap-3 rounded-[8px] border border-blue-300 bg-blue-50 p-4 text-sm text-blue-800">
                                 <svg class="size-5 shrink-0 text-blue-600 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                                <span>{{ session('status') ?? session('info') }}</span>
+                                <span>{{ session('status') }}</span>
                             </div>
                         @endif
                         @if(session('success'))
@@ -167,7 +167,7 @@
                                 id="login"
                                 name="login"
                                 type="text"
-                                value="{{ old('login', old('identifier')) }}"
+                                value="{{ old('login') }}"
                                 placeholder="Masukkan username/email/nomor induk"
                                 required
                                 autofocus
@@ -229,7 +229,6 @@
                                 <input
                                     type="checkbox"
                                     name="remember"
-                                    x-model="remember"
                                     class="size-[18px] rounded-[3px] border-2 border-black accent-[#3B82F6]"
                                 />
                                 Ingat saya

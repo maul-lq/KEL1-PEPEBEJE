@@ -7,18 +7,17 @@
  */
 
 /**
- * Mengelola state tampilan kata sandi dan opsi ingat pada halaman masuk.
+ * Mengelola state tampilan kata sandi pada halaman masuk.
  *
  * Tujuan: memisahkan status toggle tampilkan/sembunyikan kata sandi ke komponen Alpine
  * ringkas agar perilaku ikon mata tetap konsisten.
  * Parameter: Tidak menerima argumen.
- * Nilai kembali: Objek state `showPassword` dan `remember` untuk Alpine.js.
+ * Nilai kembali: Objek state `showPassword` untuk Alpine.js.
  * Contoh pemanggilan: `<form x-data="loginForm()">`
  */
 export function loginForm() {
     return {
         showPassword: false,
-        remember: false,
     };
 }
 

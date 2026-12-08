@@ -73,9 +73,9 @@ Route::middleware(['auth', 'prevent.back'])->group(function () {
         return redirect()->route('dashboard');
     });
 
-    // mengizinkan GET dan POST untuk logout demi kompatibilitas tombol tautan maupun form CSRF di berbagai halaman.
+    // mewajibkan metode POST dengan token CSRF untuk logout agar sesi tidak dapat diputus melalui tautan GET/CSRF pihak ketiga.
     Route::get('/dashboard', [HomeController::class, 'index'])->name('dashboard');
-    Route::match(['GET', 'POST'], '/logout', [AuthController::class, 'logout'])->name('logout');
+    Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
     // -------------------------------------------------------------------------
     // Modul 1: Permohonan Pengadaan

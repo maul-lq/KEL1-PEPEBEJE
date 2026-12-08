@@ -105,7 +105,7 @@
     <input
         type="tel"
         name="no_hp"
-        value="{{ old('no_hp', old('phone')) }}"
+        value="{{ old('no_hp') }}"
         placeholder="08xxxxxxxxxxx"
         required
         class="h-[55px] w-full rounded-[5px] border border-[#D2D2D2] bg-[#F5F6FF] px-[22px] text-base text-black outline-none placeholder:text-[#AAA] focus:border-[#3B82F6]"

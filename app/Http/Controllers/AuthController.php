@@ -73,7 +73,8 @@ class AuthController extends Controller
      */
     public function showRegistrationForm(): View
     {
-        $units = Unit::all();
+        // mengurutkan master unit berdasarkan kode_unit agar daftar dropdown pada formulir registrasi tampil konsisten.
+        $units = Unit::orderBy('kode_unit')->get();
 
         return view('auth.register', compact('units'));
     }
@@ -81,7 +82,7 @@ class AuthController extends Controller
     /**
      * Memproses pendaftaran akun baru dalam status menunggu persetujuan Admin melalui RegisterUserAccountService.
      *
-     * @param  Request  $request  Input formulir registrasi beserta dukungan alias field lama.
+     * @param  Request  $request  Input formulir registrasi pegawai PNJ.
      * @return RedirectResponse Mengarahkan pengguna ke halaman login dengan pesan menunggu verifikasi Admin.
      *
      * Contoh pemanggilan:
@@ -114,7 +115,7 @@ class AuthController extends Controller
     /**
      * Mengakhiri sesi pengguna yang sedang login dan meregenerasi CSRF token.
      *
-     * @param  Request  $request  Request logout dari link GET maupun form POST.
+     * @param  Request  $request  Request logout POST terproteksi CSRF dari pengguna aktif.
      * @return RedirectResponse Redirect ke halaman login dengan pesan konfirmasi keluar.
      *
      * Contoh pemanggilan:
