@@ -81,7 +81,7 @@
                 @foreach($disposisiItems as $disposisi)
                     @php
                         $unitNama = $disposisi->unit->nama_unit ?? $disposisi->kode_unit ?? 'Unit Kerja';
-                        $estimasiPagu = number_format((float) ($disposisi->estimasi_total_pagu ?? $disposisi->anggaran_diajukan ?? 0), 0, ',', '.');
+                        $estimasiPagu = number_format((float) ($disposisi->estimasi_total_pagu ?? 0), 0, ',', '.');
                     @endphp
                     <x-figma-action-card
                         :index="$cardIdx++"

@@ -81,19 +81,16 @@ class BuildPerlengkapanKeuanganDashboardModule
 
         $data['active_modules'][] = 'perlengkapan';
 
-        $pendingSpk = KontrakSPK::with(['paket.vendor', 'paket.permohonan.unit'])
+        $pendingSpk = KontrakSPK::with(['paket.vendor'])
             ->whereDoesntHave('paket.penerimaanBarang')
             ->latest('tanggal_spk')
             ->take(5)
             ->get()
             ->map(function (KontrakSPK $spk): array {
                 return [
-                    'id_paket' => $spk->nomor_paket,
                     'nomor_referensi' => $spk->nomor_spk ?? $spk->nomor_paket,
                     'judul_paket' => $spk->paket->nama_paket ?? $spk->nomor_paket,
                     'vendor_nama' => $spk->paket->vendor->nama_vendor ?? 'Penyedia Resmi',
-                    'unit_nama' => $spk->paket->permohonan->unit->nama_unit ?? ($spk->paket->permohonan->kode_unit ?? '-'),
-                    'jenis_jalur' => 'Kontrak Kerja',
                     'is_langsung' => false,
                     'batas_kirim' => $spk->tanggal_selesai
                         ? date('d M Y', strtotime((string) $spk->tanggal_selesai))
@@ -102,7 +99,7 @@ class BuildPerlengkapanKeuanganDashboardModule
                 ];
             });
 
-        $pendingLangsung = PaketPengadaan::with(['vendor', 'permohonan.unit'])
+        $pendingLangsung = PaketPengadaan::with(['vendor'])
             ->where('jalur_routing', PaketPengadaan::ROUTING_LANGSUNG)
             ->where('status_paket', PaketPengadaan::STATUS_BELANJA_LANGSUNG_SELESAI)
             ->whereDoesntHave('penerimaanBarang')
@@ -111,12 +108,9 @@ class BuildPerlengkapanKeuanganDashboardModule
             ->get()
             ->map(function (PaketPengadaan $paket): array {
                 return [
-                    'id_paket' => $paket->nomor_paket,
                     'nomor_referensi' => $paket->nomor_paket,
                     'judul_paket' => $paket->nama_paket ?? $paket->nomor_paket,
                     'vendor_nama' => $paket->vendor->nama_vendor ?? 'Belanja Langsung',
-                    'unit_nama' => $paket->permohonan->unit->nama_unit ?? ($paket->permohonan->kode_unit ?? '-'),
-                    'jenis_jalur' => 'Belanja Langsung <=50Jt',
                     'is_langsung' => true,
                     'batas_kirim' => $paket->tanggal_eksekusi_belanja
                         ? date('d M Y', strtotime((string) $paket->tanggal_eksekusi_belanja))
@@ -127,7 +121,7 @@ class BuildPerlengkapanKeuanganDashboardModule
                 ];
             });
 
-        $tidakSesuaiList = PenerimaanBarang::with(['paket.vendor', 'paket.permohonan.unit', 'kontrak'])
+        $tidakSesuaiList = PenerimaanBarang::with(['paket.vendor', 'kontrak'])
             ->whereIn('status_fisik', [PenerimaanBarang::STATUS_TIDAK_SESUAI, PenerimaanBarang::STATUS_PENDING])
             ->latest('waktu_selesai_inspeksi')
             ->take(5)
@@ -140,12 +134,9 @@ class BuildPerlengkapanKeuanganDashboardModule
 
                 return [
                     'id_penerimaan' => $penerimaan->id_penerimaan,
-                    'id_paket' => $penerimaan->nomor_paket,
                     'nomor_referensi' => $penerimaan->kontrak?->nomor_spk ?? $penerimaan->nomor_paket,
                     'judul_paket' => $paket?->nama_paket ?? $penerimaan->nomor_paket,
                     'vendor_nama' => $paket?->vendor?->nama_vendor ?? ($isLangsung ? 'Belanja Langsung' : 'Penyedia Resmi'),
-                    'unit_nama' => $paket?->permohonan?->unit?->nama_unit ?? ($paket?->permohonan?->kode_unit ?? '-'),
-                    'jenis_jalur' => $isLangsung ? 'Belanja Langsung <=50Jt' : 'Kontrak Kerja',
                     'is_langsung' => $isLangsung,
                     'is_tidak_sesuai' => true,
                     'badge_label' => $isPending ? 'Pemeriksaan Lanjutan' : 'Tidak Sesuai',
@@ -247,8 +238,6 @@ class BuildPerlengkapanKeuanganDashboardModule
             'transaksi_lunas' => TransaksiPencairan::count(),
             'total_dana_cair' => $totalDanaCair,
             'total_dana_cair_compact' => $this->rupiahFormatter->format($totalDanaCair),
-            'spp_siap_verifikasi' => Pembayaran::where('status_pembayaran', 'menunggu_memo')->count(),
-            'sp2d_siap_cair' => Pembayaran::whereIn('status_pembayaran', ['perintah_bayar', 'spp_terbit'])->count(),
         ]);
         $data['antrean_tagihan'] = Pembayaran::with(['paket.kontrakSpk.vendor', 'paket.kontrak.vendor', 'paket.vendor', 'pengaju.unit', 'memoBayar'])
             ->whereIn('status_pembayaran', ['perintah_bayar', 'spp_terbit'])

@@ -12,7 +12,6 @@ namespace App\Http\Controllers;
 
 use App\Services\Dashboard\BuildDashboardModularData;
 use App\Services\DokumenPdf\AuthorizeAndStreamPdfService;
-use App\Services\PengadaanNotificationService;
 use App\Services\Profil\ManageUserProfileService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -27,7 +26,7 @@ use Illuminate\View\View;
  * Merampingkan HomeController menjadi gerbang HTTP tipis yang mendelegasikan penyusunan modul dashboard,
  * otorisasi unduhan PDF, pengelolaan profil, dan pemantauan kesehatan sistem ke layanan domain masing-masing.
  *
- * Parameter konstruktor: Layanan notifikasi pengadaan, penyusun modul dashboard, streamer PDF, dan pengelola profil.
+ * Parameter konstruktor: Penyusun modul dashboard, streamer PDF, dan pengelola profil.
  * Nilai kembali         : Instance controller yang melayani `/dashboard`, `/profil`, `/dokumen-pdf`, dan `/health`.
  *
  * Contoh pemanggilan:
@@ -36,9 +35,8 @@ use Illuminate\View\View;
 class HomeController extends Controller
 {
     /**
-     * Menyuntikkan dependensi layanan domain dashboard, dokumen PDF, profil, dan notifikasi melalui DI Laravel.
+     * Menyuntikkan dependensi layanan domain dashboard, dokumen PDF, dan profil melalui DI Laravel.
      *
-     * @param  PengadaanNotificationService  $notificationService  Layanan notifikasi terpadu.
      * @param  BuildDashboardModularData  $dashboardDataService  Penyusun statistik dan modul dashboard kumulatif.
      * @param  AuthorizeAndStreamPdfService  $pdfStreamService  Otorisator dan penghasil aliran biner PDF resmi.
      * @param  ManageUserProfileService  $profileService  Pengelola biodata profil, foto, pengingat email, dan health check.
@@ -48,7 +46,6 @@ class HomeController extends Controller
      * `$home = app(HomeController::class);`
      */
     public function __construct(
-        public PengadaanNotificationService $notificationService,
         public BuildDashboardModularData $dashboardDataService,
         public AuthorizeAndStreamPdfService $pdfStreamService,
         public ManageUserProfileService $profileService

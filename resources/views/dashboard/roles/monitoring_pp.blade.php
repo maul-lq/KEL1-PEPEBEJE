@@ -17,10 +17,10 @@
 --}}
 @php
     $monitorRoute = route('monitor-pp.index');
-    $detailPpRoute = $user->hasAnyPermission(['reviu.pp', 'kontrak.view', 'kontrak.view_all'])
+    $detailPpRoute = $user->hasAnyPermission(['reviu.pp', 'reviu.ppk', 'spk.create'])
         ? route('kontrak.index')
         : $monitorRoute;
-    $logHref = $user->hasAnyPermission(['laporan.view_all', 'laporan.view_unit'])
+    $logHref = $user->hasAnyPermission(['monitoring.view', 'laporan.rekapitulasi', 'audit_log.view'])
         ? route('laporan.index')
         : $monitorRoute;
 @endphp
@@ -71,7 +71,7 @@
         <x-slot:left>
             @forelse($roleData['pp_monitoring_list'] ?? [] as $ppPkt)
                 @php
-                    $kode = $ppPkt->kode_paket ?? $ppPkt->nomor_paket;
+                    $kode = $ppPkt->nomor_paket;
                     $hps = number_format((float) ($ppPkt->nilai_hps ?? 0), 0, ',', '.');
                     $vendor = $ppPkt->vendor->nama_vendor ?? 'Vendor belum dipilih';
                     $statusLabel = ucwords(str_replace('_', ' ', $ppPkt->status_paket ?? '-'));
@@ -109,7 +109,7 @@
                         $waktu = $audit->waktu_log ? \Carbon\Carbon::parse($audit->waktu_log)->format('d M Y, H:i') : '-';
                         $aksi = ucwords(strtolower(str_replace('_', ' ', $audit->jenis_aksi ?? 'Aktivitas')));
                         $detail = $audit->alasan ?: trim(($audit->nama_entitas ?? 'Paket') . ' #' . ($audit->id_entitas ?? '-'));
-                        $pelaksana = $audit->user->nama ?? $audit->user->name ?? 'Pejabat Pengadaan';
+                        $pelaksana = $audit->user->nama ?? 'Pejabat Pengadaan';
                     @endphp
                     <div class="py-2.5 px-3 flex items-center text-[#4a4a4a] text-[12px] hover:bg-slate-50/80 transition-colors">
                         <div class="w-[22%] shrink-0 font-semibold truncate" title="{{ $waktu }}">

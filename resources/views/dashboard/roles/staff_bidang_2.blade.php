@@ -69,7 +69,7 @@
                 @php
                     $unitNama = $usulan->unit->nama_unit ?? $usulan->kode_unit ?? 'Unit Kerja';
                     $tglSurat = $usulan->tanggal_pengajuan ? date('d M Y', strtotime($usulan->tanggal_pengajuan)) : '-';
-                    $estimasiPagu = number_format((float) ($usulan->estimasi_total_pagu ?? $usulan->anggaran_diajukan ?? 0), 0, ',', '.');
+                    $estimasiPagu = number_format((float) ($usulan->estimasi_total_pagu ?? 0), 0, ',', '.');
                 @endphp
                 <x-figma-action-card
                     :index="$loop->index"

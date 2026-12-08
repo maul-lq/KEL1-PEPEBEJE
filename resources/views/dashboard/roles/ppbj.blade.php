@@ -12,7 +12,7 @@
 
   Tujuan: mengagregasi berbagai jenis antrean kerja PPBJ ke panel aksi kiri sesuai izin RBAC
           terkait dan menyematkan switcher tab monitoring paket vs Pejabat Pengadaan di panel kanan.
-  Parameter: `$user` (User), `$stats` (array), `$roleData` (array), `$recentPaket` (Collection).
+  Parameter: `$user` (User), `$stats` (array), `$roleData` (array).
   Nilai kembali: Fragmen HTML dasbor interaktif `ppbjDashboard`.
   Contoh pemanggilan: `@includeIf('dashboard.roles.ppbj', [...])`
 --}}
@@ -46,7 +46,7 @@
         || $belanjaLangsungList->isNotEmpty()
         || $siapPaketList->isNotEmpty();
 
-    $recentPaketList = $roleData['ppbj_recent_paket'] ?? ($recentPaket ?? collect());
+    $recentPaketList = $roleData['ppbj_recent_paket'] ?? collect();
     $ppMonitoringList = $roleData['pp_monitoring_list'] ?? collect();
     $cardIdx = 0;
 
@@ -233,7 +233,7 @@
                 @foreach($siapPaketList as $siap)
                     @php
                         $unitNama = $siap->unit->nama_unit ?? $siap->kode_unit ?? 'Unit Kerja';
-                        $estimasi = number_format((float) ($siap->estimasi_total_pagu ?? $siap->anggaran_diajukan ?? 0), 0, ',', '.');
+                        $estimasi = number_format((float) ($siap->estimasi_total_pagu ?? 0), 0, ',', '.');
                     @endphp
                     <x-figma-action-card
                         :index="$cardIdx++"
@@ -262,7 +262,7 @@
                 <div class="divide-y divide-[#d2d2d2]">
                     @forelse($recentPaketList as $pkt)
                         @php
-                            $kode = $pkt->kode_paket ?? $pkt->nomor_paket;
+                            $kode = $pkt->nomor_paket;
                             $jalur = match ($pkt->jalur_routing) {
                                 'langsung_sd_50jt' => 'Belanja Langsung',
                                 'pp_50jt_sd_200jt', 'Jalur PP' => 'Pejabat Pengadaan',
@@ -305,7 +305,7 @@
                     <div class="divide-y divide-[#d2d2d2]">
                         @forelse($ppMonitoringList as $ppPkt)
                             @php
-                                $kodePp = $ppPkt->kode_paket ?? $ppPkt->nomor_paket;
+                                $kodePp = $ppPkt->nomor_paket;
                                 $nilaiPp = number_format((float) ($ppPkt->nominal_harga_akhir ?: ($ppPkt->nilai_hasil_negosiasi ?: ($ppPkt->nilai_hps ?? 0))), 0, ',', '.');
                                 $namaVendor = $ppPkt->nama_paket . ($ppPkt->vendor?->nama_vendor ? ' • ' . $ppPkt->vendor->nama_vendor : '');
                                 $statusPp = ucwords(str_replace('_', ' ', $ppPkt->status_paket ?? '-'));

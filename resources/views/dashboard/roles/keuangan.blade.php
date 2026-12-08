@@ -31,7 +31,7 @@
     <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5">
         <x-figma-stat-card
             title="Siap Pencairan"
-            :value="$stats['paket_masuk_ppbj'] ?? ($stats['sp2d_siap_cair'] ?? 0)"
+            :value="$stats['paket_masuk_ppbj'] ?? 0"
             subtitle="Menunggu transfer dana"
             variant="active"
             :href="$keuanganHref"

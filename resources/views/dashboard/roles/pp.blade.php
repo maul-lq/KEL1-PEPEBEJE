@@ -70,7 +70,7 @@
             @forelse($roleData['antrean_negosiasi'] ?? [] as $pktPp)
                 @php
                     $isSiapBelanja = $pktPp->status_paket === \App\Models\PaketPengadaan::STATUS_DISETUJUI_PPK_SIAP_BELANJA_PP;
-                    $kode = $pktPp->kode_paket ?? $pktPp->nomor_paket;
+                    $kode = $pktPp->nomor_paket;
                     $unitNama = $pktPp->permohonan->unit->nama_unit ?? $pktPp->permohonan->kode_unit ?? 'Unit';
                     $hps = number_format((float) ($pktPp->nilai_hps ?? 0), 0, ',', '.');
                     $catatan = $pktPp->catatan_verifikasi_pp
@@ -110,7 +110,7 @@
             <div class="divide-y divide-[#d2d2d2]">
                 @forelse($roleData['riwayat_paket_pp'] ?? [] as $pktRiwayat)
                     @php
-                        $kode = $pktRiwayat->kode_paket ?? $pktRiwayat->nomor_paket;
+                        $kode = $pktRiwayat->nomor_paket;
                         $hps = 'Rp ' . number_format((float) ($pktRiwayat->nilai_hps ?? 0), 0, ',', '.');
                         $namaVendor = $pktRiwayat->nama_paket . ($pktRiwayat->vendor?->nama_vendor ? ' • ' . $pktRiwayat->vendor->nama_vendor : '');
                         $statusLabel = ucwords(str_replace('_', ' ', $pktRiwayat->status_paket ?? '-'));

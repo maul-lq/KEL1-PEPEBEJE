@@ -104,8 +104,7 @@ class BuildUserRecentActivities
 
         // melengkapi daftar dari permohonan langsung apabila log audit belum mencukupi 10 entri.
         if ($activities->count() < 10) {
-            $userPermohonans = PermohonanPengadaan::with(['paket.kontrak', 'paket.pembayaran'])
-                ->where('id_user', $user->id_user)
+            $userPermohonans = PermohonanPengadaan::where('id_user', $user->id_user)
                 ->where('status_permohonan', '!=', 'digantikan_oleh_revisi')
                 ->latest('updated_at')
                 ->take(10)

@@ -68,7 +68,7 @@
             @forelse($roleData['perlu_tindakan'] ?? [] as $item)
                 @php
                     $waktuPengajuan = $item->tanggal_pengajuan ? date('d M Y, H:i', strtotime($item->tanggal_pengajuan)) : '-';
-                    $catatanRevisi = $item->alasan_revisi ?? $item->catatan_revisi ?? 'Dokumen perlu dilengkapi ulang.';
+                    $catatanRevisi = $item->alasan_revisi ?? 'Dokumen perlu dilengkapi ulang.';
                     $detailHref = $user->hasAnyPermission(['permohonan.view_own', 'permohonan.revisi', 'permohonan.create'])
                         ? route('permohonan.show', $item->nomor_surat)
                         : null;

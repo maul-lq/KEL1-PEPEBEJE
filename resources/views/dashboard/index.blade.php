@@ -16,8 +16,7 @@
   Tujuan: Kami memetakan daftar modul aktif dari controller ke sub-view peran di `dashboard.roles.*`
           serta menghindari duplikasi tampilan bila `ppbj` dan `monitoring_pp` sama-sama aktif.
   Parameter (Data dari HomeController):
-    - `$user` (User|null): Entitas user login; `$roleData` (array): Data transaksi dan `active_modules`.
-    - `$stats`, `$recentPermohonan`, `$recentPaket`, `$notifications`, `$units`.
+    - `$user` (User|null): Entitas user login; `$roleData` (array): Data transaksi dan `active_modules`; `$stats` (array): Metrik KPI kumulatif.
   Nilai kembali: Halaman HTML dasbor terpadu sesuai kombinasi izin peran akun.
   Contoh pemanggilan: `return view('dashboard.index', compact(...));`
 --}}
@@ -89,10 +88,6 @@
                         'user' => $authUser,
                         'stats' => $stats,
                         'roleData' => $roleData,
-                        'recentPermohonan' => $recentPermohonan,
-                        'recentPaket' => $recentPaket,
-                        'notifications' => $notifications,
-                        'units' => $units,
                     ])
                 @endif
             @endforeach

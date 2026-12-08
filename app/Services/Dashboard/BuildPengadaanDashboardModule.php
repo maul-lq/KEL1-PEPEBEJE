@@ -107,12 +107,6 @@ class BuildPengadaanDashboardModule
                 ? (clone $ppkPaketBase)->where('status_paket', PaketPengadaan::STATUS_MENUNGGU_APPROVAL_PPK)->count()
                 : 0,
             'total_paket_ppk' => $user->hasPermission('reviu.ppk') ? (clone $ppkPaketBase)->count() : 0,
-            'tender_aktif' => $user->hasPermission('reviu.ppk')
-                ? (clone $ppkPaketBase)
-                    ->where('jalur_routing', '!=', PaketPengadaan::ROUTING_LANGSUNG)
-                    ->whereNotIn('status_paket', ['selesai', 'perlu_perbaikan'])
-                    ->count()
-                : 0,
             'spk_aktif' => $user->hasPermission('reviu.ppk')
                 ? (clone $ppkPaketBase)
                     ->where('jalur_routing', '!=', PaketPengadaan::ROUTING_LANGSUNG)
@@ -168,8 +162,6 @@ class BuildPengadaanDashboardModule
 
         $data['stats'] = array_merge($data['stats'], [
             'total_paket' => PaketPengadaan::forUser($user)->count(),
-            'paket_proses' => PaketPengadaan::forUser($user)->where('status_paket', '!=', 'selesai')->count(),
-            'paket_selesai_count' => PaketPengadaan::forUser($user)->where('status_paket', 'selesai')->count(),
             'routing_langsung' => PaketPengadaan::forUser($user)->where('jalur_routing', PaketPengadaan::ROUTING_LANGSUNG)->count(),
             'routing_pp' => PaketPengadaan::forUser($user)->where('jalur_routing', PaketPengadaan::ROUTING_PP)->count(),
             'routing_ppk' => PaketPengadaan::forUser($user)->where('jalur_routing', PaketPengadaan::ROUTING_PPK)->count(),

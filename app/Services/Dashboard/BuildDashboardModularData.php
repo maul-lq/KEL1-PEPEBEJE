@@ -10,13 +10,9 @@
 
 namespace App\Services\Dashboard;
 
-use App\Models\AnggaranMAK;
-use App\Models\NotifikasiUser;
 use App\Models\PaketPengadaan;
 use App\Models\PermohonanPengadaan;
-use App\Models\Unit;
 use App\Models\User;
-use App\Models\Vendor;
 
 /**
  * Orkestrator Data Dashboard Multi-Modul RBAC
@@ -54,10 +50,10 @@ class BuildDashboardModularData
     ) {}
 
     /**
-     * Menyiapkan seluruh data statistik, daftar ringkas, notifikasi, unit, dan komposisi modul untuk `dashboard.index`.
+     * Menyiapkan statistik umum berlingkup RBAC dan komposisi modul aktif untuk `dashboard.index`.
      *
      * @param  User|null  $user  Pengguna yang sedang login, atau null bila belum termuat.
-     * @return array<string, mixed> Peta variabel lengkap (`user`, `stats`, `recentPermohonan`, `recentPaket`, `notifications`, `units`, `roleData`).
+     * @return array<string, mixed> Peta variabel lengkap (`user`, `stats`, `roleData`).
      *
      * Contoh pemanggilan:
      * `$viewData = $orchestrator->prepareViewData(Auth::user());`
@@ -68,7 +64,7 @@ class BuildDashboardModularData
             $user->load(['unit', 'roleEntity.permissions']);
         }
 
-        // menyelaraskan cakupan hitung dan daftar ringkas dashboard sesuai RBAC (view_all melihat semua, view_own hanya milik sendiri).
+        // menyelaraskan cakupan hitung statistik dasar dashboard sesuai RBAC (view_all melihat semua, view_own hanya milik sendiri).
         $permohonanScope = PermohonanPengadaan::where('status_permohonan', '!=', 'digantikan_oleh_revisi');
         if ($user) {
             $permohonanScope->forUser($user);
@@ -80,34 +76,9 @@ class BuildDashboardModularData
         }
 
         $stats = [
-            'total_units' => Unit::count(),
             'total_permohonan' => (clone $permohonanScope)->count(),
-            'total_anggaran' => (float) (AnggaranMAK::sum('pagu_anggaran') ?? 0),
             'total_paket' => (clone $paketScope)->count(),
-            'total_vendor' => Vendor::count(),
         ];
-
-        $recentPermohonan = (clone $permohonanScope)
-            ->with(['unit', 'user'])
-            ->latest('tanggal_pengajuan')
-            ->take(5)
-            ->get();
-
-        $recentPaket = (clone $paketScope)
-            ->with(['permohonan', 'ppkUser', 'ppUser'])
-            ->latest('tanggal_registrasi_paket')
-            ->take(5)
-            ->get();
-
-        // menyaring notifikasi yang belum ditutup (is_dismissed=false) supaya toast/panel ringkas di dashboard tetap bersih.
-        $notifications = $user ? NotifikasiUser::with('reminder.paket')
-            ->where('id_user', $user->id_user)
-            ->where('is_dismissed', false)
-            ->latest('id')
-            ->take(5)
-            ->get() : collect();
-
-        $units = Unit::all();
 
         // menyusun modul spesifik per hak akses RBAC secara kumulatif.
         $roleData = $user ? $this->buildModularData($user) : ['active_modules' => [], 'stats' => []];
@@ -116,7 +87,7 @@ class BuildDashboardModularData
             $stats = array_merge($stats, $roleData['stats']);
         }
 
-        return compact('user', 'stats', 'recentPermohonan', 'recentPaket', 'notifications', 'units', 'roleData');
+        return compact('user', 'stats', 'roleData');
     }
 
     /**

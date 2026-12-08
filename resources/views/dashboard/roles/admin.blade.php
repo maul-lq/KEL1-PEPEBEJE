@@ -20,7 +20,7 @@
     $canApproveRegistrasi = $user->hasPermission('admin.approval_registrasi');
     $canViewAudit = $user->hasPermission('audit_log.view');
     $rightHref = $canViewAudit
-        ? ($user->hasAnyPermission(['laporan.view_all', 'laporan.rekapitulasi']) ? route('laporan.index') : ($user->hasPermission('admin.user_manage') ? route('admin.users.index') : null))
+        ? route('laporan.index')
         : ($user->hasPermission('admin.role_manage') ? route('admin.roles.index') : null);
 @endphp
 

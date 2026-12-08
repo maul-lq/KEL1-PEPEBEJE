@@ -111,7 +111,7 @@
                         :index="$cardIdx++"
                         variant="action"
                         :title="$pktDok->nama_paket"
-                        :meta="($pktDok->kode_paket ?? $pktDok->nomor_paket) . ' • ' . $unitNama"
+                        :meta="$pktDok->nomor_paket . ' • ' . $unitNama"
                         :submeta="'Perkiraan Harga: Rp ' . $hps . ' • Persetujuan Dokumen'"
                         badge="Setujui Dokumen"
                         badgeClass="bg-[#fff5df] text-[#99660d]"
@@ -123,12 +123,12 @@
                 @foreach($awalList as $usulan)
                     @php
                         $unitNama = $usulan->unit->nama_unit ?? $usulan->kode_unit ?? '-';
-                        $estimasiPagu = number_format((float) ($usulan->estimasi_total_pagu ?? $usulan->anggaran_diajukan ?? 0), 0, ',', '.');
+                        $estimasiPagu = number_format((float) ($usulan->estimasi_total_pagu ?? 0), 0, ',', '.');
                     @endphp
                     <x-figma-action-card
                         :index="$cardIdx++"
                         variant="active"
-                        :title="$usulan->judul_pengadaan ?? $usulan->perihal ?? $usulan->nomor_surat"
+                        :title="$usulan->judul_pengadaan ?? $usulan->nomor_surat"
                         :meta="$usulan->nomor_surat . ' • ' . $unitNama"
                         :submeta="'Estimasi Pagu: Rp ' . $estimasiPagu . ' • Persetujuan Awal'"
                         badge="Persetujuan Awal"
@@ -151,7 +151,7 @@
             <div class="divide-y divide-[#d2d2d2]">
                 @forelse($roleData['paket_komitmen'] ?? [] as $komitmen)
                     @php
-                        $kodePkt = $komitmen->kode_paket ?? $komitmen->nomor_paket;
+                        $kodePkt = $komitmen->nomor_paket;
                         $rekananHps = ($komitmen->vendor->nama_vendor ?? 'Penyedia Terpilih') . ' • Rp ' . number_format((float) ($komitmen->nilai_hps ?? 0), 0, ',', '.');
                         $statusLabel = ucwords(str_replace('_', ' ', $komitmen->status_paket ?? '-'));
                     @endphp

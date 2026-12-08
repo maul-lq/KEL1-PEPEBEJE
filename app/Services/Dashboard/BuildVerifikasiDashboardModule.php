@@ -15,7 +15,6 @@ use App\Models\MemoBayar;
 use App\Models\PermohonanPengadaan;
 use App\Models\User;
 use App\Models\VerifikasiParalel;
-use Illuminate\Support\Facades\DB;
 
 /**
  * Penyusun Modul Dashboard Verifikasi Awal & Anggaran
@@ -164,7 +163,6 @@ class BuildVerifikasiDashboardModule
         $data['stats'] = array_merge($data['stats'], [
             'total_pagu_dipa' => $totalPaguDipa,
             'total_pagu_dipa_compact' => $this->rupiahFormatter->format($totalPaguDipa),
-            'pagu_teralokasi' => (float) AnggaranMAK::sum(DB::raw('pagu_anggaran - sisa_pagu_mak')),
             'sisa_pagu_dipa' => $sisaPaguDipa,
             'sisa_pagu_dipa_compact' => $this->rupiahFormatter->format($sisaPaguDipa),
             'menunggu_mak' => $canAlokasiPerencanaan ? (clone $antreanMakBase)->count() : 0,

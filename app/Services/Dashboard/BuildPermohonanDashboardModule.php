@@ -64,23 +64,9 @@ class BuildPermohonanDashboardModule
         // mengeluarkan status ditolak permanen dari daftar tindakan karena hanya berkas perlu_revisi yang dapat direvisi oleh pemegang izin permohonan.revisi.
         $canRevisiOwn = $user->hasPermission('permohonan.revisi');
         $revisiStatuses = ['revisi', 'perlu_revisi'];
-        $prosesStatuses = [
-            'diajukan',
-            PermohonanPengadaan::STATUS_MENUNGGU_BIDANG_2,
-            PermohonanPengadaan::STATUS_REVIU_PARALEL,
-            PermohonanPengadaan::STATUS_CEK_MAK_PERENCANAAN,
-            PermohonanPengadaan::STATUS_MENUNGGU_ACC_WADIR_PPK,
-            'pending_anggaran',
-            'diproses_ppbj',
-        ];
-
         $revisiCount = (clone $ownBase)->whereIn('status_permohonan', $revisiStatuses)->count();
 
         $data['stats'] = array_merge($data['stats'], [
-            'total_usulan' => (clone $ownBase)->count(),
-            'usulan_proses' => (clone $ownBase)->whereIn('status_permohonan', $prosesStatuses)->count(),
-            'usulan_disetujui' => (clone $ownBase)->where('status_permohonan', 'disetujui')->count(),
-            'usulan_revisi' => $revisiCount,
             'usulan_selesai' => (clone $ownBase)->where('status_permohonan', 'selesai')->count(),
             'pengajuan_aktif' => (clone $ownBase)->whereNotIn('status_permohonan', ['selesai', 'ditolak'])->count(),
             'menunggu_tindakan' => $canRevisiOwn ? $revisiCount : 0,
@@ -98,7 +84,6 @@ class BuildPermohonanDashboardModule
                 ->get()
             : collect();
 
-        $data['revisi_alerts'] = $perluTindakanItems;
         $data['perlu_tindakan'] = $perluTindakanItems;
         $data['aktivitas_terbaru'] = $this->recentActivities->handle($user);
 

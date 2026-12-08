@@ -76,7 +76,7 @@
             @forelse($roleData['antrean_mak'] ?? [] as $usulanMak)
                 @php
                     $unitNama = $usulanMak->unit->nama_unit ?? $usulanMak->kode_unit ?? 'Unit Kerja';
-                    $nilaiUsulan = number_format((float) ($usulanMak->estimasi_total_pagu ?? $usulanMak->anggaran_diajukan ?? 0), 0, ',', '.');
+                    $nilaiUsulan = number_format((float) ($usulanMak->estimasi_total_pagu ?? 0), 0, ',', '.');
                 @endphp
                 <x-figma-action-card
                     :index="$loop->index"
