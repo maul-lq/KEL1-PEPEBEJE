@@ -98,7 +98,7 @@
             <button type="submit" class="h-9.5 px-3.5 rounded-xl bg-[#213153] hover:bg-slate-800 text-white text-xs font-bold transition shadow-sm shrink-0">
                 Filter
             </button>
-            @if(request()->hasAny(['search', 'role', 'kode_unit', 'status_aktif', 'status_registrasi']))
+            @if(request()->hasAny(['search', 'role', 'kode_unit', 'status_aktif']))
                 <a href="{{ route('admin.users.index') }}" class="h-9.5 px-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-xs font-semibold transition flex items-center justify-center shrink-0" title="Reset Filter">
                     ✕
                 </a>

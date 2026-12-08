@@ -101,18 +101,4 @@ class Role extends Model
         return $this->permissions->contains('nama_permission', $permissionSlug)
             || $this->permissions->contains('slug', $permissionSlug);
     }
-
-    /**
-     * menyinkronkan daftar ID permission yang dicentang admin ke tabel pivot `role_permissions`.
-     *
-     * @param  array<int, int|string>  $permissionIds  menerima daftar ID integer permission yang aktif untuk peran ini.
-     * @return void Tidak mengembalikan nilai.
-     *
-     * Contoh pemanggilan:
-     * `$role->syncPermissions($request->input('permissions', []));`
-     */
-    public function syncPermissions(array $permissionIds): void
-    {
-        $this->permissions()->sync($permissionIds);
-    }
 }

@@ -223,7 +223,7 @@ final class BuildAuditRiwayatList
             if ($user && $user->hasPermission('admin.approval_registrasi')) {
                 $link = route('admin.persetujuan-registrasi.index');
             } elseif ($user && $user->hasPermission('admin.user_manage')) {
-                $link = route('admin.users');
+                $link = route('admin.users.index');
             } else {
                 $link = null;
             }

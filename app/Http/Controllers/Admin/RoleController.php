@@ -37,7 +37,7 @@ use Illuminate\View\View;
 class RoleController extends Controller
 {
     /**
-     * menampilkan seluruh peran beserta jumlah pemegangnya dan matriks permission yang dikelompokkan per modul.
+     * menampilkan seluruh peran beserta matriks permission yang dikelompokkan per modul.
      *
      * @param  Request  $request  memeriksa apakah klien meminta view Blade atau respons JSON.
      * @return View|JsonResponse mengembalikan view `admin.roles` atau payload JSON daftar role dan permissions.
@@ -47,10 +47,10 @@ class RoleController extends Controller
      */
     public function index(Request $request): View|JsonResponse
     {
-        $roles = Role::with(['permissions', 'users'])->withCount('users')->orderBy('nama_role')->get();
+        $roles = Role::with('permissions')->orderBy('nama_role')->get();
         $permissionsByModule = Permission::all()->groupBy('kategori_modul');
 
-        if ($request->expectsJson() || $request->is('api/*')) {
+        if ($request->expectsJson()) {
             return response()->json([
                 'status' => 'success',
                 'data' => [
@@ -110,7 +110,7 @@ class RoleController extends Controller
 
         $successMsg = "Role baru [{$role->label}] berhasil dibuat!";
 
-        if ($request->expectsJson() || $request->is('api/*')) {
+        if ($request->expectsJson()) {
             return response()->json([
                 'status' => 'success',
                 'message' => $successMsg,
@@ -168,7 +168,7 @@ class RoleController extends Controller
 
         $successMsg = "Hak akses fitur untuk role [{$role->label}] berhasil diperbarui!";
 
-        if ($request->expectsJson() || $request->is('api/*')) {
+        if ($request->expectsJson()) {
             return response()->json([
                 'status' => 'success',
                 'message' => $successMsg,
@@ -196,7 +196,7 @@ class RoleController extends Controller
         if ($role->nama_role === 'admin') {
             $errorMsg = "Akses Ditolak: Role [{$role->label}] adalah Administrator utama sistem yang tidak boleh dihapus.";
 
-            if ($request->expectsJson() || $request->is('api/*')) {
+            if ($request->expectsJson()) {
                 return response()->json([
                     'status' => 'error',
                     'message' => $errorMsg,
@@ -209,7 +209,7 @@ class RoleController extends Controller
         if ($role->is_system) {
             $errorMsg = "Akses Ditolak: Role [{$role->label}] saat ini memiliki proteksi peran sistem. Buka modal 'Atur Hak Akses' lalu hilangkan centang proteksi sistem jika ingin menghapusnya.";
 
-            if ($request->expectsJson() || $request->is('api/*')) {
+            if ($request->expectsJson()) {
                 return response()->json([
                     'status' => 'error',
                     'message' => $errorMsg,
@@ -224,7 +224,7 @@ class RoleController extends Controller
         if ($usersCount > 0) {
             $errorMsg = "Tidak dapat menghapus role [{$role->label}] karena masih digunakan oleh {$usersCount} pengguna. Alihkan peran pengguna tersebut terlebih dahulu.";
 
-            if ($request->expectsJson() || $request->is('api/*')) {
+            if ($request->expectsJson()) {
                 return response()->json([
                     'status' => 'error',
                     'message' => $errorMsg,
@@ -252,7 +252,7 @@ class RoleController extends Controller
 
         $successMsg = "Role [{$namaRole}] berhasil dihapus.";
 
-        if ($request->expectsJson() || $request->is('api/*')) {
+        if ($request->expectsJson()) {
             return response()->json([
                 'status' => 'success',
                 'message' => $successMsg,

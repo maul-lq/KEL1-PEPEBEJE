@@ -18,7 +18,7 @@ use Illuminate\Http\Request;
 /**
  * Layanan Kueri Daftar Pengguna Admin
  *
- * Mengisolasi filter peran, unit kerja, status aktif, status registrasi, pencarian multi-kolom, serta penghitungan
+ * Mengisolasi filter peran, unit kerja, status aktif, pencarian multi-kolom, serta penghitungan
  * kartu statistik direktori akun dari Admin\UserController.
  *
  * Parameter konstruktor: Tidak ada.
@@ -44,8 +44,6 @@ class QueryAdminUsersService
 
         if ($request->filled('role')) {
             $query->withRole($request->role);
-        } elseif ($request->filled('id_role')) {
-            $query->where('id_role', $request->id_role);
         }
 
         if ($request->filled('kode_unit')) {
@@ -54,10 +52,6 @@ class QueryAdminUsersService
 
         if ($request->filled('status_aktif')) {
             $query->where('status_aktif', filter_var($request->status_aktif, FILTER_VALIDATE_BOOLEAN));
-        }
-
-        if ($request->filled('status_registrasi')) {
-            $query->where('status_registrasi', $request->status_registrasi);
         }
 
         if ($request->filled('search')) {

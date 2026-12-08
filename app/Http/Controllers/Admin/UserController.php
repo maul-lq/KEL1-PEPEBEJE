@@ -53,7 +53,7 @@ class UserController extends Controller
     /**
      * Menampilkan daftar akun pengguna terpaginasi beserta filter peran, unit, status akun, pencarian multi-kolom, dan statistik.
      *
-     * @param  Request  $request  Query filter (`role`, `id_role`, `kode_unit`, `status_aktif`, `status_registrasi`, `search`).
+     * @param  Request  $request  Query filter (`role`, `kode_unit`, `status_aktif`, `search`).
      * @return View|JsonResponse View `admin.users` atau payload JSON daftar pengguna dan statistik.
      *
      * Contoh pemanggilan:
@@ -63,7 +63,7 @@ class UserController extends Controller
     {
         $payload = $this->queryUsersService->handle($request);
 
-        if ($request->expectsJson() || $request->is('api/*')) {
+        if ($request->expectsJson()) {
             return response()->json([
                 'status' => 'success',
                 'data' => [
@@ -94,7 +94,7 @@ class UserController extends Controller
         $user = $this->manageAccountService->createUser($request);
         $message = "Pengguna {$user->nama} berhasil ditambahkan.";
 
-        if ($request->expectsJson() || $request->is('api/*')) {
+        if ($request->expectsJson()) {
             return response()->json([
                 'status' => 'success',
                 'message' => $message,
@@ -103,30 +103,6 @@ class UserController extends Controller
         }
 
         return redirect()->route('admin.users.index')->with('success', $message);
-    }
-
-    /**
-     * Menampilkan rincian profil dan relasi unit/peran milik satu pengguna tertentu.
-     *
-     * @param  Request  $request  Mengevaluasi apakah klien membutuhkan respons JSON atau HTML.
-     * @param  User  $user  Instance User target via route model binding.
-     * @return View|JsonResponse View `admin.users_show` atau JSON detail user.
-     *
-     * Contoh pemanggilan:
-     * `GET /admin/users/{user}`
-     */
-    public function show(Request $request, User $user): View|JsonResponse
-    {
-        $user->load('unit', 'roleEntity');
-
-        if ($request->expectsJson() || $request->is('api/*')) {
-            return response()->json([
-                'status' => 'success',
-                'data' => $user,
-            ]);
-        }
-
-        return view('admin.users_show', compact('user'));
     }
 
     /**
@@ -146,7 +122,7 @@ class UserController extends Controller
         $updatedUser = $this->manageAccountService->updateUser($request, $user);
         $message = "Data pengguna {$updatedUser->nama} berhasil diperbarui.";
 
-        if ($request->expectsJson() || $request->is('api/*')) {
+        if ($request->expectsJson()) {
             return response()->json([
                 'status' => 'success',
                 'message' => $message,
@@ -172,7 +148,7 @@ class UserController extends Controller
         // memblokir penghapusan diri sendiri (422 / flash error) agar sistem tidak pernah kehilangan seluruh akun admin yang aktif login.
         if ($user->id_user === Auth::id()) {
             $errorMsg = 'Aksi ditolak: Anda tidak dapat menghapus akun Anda sendiri.';
-            if ($request->expectsJson() || $request->is('api/*')) {
+            if ($request->expectsJson()) {
                 return response()->json([
                     'status' => 'error',
                     'message' => $errorMsg,
@@ -185,7 +161,7 @@ class UserController extends Controller
         $userName = $this->manageAccountService->deleteUser($user);
         $message = "Pengguna {$userName} berhasil dihapus dari sistem.";
 
-        if ($request->expectsJson() || $request->is('api/*')) {
+        if ($request->expectsJson()) {
             return response()->json([
                 'status' => 'success',
                 'message' => $message,

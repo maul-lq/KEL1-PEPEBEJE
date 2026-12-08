@@ -13,7 +13,6 @@ namespace App\Services\Dashboard;
 use App\Models\AuditLog;
 use App\Models\PermohonanPengadaan;
 use App\Models\Role;
-use App\Models\Unit;
 use App\Models\User;
 
 /**
@@ -51,7 +50,6 @@ class BuildAdminDashboardModule
             'pending_registrations' => User::where('status_registrasi', User::STATUS_REGISTRASI_MENUNGGU)->count(),
             'active_users' => User::where('status_aktif', true)->count(),
             'total_roles' => Role::count(),
-            'total_units' => Unit::count(),
             'total_permohonan_all' => PermohonanPengadaan::where('status_permohonan', '!=', 'digantikan_oleh_revisi')->count(),
         ]);
 

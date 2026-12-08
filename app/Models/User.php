@@ -81,8 +81,6 @@ class User extends Authenticatable
 
     public const STATUS_REGISTRASI_DITOLAK = 'ditolak';
 
-    public const ROLE_USER_PENGAJU = 'user';
-
     /**
      * Kolom-kolom yang dapat diisi melalui mass assignment.
      *

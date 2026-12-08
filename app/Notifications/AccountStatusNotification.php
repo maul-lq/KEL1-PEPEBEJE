@@ -88,21 +88,4 @@ class AccountStatusNotification extends Notification
             ->action('Masuk ke SIM-PBJ', $loginUrl)
             ->salutation("Salam hormat,\nUnit Layanan Pengadaan (SIM-PBJ)\nPoliteknik Negeri Jakarta");
     }
-
-    /**
-     * menyusun representasi array ringkas status perubahan akun untuk kebutuhan pencatatan internal.
-     *
-     * @param  object  $notifiable  menerima entitas penerima notifikasi.
-     * @return array<string, mixed> mengembalikan status aktif terbaru beserta alamat email penerima.
-     *
-     * Contoh pemanggilan:
-     * `$data = $notification->toArray($user);`
-     */
-    public function toArray(object $notifiable): array
-    {
-        return [
-            'status_aktif' => $this->isActive,
-            'email' => $notifiable->email ?? null,
-        ];
-    }
 }

@@ -12,7 +12,6 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * Model Unit Kerja / Jurusan (Unit)
@@ -68,43 +67,4 @@ class Unit extends Model
         'nama_unit',
         'jenis_unit',
     ];
-
-    /**
-     * menghubungkan unit kerja ke seluruh akun pengguna yang bernaung di bawahnya.
-     *
-     * @return HasMany mengembalikan relasi HasMany ke model User.
-     *
-     * Contoh pemanggilan:
-     * `$anggotaUnit = $unit->users;`
-     */
-    public function users(): HasMany
-    {
-        return $this->hasMany(User::class, 'kode_unit', 'kode_unit');
-    }
-
-    /**
-     * menghubungkan unit kerja ke seluruh usulan permohonan pengadaan yang diajukan oleh unit ini.
-     *
-     * @return HasMany mengembalikan relasi HasMany ke model PermohonanPengadaan.
-     *
-     * Contoh pemanggilan:
-     * `$usulanUnit = $unit->permohonanPengadaan;`
-     */
-    public function permohonanPengadaan(): HasMany
-    {
-        return $this->hasMany(PermohonanPengadaan::class, 'kode_unit', 'kode_unit');
-    }
-
-    /**
-     * menyediakan accessor alias `tipe_unit` yang membaca `jenis_unit` demi kompatibilitas pemanggilan lama.
-     *
-     * @return string|null mengembalikan jenis/klasifikasi unit kerja atau null.
-     *
-     * Contoh pemanggilan:
-     * `$klasifikasi = $unit->tipe_unit;`
-     */
-    public function getTipeUnitAttribute(): ?string
-    {
-        return $this->jenis_unit;
-    }
 }

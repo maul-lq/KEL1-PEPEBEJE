@@ -300,7 +300,9 @@ Route::middleware(['auth', 'prevent.back'])->group(function () {
         });
 
         // Manajemen Data Pengguna (CRUD User Admin)
-        Route::resource('users', AdminUserController::class)->middleware('role:admin.user_manage');
+        Route::resource('users', AdminUserController::class)
+            ->only(['index', 'store', 'update', 'destroy'])
+            ->middleware('role:admin.user_manage');
 
         // Manajemen Master Role & Matriks Hak Akses (Permissions)
         Route::middleware('role:admin.role_manage')->group(function () {

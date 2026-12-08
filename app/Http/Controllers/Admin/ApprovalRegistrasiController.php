@@ -62,7 +62,7 @@ class ApprovalRegistrasiController extends Controller
 
         $availableRoles = Role::orderBy('nama_role')->get();
 
-        if ($request->expectsJson() || $request->is('api/*')) {
+        if ($request->expectsJson()) {
             return response()->json([
                 'status' => 'success',
                 'data' => [
@@ -152,7 +152,7 @@ class ApprovalRegistrasiController extends Controller
 
         $successMsg = "Pendaftaran akun {$user->nama} berhasil disetujui dengan peran: {$role->label}.";
 
-        if ($request->expectsJson() || $request->is('api/*')) {
+        if ($request->expectsJson()) {
             return response()->json([
                 'status' => 'success',
                 'message' => $successMsg,
@@ -217,7 +217,7 @@ class ApprovalRegistrasiController extends Controller
 
         $successMsg = "Pendaftaran akun {$user->nama} telah ditolak. Alasan: {$validated['alasan_penolakan']}.";
 
-        if ($request->expectsJson() || $request->is('api/*')) {
+        if ($request->expectsJson()) {
             return response()->json([
                 'status' => 'success',
                 'message' => $successMsg,
