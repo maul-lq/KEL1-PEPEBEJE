@@ -130,27 +130,6 @@ class PengadaanExecutionNotifier
     }
 
     /**
-     * memberi tahu Pejabat Pengadaan (PP) bahwa PPK telah menyetujui paket 50-200jt sehingga eksekusi belanja siap dilakukan.
-     *
-     * @param  PaketPengadaan  $paket  paket terkait.
-     * @return void Tidak mengembalikan nilai.
-     *
-     * Contoh pemanggilan:
-     * `$notifier->notifyApprovalPpkKePp($paket);`
-     */
-    public function notifyApprovalPpkKePp(PaketPengadaan $paket): void
-    {
-        $judul = "Persetujuan PPK Diterbitkan (Siap Belanja): {$paket->nomor_paket}";
-        $pesan = "PPK telah memberikan persetujuan pada paket '{$paket->nama_paket}'. Silakan Pejabat Pengadaan melanjutkan proses belanja.";
-
-        if ($paket->id_user_pp) {
-            $this->dispatcher->kirimKeUser($paket->id_user_pp, $judul, $pesan, 'verifikasi', $paket->nomor_paket);
-        } else {
-            $this->dispatcher->kirimKePeran('pp', $judul, $pesan, 'verifikasi', $paket->nomor_paket);
-        }
-    }
-
-    /**
      * memberi tahu PPBJ setelah PP atau PPK selesai mengeksekusi belanja agar PPBJ segera mengunggah dokumen kontrak terkait.
      *
      * @param  PaketPengadaan  $paket  paket terkait.

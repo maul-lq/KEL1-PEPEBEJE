@@ -36,12 +36,9 @@ function getSpkFileValidationError(file) {
  */
 export function kontrakManager() {
     return {
-        activeTab: 'semua',
-        hpsVal: 0,
+        activeTab: 'daftar',
         selectedStatusReviu: 'terverifikasi_pp',
         selectedPaket: {
-            nomor: '',
-            nama: '',
             unit: '',
             hps: 0,
             status: '',
@@ -71,7 +68,7 @@ export function kontrakManager() {
          */
         init() {
             const cfg = parseJsonDataset(this.$el, 'config', {});
-            this.activeTab = cfg.activeTab || 'semua';
+            this.activeTab = cfg.activeTab || 'daftar';
             this.selectedStatusReviu = cfg.selectedStatusReviu || 'terverifikasi_pp';
             this.spkSelectedPaket = cfg.spkSelectedPaket || '';
             this.spkPaketMap = cfg.spkPaketMap || {};

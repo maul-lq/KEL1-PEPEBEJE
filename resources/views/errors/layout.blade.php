@@ -128,7 +128,6 @@
             <div class="mt-8 flex flex-wrap items-center justify-center gap-3">
                 {{-- memakai window.history.back() saat histori tersedia agar pengguna dapat kembali ke halaman mana pun sebelumnya, dan jatuh ke $homeUrl bila dibuka di tab baru. --}}
                 <a href="{{ $homeUrl }}"
-                   data-error-back
                    onclick="if (window.history.length > 1) { event.preventDefault(); window.history.back(); }"
                    class="inline-flex items-center justify-center gap-2 rounded-xl bg-[#213153] px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-[#192642] transition-colors">
                     <svg class="size-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">

@@ -11,17 +11,16 @@
 namespace App\Http\Middleware;
 
 use App\Models\Permission;
-use App\Models\Role;
 use App\Models\User;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * Middleware Otorisasi Peran & Hak Akses (CheckRole)
+ * Middleware Otorisasi Hak Akses RBAC (CheckRole)
  *
- * merancang middleware ini agar rute yang dilindungi dengan `role:...` tetap mendukung peran kustom dinamis
- * melalui pemetaan ke slug permission RBAC, sekaligus menolak akun yang belum disetujui admin atau nonaktif.
+ * merancang middleware ini untuk menegakkan izin RBAC permission murni pada setiap rute `role:...`
+ * sekaligus menolak akun yang belum disetujui admin atau berstatus nonaktif.
  *
  * Parameter konstruktor: Tidak ada.
  * Nilai kembali         : Instance middleware yang diproses oleh router Laravel.
@@ -32,95 +31,15 @@ use Symfony\Component\HttpFoundation\Response;
 class CheckRole
 {
     /**
-     * Pemetaan peran logis ke daftar permission RBAC agar peran kustom yang diberi hak akses serupa tetap lolos tanpa hardcode nama role.
-     *
-     * @var array<string, array<int, string>>
-     */
-    protected const ROLE_PERMISSIONS = [
-        'admin' => [
-            'admin.approval_registrasi',
-            'admin.role_manage',
-            'admin.user_manage',
-        ],
-        'user' => [
-            'permohonan.create',
-            'permohonan.view_own',
-            'permohonan.view_all',
-            'permohonan.revisi',
-        ],
-        'staff_bidang_2' => [
-            'verifikasi.bidang_2_view',
-        ],
-        'wadir_2' => [
-            'verifikasi.wadir_2_view',
-            'verifikasi.wadir_2_decide',
-            'pembayaran.memo_wadir2',
-        ],
-        'perencanaan' => [
-            'anggaran.mak_view',
-            'anggaran.mak_manage',
-            'anggaran.mak_alokasi',
-            'anggaran.mak_lock',
-            'permohonan.split_mak',
-        ],
-        'ppbj' => [
-            'paket.create',
-            'paket.view_all',
-            'paket.reassign_ppk',
-            'pp.monitoring_aktivitas',
-            'spk.create',
-            'pembayaran.pengajuan',
-            'pembayaran.spp_terbitkan',
-            'permohonan.split_jenis',
-        ],
-        'pp' => [
-            'reviu.pp',
-            'paket.view_assigned',
-        ],
-        'ppk' => [
-            'verifikasi.ppk_approve',
-            'reviu.ppk',
-            'paket.view_assigned',
-            'pembayaran.memo_ppk',
-        ],
-        'perlengkapan' => [
-            'penerimaan.view',
-            'penerimaan.bast_create',
-            'penerimaan.bast_sign',
-        ],
-        'keuangan' => [
-            'pembayaran.pencairan_sp2d',
-        ],
-    ];
-
-    /**
-     * Peta label cadangan untuk slug peran/izin apabila data label belum tersedia di basis data saat pengujian terisolasi.
-     *
-     * @var array<string, string>
-     */
-    protected const AUTHORIZATION_LABELS = [
-        'admin' => 'Administrator Sistem',
-        'user' => 'Pengusul / Jurusan / Unit Kerja',
-        'staff_bidang_2' => 'Staff Bidang II (Umum & Keuangan)',
-        'wadir_2' => 'Wakil Direktur II',
-        'perencanaan' => 'Bagian Perencanaan',
-        'ppbj' => 'Unit Pengadaan Barang & Jasa (PPBJ)',
-        'pp' => 'Pejabat Pengadaan (PP)',
-        'ppk' => 'Pejabat Pembuat Komitmen (PPK)',
-        'perlengkapan' => 'Unit Perlengkapan & BMN',
-        'keuangan' => 'Bagian Keuangan & Bendahara',
-    ];
-
-    /**
      * memvalidasi status autentikasi, status persetujuan admin, dan izin RBAC sebelum meneruskan request ke controller.
      *
      * @param  Request  $request  membaca objek request HTTP masuk untuk mendeteksi pengguna aktif dan apakah klien meminta JSON.
      * @param  Closure(Request): (Response)  $next  meneruskan eksekusi ke pipeline berikutnya hanya jika seluruh pemeriksaan akses lolos.
-     * @param  string  ...$roles  menerima satu atau lebih nama permission maupun slug peran logis yang diizinkan mengakses rute.
+     * @param  string  ...$roles  menerima satu atau lebih slug permission RBAC yang diizinkan mengakses rute.
      * @return Response mengembalikan respons controller, atau 401/403/redirect login jika otorisasi gagal.
      *
      * Contoh pemanggilan:
-     * `$middleware->handle($request, $next, 'ppbj', 'perencanaan');`
+     * `$middleware->handle($request, $next, 'spk.create', 'reviu.pp');`
      */
     public function handle(Request $request, Closure $next, string ...$roles): Response
     {
@@ -153,23 +72,10 @@ class CheckRole
 
         if (! empty($roles)) {
             $isAuthorized = false;
-            $roleEntity = $user->roleEntity;
 
-            foreach ($roles as $requiredRole) {
-                // mengutamakan pengecekan langsung terhadap slug permission agar rute granular seperti 'spk.create' bekerja murni berbasis RBAC.
-                if ($user->hasPermission($requiredRole)) {
-                    $isAuthorized = true;
-                    break;
-                }
-
-                // menerjemahkan parameter rute bertipe nama peran ke daftar permission ekuivalen supaya peran kustom dari admin tetap bisa mengakses modul.
-                if (isset(self::ROLE_PERMISSIONS[$requiredRole]) && $user->hasAnyPermission(self::ROLE_PERMISSIONS[$requiredRole])) {
-                    $isAuthorized = true;
-                    break;
-                }
-
-                // menyediakan fallback ke slug role hanya jika tabel permission role tersebut masih kosong pada skenario pengujian terisolasi.
-                if (($roleEntity?->permissions?->isEmpty() ?? true) && $user->hasRole($requiredRole)) {
+            foreach ($roles as $requiredPermission) {
+                // memeriksa langsung slug permission RBAC agar seluruh rute terproteksi berjalan murni berbasis hak akses dinamis.
+                if ($user->hasPermission($requiredPermission)) {
                     $isAuthorized = true;
                     break;
                 }
@@ -195,13 +101,13 @@ class CheckRole
     }
 
     /**
-     * menerjemahkan daftar slug peran atau izin RBAC menjadi rangkaian label Bahasa Indonesia yang mudah dibaca pada pesan 403.
+     * menerjemahkan daftar slug izin RBAC menjadi rangkaian label Bahasa Indonesia yang mudah dibaca pada pesan 403.
      *
-     * @param  array<int, string>  $requiredEntries  daftar slug peran atau permission dari parameter middleware `role:...`.
+     * @param  array<int, string>  $requiredEntries  daftar slug permission dari parameter middleware `role:...`.
      * @return string frasa gabungan label otorisasi yang dibutuhkan (dipisahkan dengan "atau").
      *
      * Contoh pemanggilan:
-     * `$label = $this->resolveRequiredAuthorizationLabels(['ppbj', 'perencanaan']);`
+     * `$label = $this->resolveRequiredAuthorizationLabels(['spk.create', 'reviu.pp']);`
      */
     protected function resolveRequiredAuthorizationLabels(array $requiredEntries): string
     {
@@ -211,24 +117,18 @@ class CheckRole
         }
 
         $permissionLabels = [];
-        $roleLabels = [];
 
         try {
             $permissionLabels = Permission::whereIn('nama_permission', $cleanEntries)
                 ->pluck('label', 'nama_permission')
                 ->all();
-            $roleLabels = Role::whereIn('nama_role', $cleanEntries)
-                ->pluck('label', 'nama_role')
-                ->all();
         } catch (\Throwable) {
-            // mengabaikan gangguan query label RBAC agar mekanisme fallback peta konstanta tetap menghasilkan pesan 403 yang rapi.
+            // mengabaikan gangguan query label RBAC agar fallback pemformatan slug tetap menghasilkan pesan 403 yang rapi.
         }
 
         $resolved = [];
         foreach ($cleanEntries as $entry) {
             $label = $permissionLabels[$entry]
-                ?? $roleLabels[$entry]
-                ?? self::AUTHORIZATION_LABELS[$entry]
                 ?? str_replace(['.', '_'], ' ', $entry);
             $resolved[] = trim((string) $label);
         }

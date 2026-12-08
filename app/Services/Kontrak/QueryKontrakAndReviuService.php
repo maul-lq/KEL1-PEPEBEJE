@@ -37,7 +37,7 @@ class QueryKontrakAndReviuService
      *
      * @param  Request  $request  Query pencarian `q`/`search` dan filter `status_spk`.
      * @param  User  $user  Pengguna aktif yang dievaluasi izin dan isolasi kepemilikannya.
-     * @return array<string, mixed> Array `paketList`, `paketSiapSpk`, `kontrakList`, `vendors`, `paketReviu`, `paketReviuAksi`, dan `stats`.
+     * @return array<string, mixed> Array `paketSiapSpk`, `kontrakList`, `vendors`, `paketReviu`, `paketReviuAksi`, dan `stats`.
      *
      * Contoh pemanggilan:
      * `$data = $service->kontrakIndexData($request, Auth::user());`
@@ -58,7 +58,8 @@ class QueryKontrakAndReviuService
             'disetujui',
         ];
 
-        $paketSiapSpkQuery = PaketPengadaan::with(['permohonan', 'ppkUser', 'ppUser', 'vendor', 'kontrakSpk', 'pelaksanaBelanja'])
+        // hanya memuat relasi vendor yang dibaca saat prefill formulir kontrak, sehingga menghindari query relasi lain yang tidak ditampilkan.
+        $paketSiapSpkQuery = PaketPengadaan::with(['vendor'])
             ->where('jalur_routing', '!=', PaketPengadaan::ROUTING_LANGSUNG)
             ->whereIn('status_paket', $siapSpkStatuses)
             ->doesntHave('kontrakSpk');
@@ -68,7 +69,6 @@ class QueryKontrakAndReviuService
             ->filter(fn (PaketPengadaan $pkt) => (float) ($pkt->nilai_hps ?: $pkt->alokasi_pagu_paket) > 50000000)
             ->values();
 
-        $paketList = $canCreateSpk ? $paketSiapSpk : collect();
         $vendors = $canCreateSpk ? Vendor::orderBy('nama_vendor')->get() : collect();
 
         $kontrakBaseQuery = KontrakSPK::with(['paket.vendor', 'paket.ppkUser'])
@@ -106,7 +106,7 @@ class QueryKontrakAndReviuService
         $paketReviuAksi = collect();
 
         if ($canTabReviu) {
-            $reviuQuery = PaketPengadaan::with(['permohonan.unit', 'ppkUser', 'ppUser', 'vendor', 'reviuDokumen', 'kontrakSpk'])
+            $reviuQuery = PaketPengadaan::with(['permohonan.unit', 'ppkUser', 'ppUser', 'reviuDokumen'])
                 ->where('jalur_routing', '!=', PaketPengadaan::ROUTING_LANGSUNG);
             $this->applyKontrakScope($reviuQuery, $user);
 
@@ -148,7 +148,6 @@ class QueryKontrakAndReviuService
         ];
 
         return compact(
-            'paketList',
             'paketSiapSpk',
             'kontrakList',
             'vendors',
@@ -162,13 +161,12 @@ class QueryKontrakAndReviuService
      * Menyiapkan dashboard pemantauan aktivitas Pejabat Pengadaan (PP) khusus jalur Rp50jt-200jt lengkap dengan KPI.
      *
      * @param  Request  $request  Filter pencarian `q`/`keyword` dan `status`.
-     * @param  User  $user  Pengguna aktif pemegang izin `pp.monitoring_aktivitas`.
      * @return array<string, mixed> Array variabel untuk `pp.monitoring`.
      *
      * Contoh pemanggilan:
-     * `$data = $service->monitorPpData($request, Auth::user());`
+     * `$data = $service->monitorPpData($request);`
      */
-    public function monitorPpData(Request $request, User $user): array
+    public function monitorPpData(Request $request): array
     {
         $query = PaketPengadaan::with([
             'permohonan.unit',
@@ -176,7 +174,6 @@ class QueryKontrakAndReviuService
             'ppkUser',
             'vendor',
             'reviuDokumen.user',
-            'kontrakSpk',
         ])->where('jalur_routing', PaketPengadaan::ROUTING_PP);
 
         $searchKw = trim((string) ($request->filled('q') ? $request->input('q') : $request->input('keyword', '')));
@@ -208,8 +205,6 @@ class QueryKontrakAndReviuService
             ])->count();
         $totalPaguPp = (float) PaketPengadaan::where('jalur_routing', PaketPengadaan::ROUTING_PP)->sum('nilai_hps');
         $totalNegosiasiPp = (float) PaketPengadaan::where('jalur_routing', PaketPengadaan::ROUTING_PP)->whereNotNull('nilai_hasil_negosiasi')->sum('nilai_hasil_negosiasi');
-        $pejabatPpList = User::whereHas('roleEntity.permissions', fn ($q) => $q->where('nama_permission', 'reviu.pp'))
-            ->get();
 
         return compact(
             'paketPpList',
@@ -217,9 +212,7 @@ class QueryKontrakAndReviuService
             'paketMenungguReviu',
             'paketSelesaiReviu',
             'totalPaguPp',
-            'totalNegosiasiPp',
-            'pejabatPpList',
-            'user'
+            'totalNegosiasiPp'
         );
     }
 
@@ -227,7 +220,7 @@ class QueryKontrakAndReviuService
      * Menyiapkan antrean dan riwayat persetujuan dokumen pengadaan PPK terisolasi per akun PPK.
      *
      * @param  User  $user  Akun PPK aktif pemegang izin `reviu.ppk`.
-     * @return array<string, mixed> Array berisi `paketAntrean`, `riwayatDisetujui`, `riwayatDitolak`, dan `user`.
+     * @return array<string, mixed> Array berisi `paketAntrean`, `riwayatDisetujui`, dan `riwayatDitolak`.
      *
      * Contoh pemanggilan:
      * `$data = $service->persetujuanDokumenPpkData(Auth::user());`
@@ -270,7 +263,7 @@ class QueryKontrakAndReviuService
             ->take(15)
             ->get();
 
-        return compact('paketAntrean', 'riwayatDisetujui', 'riwayatDitolak', 'user');
+        return compact('paketAntrean', 'riwayatDisetujui', 'riwayatDitolak');
     }
 
     /**

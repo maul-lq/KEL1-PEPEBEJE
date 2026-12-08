@@ -37,10 +37,6 @@ class ReviuDokumen extends Model
      */
     protected $table = 'reviu_dokumen';
 
-    public const STATUS_DRAFT = 'draft';
-
-    public const STATUS_PERLU_REVISI = 'perlu_revisi';
-
     public const STATUS_DISETUJUI = 'disetujui';
 
     /**
@@ -79,19 +75,6 @@ class ReviuDokumen extends Model
             'putaran_ke' => 'integer',
             'tanggal_reviu' => 'datetime',
         ];
-    }
-
-    /**
-     * menghubungkan catatan reviu ke paket pengadaan yang ditelaah.
-     *
-     * @return BelongsTo mengembalikan relasi BelongsTo ke model PaketPengadaan.
-     *
-     * Contoh pemanggilan:
-     * `$paket = $reviu->paket;`
-     */
-    public function paket(): BelongsTo
-    {
-        return $this->belongsTo(PaketPengadaan::class, 'nomor_paket', 'nomor_paket');
     }
 
     /**

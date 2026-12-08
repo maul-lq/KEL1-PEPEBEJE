@@ -73,7 +73,7 @@
                             <option value="">-- Pilih Paket Pengadaan (&gt; Rp 50 Juta) --</option>
                             @foreach($paketSiapSpkList as $pkt)
                                 <option value="{{ $pkt->nomor_paket }}" {{ old('kode_paket') == $pkt->nomor_paket ? 'selected' : '' }}>
-                                    [{{ $pkt->kode_paket ?? $pkt->nomor_paket }}] {{ $pkt->nama_paket }} &bull; Perkiraan: Rp {{ number_format($pkt->nilai_hps, 0, ',', '.') }}
+                                    [{{ $pkt->nomor_paket }}] {{ $pkt->nama_paket }} &bull; Perkiraan: Rp {{ number_format($pkt->nilai_hps, 0, ',', '.') }}
                                 </option>
                             @endforeach
                         </select>
@@ -304,20 +304,6 @@
                         @error('reminder_targets')
                             <p class="text-[11px] text-rose-600 font-medium">{{ $message }}</p>
                         @enderror
-                    </div>
-
-                    {{-- Catatan / Ketentuan Khusus --}}
-                    <div class="md:col-span-2">
-                        <label for="catatan_spk" class="block text-xs font-bold text-slate-700 mb-1">
-                            Catatan / Ketentuan Khusus Pekerjaan
-                        </label>
-                        <textarea
-                            id="catatan_spk"
-                            name="catatan_spk"
-                            rows="3"
-                            placeholder="Tuliskan spesifikasi jaminan garansi, ketentuan denda keterlambatan, atau instruksi serah terima khusus..."
-                            class="w-full rounded-xl border border-slate-200 bg-white p-3 text-xs text-slate-800 focus:border-[#0969da] focus:ring-2 focus:ring-[#0969da]/20"
-                        ></textarea>
                     </div>
 
                 </div>

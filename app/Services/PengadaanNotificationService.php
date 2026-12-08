@@ -149,11 +149,6 @@ class PengadaanNotificationService
         $this->executionNotifier->notifyReviewPpKePpk($paket, $catatan);
     }
 
-    public function notifyApprovalPpkKePp(PaketPengadaan $paket): void
-    {
-        $this->executionNotifier->notifyApprovalPpkKePp($paket);
-    }
-
     public function notifySiapUploadDokumenPpbj(PaketPengadaan $paket, string $rolePelaksana): void
     {
         $this->executionNotifier->notifySiapUploadDokumenPpbj($paket, $rolePelaksana);

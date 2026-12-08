@@ -108,11 +108,19 @@ class TransaksiPencairan extends Model
                 $pembayaran->save();
                 PengadaanRoutingService::deactivateForPembayaran($pembayaran->nomor_pembayaran);
 
-                // merambatkan penutupan status ke paket dan surat permohonan supaya stepper 8 siklus langsung mencapai tahap 8 (Selesai).
+                // merambatkan penutupan status ke paket, kontrak perikatan, dan surat permohonan supaya siklus pengadaan tuntas di tahap 8 (Selesai).
                 $paket = $pembayaran->paket;
                 if ($paket) {
                     $paket->status_paket = 'selesai';
                     $paket->save();
+
+                    // menyelaraskan status kontrak terkait menjadi selesai saat pencairan SP2D menutup siklus paket agar filter dan pelaporan kontrak akurat.
+                    $kontrakSpk = $paket->kontrakSpk;
+                    if ($kontrakSpk && $kontrakSpk->status_spk !== KontrakSPK::STATUS_SELESAI) {
+                        $kontrakSpk->status_spk = KontrakSPK::STATUS_SELESAI;
+                        $kontrakSpk->save();
+                    }
+
                     PengadaanRoutingService::deactivateForPaket($paket->nomor_paket);
 
                     if ($paket->permohonan) {

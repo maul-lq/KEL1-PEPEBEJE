@@ -74,7 +74,6 @@ class StoreKontrakSpkService
             'nilai_kontrak' => ['required', 'numeric', 'min:1'],
             'tanggal_mulai' => ['required', 'date'],
             'tanggal_selesai' => ['required', 'date', 'after_or_equal:tanggal_mulai'],
-            'catatan_spk' => ['nullable', 'string'],
             'file_spk' => [
                 'required',
                 // mewajibkan berkas kontrak perikatan murni berformat PDF (menolak Word, gambar, maupun berkas lain yang diganti nama).
@@ -251,9 +250,9 @@ class StoreKontrakSpkService
         $this->notificationService->notifyPenerbitanKontrak($kontrak);
 
         $labelJenisKontrak = match ($tipeDokumen) {
-            'surat_pesanan' => 'Surat Pesanan',
-            'spk' => 'Kontrak Kerja',
-            'kontrak' => 'Surat Kontrak',
+            KontrakSPK::DOKUMEN_SURAT_PESANAN => 'Surat Pesanan',
+            KontrakSPK::DOKUMEN_SPK => 'Kontrak Kerja',
+            KontrakSPK::DOKUMEN_SURAT_KONTRAK => 'Surat Kontrak',
             default => strtoupper(str_replace('_', ' ', $tipeDokumen)),
         };
 

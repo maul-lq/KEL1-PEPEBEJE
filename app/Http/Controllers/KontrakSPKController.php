@@ -13,7 +13,6 @@ namespace App\Http\Controllers;
 use App\Services\Kontrak\ProcessReviuDokumenService;
 use App\Services\Kontrak\QueryKontrakAndReviuService;
 use App\Services\Kontrak\StoreKontrakSpkService;
-use App\Services\PengadaanNotificationService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -25,7 +24,7 @@ use Illuminate\View\View;
  * Menjadi titik masuk HTTP ringkas untuk rute `/kontrak-spk`, `/monitor-pp`, dan `/reviu-pengadaan/ppk`
  * serta mendelegasikan logika query dan mutasi kontrak/reviu ke `App\Services\Kontrak`.
  *
- * Parameter konstruktor: Layanan notifikasi dan tiga layanan domain Kontrak/Reviu.
+ * Parameter konstruktor: Tiga layanan domain Kontrak/Reviu.
  * Nilai kembali         : View halaman kontrak/reviu/monitoring atau RedirectResponse keputusan.
  *
  * Contoh pemanggilan:
@@ -34,9 +33,8 @@ use Illuminate\View\View;
 class KontrakSPKController extends Controller
 {
     /**
-     * Menyuntikkan layanan notifikasi dan layanan domain kontrak/reviu melalui DI Laravel.
+     * Menyuntikkan layanan domain kontrak/reviu melalui DI Laravel.
      *
-     * @param  PengadaanNotificationService  $notificationService  Layanan pengirim notifikasi PBJ.
      * @param  QueryKontrakAndReviuService  $queryService  Penyusun dataset terisolasi RBAC untuk kontrak, monitoring PP, dan PPK.
      * @param  StoreKontrakSpkService  $storeKontrakService  Pelaksana penerbitan kontrak tunggal > Rp50jt dan efisiensi MAK.
      * @param  ProcessReviuDokumenService  $reviuService  Pelaksana reviu dokumen PP serta keputusan dokumen PPK.
@@ -46,7 +44,6 @@ class KontrakSPKController extends Controller
      * `$controller = app(KontrakSPKController::class);`
      */
     public function __construct(
-        public PengadaanNotificationService $notificationService,
         public QueryKontrakAndReviuService $queryService,
         public StoreKontrakSpkService $storeKontrakService,
         public ProcessReviuDokumenService $reviuService
@@ -72,20 +69,6 @@ class KontrakSPKController extends Controller
     }
 
     /**
-     * Menyediakan metode alias `index` yang meneruskan langsung ke `kontrakIndex`.
-     *
-     * @param  Request  $request  Objek request beserta parameter pencarian dan filter.
-     * @return View Tampilan Blade `kontrak.index`.
-     *
-     * Contoh pemanggilan:
-     * `$controller->index($request);`
-     */
-    public function index(Request $request): View
-    {
-        return $this->kontrakIndex($request);
-    }
-
-    /**
      * Menyajikan dashboard pemantauan aktivitas Pejabat Pengadaan (PP) khusus jalur Rp50jt-200jt lengkap dengan KPI.
      *
      * @param  Request  $request  Filter `keyword`/`q` dan `status` paket.
@@ -101,7 +84,7 @@ class KontrakSPKController extends Controller
             abort(403, 'Akses Ditolak: Anda tidak memiliki izin memantau aktivitas Pejabat Pengadaan.');
         }
 
-        return view('pp.monitoring', $this->queryService->monitorPpData($request, $user));
+        return view('pp.monitoring', $this->queryService->monitorPpData($request));
     }
 
     /**
@@ -121,20 +104,6 @@ class KontrakSPKController extends Controller
         }
 
         return $this->storeKontrakService->handle($request, $user);
-    }
-
-    /**
-     * Menyediakan metode alias `store` yang meneruskan langsung ke `storeKontrak`.
-     *
-     * @param  Request  $request  Payload pengunggahan dokumen perikatan.
-     * @return RedirectResponse Hasil redirect dari `storeKontrak`.
-     *
-     * Contoh pemanggilan:
-     * `$controller->store($request);`
-     */
-    public function store(Request $request): RedirectResponse
-    {
-        return $this->storeKontrak($request);
     }
 
     /**

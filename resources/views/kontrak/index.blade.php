@@ -18,7 +18,7 @@
           JSON `kontrakConfig` untuk komponen Alpine `kontrakManager` agar prefill HPS dan vendor
           berlangsung instan tanpa script inline di Blade.
   Parameter (Data dari KontrakSPKController):
-    - `$paketReviu`, `$paketReviuAksi`, `$paketSiapSpk`, `$paketList`, `$kontrakList`.
+    - `$paketReviu`, `$paketReviuAksi`, `$paketSiapSpk`, `$kontrakList`.
   Nilai kembali: Halaman HTML terpadu modul reviu teknis PP/PPK dan kontrak perikatan.
   Contoh pemanggilan: `return view('kontrak.index', compact(...));`
 --}}
@@ -62,17 +62,8 @@
     }
     $initialTab = in_array($requestedTab, $allowedTabs, true) ? $requestedTab : $defaultTab;
 
-    $paketReviuAksiList = $paketReviuAksi ?? $paketReviu;
-    $paketSiapSpkList = $paketSiapSpk ?? $paketList->filter(
-        fn ($pkt) => (float) ($pkt->nilai_hps ?: $pkt->alokasi_pagu_paket) > 50000000
-            && ! $pkt->kontrakSpk
-            && in_array($pkt->status_paket, [
-                \App\Models\PaketPengadaan::STATUS_SIAP_UPLOAD_DOKUMEN_PPBJ,
-                \App\Models\PaketPengadaan::STATUS_DISETUJUI_PPK_SIAP_BELANJA_PP,
-                'reviu_dokumen_disetujui',
-                'disetujui',
-            ], true)
-    );
+    $paketReviuAksiList = $paketReviuAksi;
+    $paketSiapSpkList = $paketSiapSpk;
     $paketSiapSpkMap = $paketSiapSpkList->mapWithKeys(fn ($pkt) => [
         $pkt->nomor_paket => [
             'hps' => (float) ($pkt->nilai_hps ?: $pkt->alokasi_pagu_paket),

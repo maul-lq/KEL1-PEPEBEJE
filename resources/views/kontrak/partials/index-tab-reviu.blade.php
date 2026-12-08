@@ -72,10 +72,7 @@
                                     required
                                     @change="
                                         let sel = $event.target.options[$event.target.selectedIndex];
-                                        hpsVal = sel.getAttribute('data-hps') || 0;
                                         selectedPaket = {
-                                            nomor: sel.value,
-                                            nama: sel.getAttribute('data-nama') || '',
                                             unit: sel.getAttribute('data-unit') || '',
                                             hps: sel.getAttribute('data-hps') || 0,
                                             status: sel.getAttribute('data-status') || '',
@@ -97,7 +94,6 @@
                                         <option
                                             value="{{ $pktR->nomor_paket }}"
                                             data-hps="{{ $pktR->nilai_hps }}"
-                                            data-nama="{{ $pktR->nama_paket }}"
                                             data-unit="{{ $pktR->permohonan->unit->nama_unit ?? ($pktR->permohonan->kode_unit ?? '-') }}"
                                             data-status="{{ $pktR->status_paket }}"
                                             data-surat="{{ $pktR->nomor_surat ?? '-' }}"

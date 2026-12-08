@@ -11,7 +11,6 @@
 namespace App\Models;
 
 use App\Services\PengadaanRoutingService;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -28,7 +27,7 @@ use Illuminate\Database\Eloquent\Relations\HasOneThrough;
  * Nilai kembali         : Instance model Eloquent dengan primary key string `nomor_spk` pada tabel `kontrak_spk`.
  *
  * Contoh pemanggilan:
- * `$kontrak = KontrakSPK::forUser($user)->with('paket.vendor')->get();`
+ * `$kontrak = KontrakSPK::with('paket.vendor')->get();`
  */
 class KontrakSPK extends Model
 {
@@ -56,10 +55,6 @@ class KontrakSPK extends Model
     public const TIPE_TERMIN_BULANAN = 'termin_bulanan';
 
     public const TIPE_KONTRAK_TAHUNAN = 'kontrak_tahunan';
-
-    public const STATUS_DRAFT = 'draft';
-
-    public const STATUS_TERBIT = 'terbit';
 
     public const STATUS_AKTIF = 'aktif';
 
@@ -158,19 +153,6 @@ class KontrakSPK extends Model
     }
 
     /**
-     * menghubungkan kontrak ke akun pengguna yang menerbitkan/mengunggah dokumen perikatan.
-     *
-     * @return BelongsTo mengembalikan relasi BelongsTo ke model User.
-     *
-     * Contoh pemanggilan:
-     * `$penerbit = $kontrak->user;`
-     */
-    public function user(): BelongsTo
-    {
-        return $this->belongsTo(User::class, 'id_user', 'id_user');
-    }
-
-    /**
      * menghubungkan kontrak ke catatan penerimaan barang / BAST melalui kunci bersama `nomor_paket`.
      *
      * @return HasOne mengembalikan relasi HasOne ke model PenerimaanBarang.
@@ -204,23 +186,6 @@ class KontrakSPK extends Model
     }
 
     /**
-     * membatasi daftar Kontrak/SPK mengikuti aturan isolasi paket pada `PaketPengadaan::scopeForUser`.
-     *
-     * @param  Builder  $query  menerima query builder Eloquent KontrakSPK.
-     * @param  User  $user  meneruskan objek pengguna aktif untuk penyaringan relasi paket.
-     * @return Builder mengembalikan query yang sudah terisolasi sesuai peran/RBAC pengguna.
-     *
-     * Contoh pemanggilan:
-     * `$kontrakSaya = KontrakSPK::forUser($user)->latest()->get();`
-     */
-    public function scopeForUser($query, User $user)
-    {
-        return $query->whereHas('paket', function ($q) use ($user) {
-            $q->forUser($user);
-        });
-    }
-
-    /**
      * menyediakan accessor alias `nomor_kontrak_spk` agar penamaan lama tetap kompatibel dengan `nomor_spk`.
      *
      * @return string|null mengembalikan nomor SPK/kontrak atau null.
@@ -231,32 +196,6 @@ class KontrakSPK extends Model
     public function getNomorKontrakSpkAttribute(): ?string
     {
         return $this->nomor_spk;
-    }
-
-    /**
-     * menyediakan accessor alias `kode_paket` yang mengacu ke `nomor_paket`.
-     *
-     * @return string|null mengembalikan kode/nomor paket pengadaan atau null.
-     *
-     * Contoh pemanggilan:
-     * `$kode = $kontrak->kode_paket;`
-     */
-    public function getKodePaketAttribute(): ?string
-    {
-        return $this->nomor_paket;
-    }
-
-    /**
-     * menyediakan accessor alias `status_kontrak` yang mengacu ke `status_spk`.
-     *
-     * @return string|null mengembalikan status dokumen kontrak atau null.
-     *
-     * Contoh pemanggilan:
-     * `$status = $kontrak->status_kontrak;`
-     */
-    public function getStatusKontrakAttribute(): ?string
-    {
-        return $this->status_spk;
     }
 
     /**
