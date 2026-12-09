@@ -4,7 +4,36 @@ Perubahan penting tiap versi dicatat di sini. Format mengikuti [Keep a Changelog
 
 ## [Unreleased]
 
-- Melanjutkan tes dan verfikasi bagian paket dan kontrak.
+## [1.0.0-beta] - 2026-12-09
+
+### Added
+
+- Permohonan yang disetujui dapat dipecah menurut pos MAK atau jenis pengadaan, dengan tiap pecahan melanjutkan alur secara terpisah.
+- Status pemeriksaan lanjutan untuk barang yang belum dapat dinyatakan diterima atau tidak sesuai, beserta tindak lanjut dan pengingat.
+- Pemeriksaan tanda tangan digital BAST yang dapat dilakukan kembali, penyaluran berkas BAST bertanda tangan, dan pemisahan izin pemeriksaan dengan izin tanda tangan.
+- Pengaturan penerima, tanggal, dan pengulangan pengingat dari halaman jadwal notifikasi.
+- Komponen input Rupiah bersama untuk nilai permohonan, paket, anggaran, kontrak, dan pembayaran.
+
+### Changed
+
+- Pengajuan pembayaran dibatasi oleh sisa nilai kontrak setelah memperhitungkan termin yang masih aktif.
+- Status kontrak berubah menjadi selesai saat pencairan SP2D menutup paket.
+- Pendaftaran mengambil pilihan unit dari tabel master.
+- Pengingat terjadwal diproses setelah respons halaman dikirim, respons HTML besar dikompresi, dan aset Vite memakai fallback saat aplikasi dibuka melalui HTTPS tunnel.
+
+### Fixed
+
+- Pengajuan barang yang tidak sesuai menahan penandatanganan BAST sampai tindak lanjut selesai.
+
+### Security
+
+- Pemeriksaan akses rute memakai izin RBAC, dan logout hanya menerima POST.
+- Unggahan kwitansi dan PDF BAST menolak arsip atau berkas lain yang hanya mengganti ekstensi.
+
+### Removed
+
+- Rute lama `/monitoring`, `/rekapitulasi-anggaran`, `/alokasi`, dan alias ekspor laporan dihapus. Pemindahan PPK kini hanya menerima POST.
+- Alias dan relasi model, respons, serta bagian tampilan yang tidak lagi digunakan dihapus.
 
 ## [0.2.0] - 2026-11-29
 
@@ -43,6 +72,7 @@ Perubahan penting tiap versi dicatat di sini. Format mengikuti [Keep a Changelog
 
 - Antarmuka halaman autentikasi, dashboard, permohonan, dan modul pengadaan disesuaikan dengan alur tiap peran.
 
-[Unreleased]: https://github.com/maul-lq/KEL1-PEPEBEJE/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/maul-lq/KEL1-PEPEBEJE/compare/v1.0.0-beta...HEAD
+[1.0.0-beta]: https://github.com/maul-lq/KEL1-PEPEBEJE/compare/v0.2.0...v1.0.0-beta
 [0.2.0]: https://github.com/maul-lq/KEL1-PEPEBEJE/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/maul-lq/KEL1-PEPEBEJE/releases/tag/v0.1.0
