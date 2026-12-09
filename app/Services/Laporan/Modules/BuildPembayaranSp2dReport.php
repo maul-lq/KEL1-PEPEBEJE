@@ -58,7 +58,7 @@ final class BuildPembayaranSp2dReport
         $search = $filters['q'];
         $strictPpk = $this->resolver->isStrictPpkPembayaranScope($user);
 
-        $items = Pembayaran::with(['paket.vendor', 'transaksiPencairan', 'paket.permohonan.unit'])
+        $items = Pembayaran::with(['paket.vendor', 'transaksiPencairan', 'paket.permohonan'])
             ->when($strictPpk, fn (Builder $q) => $q->whereHas('paket', fn (Builder $pq) => $pq->where('id_user_ppk', $user->id_user)))
             ->when($tahun, fn (Builder $q) => $q->whereYear('tanggal_pengajuan', $tahun))
             ->when($bulan, fn (Builder $q) => $q->whereMonth('tanggal_pengajuan', $bulan))
@@ -139,12 +139,12 @@ final class BuildPembayaranSp2dReport
                 'has_role_filter' => false,
             ],
             'cards' => [
-                ['label' => 'Pengajuan & Memo Bayar', 'val' => $sppSiap.' Berkas', 'icon' => 'clock', 'sub' => 'Dalam reviu memo PPK / Wadir 2'],
-                ['label' => 'Siap Dicairkan', 'val' => $sp2dSiap.' Berkas', 'icon' => 'document-check', 'sub' => 'Perintah bayar terbit'],
-                ['label' => 'Transaksi Lunas / Cair', 'val' => $totalCairTx.' Transaksi', 'icon' => 'check-badge', 'sub' => 'Dana berhasil ditransfer'],
-                ['label' => 'Total Pencairan Dana', 'val' => 'Rp '.number_format($totalNominalCair, 0, ',', '.'), 'icon' => 'banknotes', 'sub' => 'Dana sudah cair ke penyedia'],
-                ['label' => 'Total Nilai Tagihan Masuk', 'val' => 'Rp '.number_format($totalTagihan, 0, ',', '.'), 'icon' => 'document-text', 'sub' => 'Akumulasi nominal pengajuan'],
-                ['label' => 'Sisa Tagihan Dalam Proses', 'val' => 'Rp '.number_format($sisaTagihan, 0, ',', '.'), 'icon' => 'calculator', 'sub' => 'Antrean verifikasi & pencairan'],
+                ['label' => 'Pengajuan & Memo Bayar', 'val' => $sppSiap.' Berkas', 'sub' => 'Dalam reviu memo PPK / Wadir 2'],
+                ['label' => 'Siap Dicairkan', 'val' => $sp2dSiap.' Berkas', 'sub' => 'Perintah bayar terbit'],
+                ['label' => 'Transaksi Lunas / Cair', 'val' => $totalCairTx.' Transaksi', 'sub' => 'Dana berhasil ditransfer'],
+                ['label' => 'Total Pencairan Dana', 'val' => 'Rp '.number_format($totalNominalCair, 0, ',', '.'), 'sub' => 'Dana sudah cair ke penyedia'],
+                ['label' => 'Total Nilai Tagihan Masuk', 'val' => 'Rp '.number_format($totalTagihan, 0, ',', '.'), 'sub' => 'Akumulasi nominal pengajuan'],
+                ['label' => 'Sisa Tagihan Dalam Proses', 'val' => 'Rp '.number_format($sisaTagihan, 0, ',', '.'), 'sub' => 'Antrean verifikasi & pencairan'],
             ],
             'columns' => ['No.', 'Nomor Pembayaran', 'Nama Paket / Rekanan', 'Tanggal Pengajuan', 'Nominal Pembayaran', 'Status Pembayaran'],
             'rows' => $rows,

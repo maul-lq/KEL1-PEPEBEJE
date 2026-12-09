@@ -53,7 +53,7 @@
 
                                 <td class="px-5 py-4">
                                     <span class="font-mono font-semibold text-slate-800 block"><a href="{{ route('paket.show', $b->nomor_paket) }}" class="hover:underline">{{ $b->nomor_paket }}</a></span>
-                                    <span class="text-[11px] text-slate-400 font-mono mt-0.5 block">{{ $b->nomor_kontrak_spk ?: ($b->paket && $b->paket->nomor_kwitansi_belanja ? 'Kwitansi: ' . $b->paket->nomor_kwitansi_belanja : 'Belanja Langsung') }}</span>
+                                    <span class="text-[11px] text-slate-400 font-mono mt-0.5 block">{{ $b->kontrak?->nomor_spk ?: ($b->paket && $b->paket->nomor_kwitansi_belanja ? 'Kwitansi: ' . $b->paket->nomor_kwitansi_belanja : 'Belanja Langsung') }}</span>
                                 </td>
 
                                 <td class="px-5 py-4 text-slate-600">
@@ -86,7 +86,7 @@
                                     @if($b->fotoDokumentasi && $b->fotoDokumentasi->isNotEmpty())
                                         <div class="flex items-center gap-1.5 flex-wrap">
                                             @foreach($b->fotoDokumentasi->take(3) as $foto)
-                                                @php $fotoPath = $foto->foto_dokumentasi ?? $foto->file_foto; @endphp
+                                                @php $fotoPath = $foto->foto_dokumentasi; @endphp
                                                 <button
                                                     type="button"
                                                     @click="lightboxImg = '{{ asset('storage/' . $fotoPath) }}'"

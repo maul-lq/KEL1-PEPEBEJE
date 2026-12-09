@@ -49,7 +49,7 @@ final class BuildPenerimaanBmnReport
         $status = $filters['status'];
         $search = $filters['q'];
 
-        $items = PenerimaanBarang::with(['paket.vendor', 'paket.permohonan.unit', 'paket.kontrakSpk', 'kontrak'])
+        $items = PenerimaanBarang::with(['paket.vendor', 'paket.permohonan', 'kontrak'])
             ->when($tahun, fn (Builder $q) => $q->whereYear('tanggal_penerimaan', $tahun))
             ->when($bulan, fn (Builder $q) => $q->whereMonth('tanggal_penerimaan', $bulan))
             ->when($kodeUnit !== '', fn (Builder $q) => $q->whereHas('paket.permohonan', fn (Builder $pq) => $pq->where('kode_unit', $kodeUnit)))
@@ -80,7 +80,6 @@ final class BuildPenerimaanBmnReport
         $no = 1;
         foreach ($items as $item) {
             $nilaiFisik = (float) ($item->kontrak?->nilai_kontrak
-                ?? $item->paket?->kontrakSpk?->nilai_kontrak
                 ?? $item->paket?->nominal_harga_akhir
                 ?? $item->paket?->nilai_hps
                 ?? 0);
@@ -148,12 +147,12 @@ final class BuildPenerimaanBmnReport
                 'has_role_filter' => false,
             ],
             'cards' => [
-                ['label' => 'Total Kontrak / Belanja Masuk', 'val' => $totalSpkMasuk.' Berkas', 'icon' => 'document-check', 'sub' => 'Kontrak & belanja langsung'],
-                ['label' => 'Menunggu Pemeriksaan Fisik', 'val' => $belumDiperiksa.' Paket', 'icon' => 'clock', 'sub' => 'Belum dilakukan serah terima'],
-                ['label' => 'Total Bukti Serah Terima', 'val' => $items->count().' Dokumen', 'icon' => 'check-badge', 'sub' => 'Serah terima tercatat'],
-                ['label' => 'Aset Belanja Barang', 'val' => $barangCount.' Berkas', 'icon' => 'cube', 'sub' => 'Barang habis pakai'],
-                ['label' => 'Aset Belanja Modal', 'val' => $modalCount.' Berkas', 'icon' => 'building-library', 'sub' => 'Aset tetap & inventaris'],
-                ['label' => 'Total Nilai Fisik Diterima', 'val' => 'Rp '.number_format($totalNilaiBast, 0, ',', '.'), 'icon' => 'banknotes', 'sub' => 'Akumulasi barang sesuai filter'],
+                ['label' => 'Total Kontrak / Belanja Masuk', 'val' => $totalSpkMasuk.' Berkas', 'sub' => 'Kontrak & belanja langsung'],
+                ['label' => 'Menunggu Pemeriksaan Fisik', 'val' => $belumDiperiksa.' Paket', 'sub' => 'Belum dilakukan serah terima'],
+                ['label' => 'Total Bukti Serah Terima', 'val' => $items->count().' Dokumen', 'sub' => 'Serah terima tercatat'],
+                ['label' => 'Aset Belanja Barang', 'val' => $barangCount.' Berkas', 'sub' => 'Barang habis pakai'],
+                ['label' => 'Aset Belanja Modal', 'val' => $modalCount.' Berkas', 'sub' => 'Aset tetap & inventaris'],
+                ['label' => 'Total Nilai Fisik Diterima', 'val' => 'Rp '.number_format($totalNilaiBast, 0, ',', '.'), 'sub' => 'Akumulasi barang sesuai filter'],
             ],
             'columns' => ['No.', 'Nomor Serah Terima', 'Nama Paket / Barang', 'Tanggal Penerimaan', 'Kategori Belanja', 'Status Verifikasi'],
             'rows' => $rows,

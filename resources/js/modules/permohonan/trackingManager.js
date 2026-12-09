@@ -23,9 +23,7 @@ import {
     buildDetailUrl,
     buildPdfUrl,
     computeStepPercent,
-    formatFileSize,
     generateTimeline,
-    getStepNumber,
     normalizePermohonanItem,
     revisiNoteLabel,
     statusMeta,
@@ -35,7 +33,6 @@ import {
 import {
     appendRevisiFiles,
     dispatchItemPdfPreview,
-    dispatchLampiranPreview,
     openCreatePermohonanModal,
     openRevisiPermohonanModal,
     previewLocalCreateFile,
@@ -89,28 +86,6 @@ export function trackingManager(initialItems = null) {
 
         getStatusBadgeClass(statusRaw) {
             return this.statusMeta(statusRaw);
-        },
-
-        showPreviewModal: false,
-        showModalDoc: false,
-        activePreviewPage: 1,
-        previewDocData: {
-            isRevision: false,
-            nomor: '',
-            title: 'Surat Permohonan Pengadaan.pdf',
-            note: '',
-            pages: 2,
-            size: '245 KB',
-            unit: 'Jurusan Teknik Informatika dan Komputer',
-            judul: 'Pengadaan Laptop untuk Laboratorium TI',
-            tujuan: 'Mendukung praktikum dan proses belajar mengajar mahasiswa',
-            nominal: 150000000,
-            nominalFormatted: 'Rp 150.000.000',
-            pemohon: 'Unit Pengusul',
-            tanggal: '16 Januari 2026',
-            url: '#',
-            downloadUrl: '#',
-            target: null,
         },
 
         createFiles: [],
@@ -205,14 +180,6 @@ export function trackingManager(initialItems = null) {
             return buildDetailUrl(item);
         },
 
-        formatFileSize(bytes) {
-            return formatFileSize(bytes);
-        },
-
-        getStepNumber(statusRaw) {
-            return getStepNumber(statusRaw);
-        },
-
         selectItem(item) {
             if (!item) {
                 this.selectedItem = null;
@@ -255,20 +222,6 @@ export function trackingManager(initialItems = null) {
 
         openPreview(item) {
             dispatchItemPdfPreview(item || this.selectedItem);
-        },
-
-        openDocPreview(doc) {
-            dispatchLampiranPreview(doc);
-        },
-
-        closePreview() {
-            window.dispatchEvent(new CustomEvent('close-preview-doc'));
-        },
-
-        triggerRevisiFromPreview() {
-            const target = this.selectedItem;
-            this.closePreview();
-            this.openRevisiModal(target);
         },
 
         openModalCreate() {

@@ -40,7 +40,7 @@
                     <option value="">-- Pilih Surat Permohonan Induk --</option>
                     @foreach($permohonanAntrean as $p)
                         <option value="{{ $p->nomor_surat }}">
-                            [{{ $p->nomor_surat }}] {{ $p->perihal ?? $p->judul_pengadaan }} (Rp {{ number_format($p->anggaran_diajukan ?? $p->estimasi_total_pagu, 0, ',', '.') }})
+                            [{{ $p->nomor_surat }}] {{ $p->judul_pengadaan }} (Rp {{ number_format($p->estimasi_total_pagu ?? 0, 0, ',', '.') }})
                         </option>
                     @endforeach
                 </select>

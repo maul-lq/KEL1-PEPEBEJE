@@ -56,19 +56,6 @@ class DokumentasiPenerimaanBarang extends Model
     ];
 
     /**
-     * menyediakan konfigurasi casts kosong secara eksplisit sebagai titik perluasan bila kelak ada metadata JSON/waktu tambahan.
-     *
-     * @return array<string, string> mengembalikan array kosong karena seluruh kolom bertipe skalar standar.
-     *
-     * Contoh pemanggilan:
-     * `// Dipanggil otomatis oleh Eloquent saat menginisialisasi atribut model.`
-     */
-    protected function casts(): array
-    {
-        return [];
-    }
-
-    /**
      * mengaitkan setiap foto dokumentasi ke record induk `PenerimaanBarang` agar foto ikut terhapus saat cascade cleanup permohonan.
      *
      * @return BelongsTo mengembalikan relasi BelongsTo ke model PenerimaanBarang.

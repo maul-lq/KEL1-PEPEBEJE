@@ -79,11 +79,6 @@ class PengadaanNotificationService
         return $this->dispatcher->kirimKePeran($roles, $judul, $pesan, $tipe, $nomorPaket);
     }
 
-    public function kirimKeIzin(string|array $permissions, string $judul, string $pesan, string $tipe = 'pengingat', ?string $nomorPaket = null): Collection
-    {
-        return $this->dispatcher->kirimKeIzin($permissions, $judul, $pesan, $tipe, $nomorPaket);
-    }
-
     public function notifyPengajuanBaru(PermohonanPengadaan $permohonan): void
     {
         $this->permohonanNotifier->notifyPengajuanBaru($permohonan);
@@ -97,16 +92,6 @@ class PengadaanNotificationService
     public function notifyRevisiKePerencanaan(PermohonanPengadaan $permohonan): void
     {
         $this->permohonanNotifier->notifyRevisiKePerencanaan($permohonan);
-    }
-
-    public function notifyMemoCekMak(PermohonanPengadaan $permohonan, ?string $nomorMemo = null, ?string $catatan = null): void
-    {
-        $this->permohonanNotifier->notifyMemoCekMak($permohonan, $nomorMemo, $catatan);
-    }
-
-    public function notifyDiteruskanStaffB2(PermohonanPengadaan $permohonan, ?string $catatan = null): void
-    {
-        $this->permohonanNotifier->notifyMemoCekMak($permohonan, $permohonan->nomor_memo_cek_mak, $catatan);
     }
 
     public function notifyKeputusanWadir2(PermohonanPengadaan $permohonan, string $keputusan, ?string $catatan = null): void

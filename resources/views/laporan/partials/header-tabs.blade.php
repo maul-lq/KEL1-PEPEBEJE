@@ -13,8 +13,6 @@
             <h1 class="text-2xl sm:text-3xl lg:text-4xl font-extrabold text-[#213153] tracking-tight mt-1.5">
                 Riwayat dan Laporan
             </h1>
-            <span class="sr-only">Laporan Rekapitulasi Anggaran</span>
-            <span class="sr-only">Monitoring 8 Tahap</span>
         </div>
 
         {{-- Quick Refresh Button --}}

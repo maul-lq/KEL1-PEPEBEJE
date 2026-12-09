@@ -356,23 +356,6 @@ class PermohonanPengadaan extends Model
     }
 
     /**
-     * mengecek apakah berkas ini merupakan berkas induk yang sudah diarsipkan karena seluruh pagunya dipecah ke berkas anak.
-     *
-     * @return bool mengembalikan true bila status berada pada status arsip pemecahan.
-     *
-     * Contoh pemanggilan:
-     * `if ($permohonan->isArchivedSplitParent()) { ... }`
-     */
-    public function isArchivedSplitParent(): bool
-    {
-        return in_array((string) $this->status_permohonan, [
-            self::STATUS_DIPECAH_MAK,
-            self::STATUS_DIPECAH_PPBJ,
-            self::STATUS_DIPECAH_SELESAI,
-        ], true);
-    }
-
-    /**
      * menyaring baris arsip revisi maupun berkas induk terpecah dari daftar aktif, dashboard, dan laporan agar tidak terhitung ganda.
      *
      * @param  Builder  $query  Query builder PermohonanPengadaan.
@@ -384,36 +367,6 @@ class PermohonanPengadaan extends Model
     public function scopeWithoutArchived(Builder $query): Builder
     {
         return $query->whereNotIn('status_permohonan', self::ARCHIVED_STATUSES);
-    }
-
-    /**
-     * memeriksa apakah permohonan telah berstatus `disetujui` secara penuh.
-     *
-     * @return bool mengembalikan true bila `status_permohonan` bernilai `disetujui`.
-     */
-    public function isApproved(): bool
-    {
-        return $this->status_permohonan === self::STATUS_DISETUJUI;
-    }
-
-    /**
-     * memeriksa apakah permohonan ditolak pada fase verifikasi awal.
-     *
-     * @return bool mengembalikan true bila `status_permohonan` bernilai `ditolak`.
-     */
-    public function isRejected(): bool
-    {
-        return $this->status_permohonan === self::STATUS_DITOLAK;
-    }
-
-    /**
-     * memeriksa apakah permohonan sedang ditahan sambil menunggu ketersediaan dana MAK.
-     *
-     * @return bool mengembalikan true bila `status_permohonan` bernilai `pending_anggaran`.
-     */
-    public function isPendingAnggaran(): bool
-    {
-        return $this->status_permohonan === self::STATUS_PENDING_ANGGARAN;
     }
 
     /**

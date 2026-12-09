@@ -173,7 +173,7 @@ class QueryKontrakAndReviuService
             'ppUser',
             'ppkUser',
             'vendor',
-            'reviuDokumen.user',
+            'reviuDokumen',
         ])->where('jalur_routing', PaketPengadaan::ROUTING_PP);
 
         $searchKw = trim((string) ($request->filled('q') ? $request->input('q') : $request->input('keyword', '')));
@@ -200,8 +200,10 @@ class QueryKontrakAndReviuService
             ->whereIn('status_paket', [
                 PaketPengadaan::STATUS_MENUNGGU_APPROVAL_PPK,
                 PaketPengadaan::STATUS_DISETUJUI_PPK_SIAP_BELANJA_PP,
+                PaketPengadaan::STATUS_SIAP_UPLOAD_DOKUMEN_PPBJ,
                 'spk_terbit',
                 'penerimaan_selesai',
+                'selesai',
             ])->count();
         $totalPaguPp = (float) PaketPengadaan::where('jalur_routing', PaketPengadaan::ROUTING_PP)->sum('nilai_hps');
         $totalNegosiasiPp = (float) PaketPengadaan::where('jalur_routing', PaketPengadaan::ROUTING_PP)->whereNotNull('nilai_hasil_negosiasi')->sum('nilai_hasil_negosiasi');
@@ -227,37 +229,48 @@ class QueryKontrakAndReviuService
      */
     public function persetujuanDokumenPpkData(User $user): array
     {
-        $query = PaketPengadaan::with([
-            'permohonan.unit',
-            'permohonan.user',
-            'ppUser',
-            'ppkUser',
-            'vendor',
-            'reviuDokumen.user',
-        ]);
+        $baseQuery = PaketPengadaan::query();
 
         if (! $user->hasPermission('paket.view_all')) {
-            $query->where('id_user_ppk', $user->id_user);
+            $baseQuery->where('id_user_ppk', $user->id_user);
         }
 
-        $paketAntrean = (clone $query)
+        // memuat relasi lengkap (termasuk ppbjUser & reviuDokumen.user) khusus kartu antrean agar tidak memicu N+1 tanpa membebani tabel riwayat.
+        $paketAntrean = (clone $baseQuery)
+            ->with([
+                'permohonan.unit',
+                'permohonan.user',
+                'ppUser',
+                'ppkUser',
+                'ppbjUser',
+                'reviuDokumen.user',
+            ])
             ->where('status_paket', PaketPengadaan::STATUS_MENUNGGU_APPROVAL_PPK)
             ->latest('tanggal_registrasi_paket')
             ->get();
 
-        $riwayatDisetujui = (clone $query)
+        // menyertakan seluruh status hilir pasca-persetujuan PPK agar paket yang sedang diperiksa fisik atau dibayar tetap tercatat pada riwayat disetujui.
+        $riwayatDisetujui = (clone $baseQuery)
+            ->with(['permohonan.unit'])
             ->whereIn('status_paket', [
                 PaketPengadaan::STATUS_SIAP_UPLOAD_DOKUMEN_PPBJ,
+                PaketPengadaan::STATUS_DISETUJUI_PPK_SIAP_BELANJA_PP,
                 PaketPengadaan::STATUS_BELANJA_LANGSUNG_SELESAI,
                 'spk_terbit',
+                'pemeriksaan_fisik',
+                'penerimaan_pending',
+                'penerimaan_tidak_sesuai',
                 'penerimaan_selesai',
+                'pengajuan_pembayaran',
+                'perintah_bayar',
                 'selesai',
             ])
             ->latest('updated_at')
             ->take(15)
             ->get();
 
-        $riwayatDitolak = (clone $query)
+        $riwayatDitolak = (clone $baseQuery)
+            ->with(['permohonan.unit'])
             ->where('status_paket', 'perlu_perbaikan')
             ->latest('updated_at')
             ->take(15)

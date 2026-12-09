@@ -130,11 +130,9 @@ Route::middleware(['auth', 'prevent.back'])->group(function () {
     Route::get('/verifikasi/perencanaan', [VerifikasiParalelController::class, 'verifikasiPerencanaan'])
         ->name('verifikasi.perencanaan')
         ->middleware('role:anggaran.mak_view,anggaran.mak_manage,anggaran.mak_alokasi,anggaran.mak_lock,permohonan.split_mak');
-    Route::middleware('role:anggaran.mak_alokasi')->group(function () {
-        Route::post('/verifikasi/perencanaan/mak', [VerifikasiParalelController::class, 'alokasiMakPerencanaan'])->name('verifikasi.perencanaan.mak');
-        // mempertahankan alias '/alokasi' agar endpoint pemanggilan lama maupun formulir baru tetap mengarah ke handler alokasi yang sama.
-        Route::post('/verifikasi/perencanaan/alokasi', [VerifikasiParalelController::class, 'alokasiMakPerencanaan'])->name('verifikasi.perencanaan.alokasi');
-    });
+    Route::post('/verifikasi/perencanaan/mak', [VerifikasiParalelController::class, 'alokasiMakPerencanaan'])
+        ->name('verifikasi.perencanaan.mak')
+        ->middleware('role:anggaran.mak_alokasi');
     Route::post('/verifikasi/perencanaan/mak/store', [VerifikasiParalelController::class, 'storeMakPerencanaan'])
         ->name('verifikasi.perencanaan.mak.store')
         ->middleware('role:anggaran.mak_manage');
@@ -162,7 +160,6 @@ Route::middleware(['auth', 'prevent.back'])->group(function () {
         Route::post('/paket-pengadaan/split-jenis', [PaketPengadaanController::class, 'splitJenisPpbj'])->name('paket.split-jenis');
     });
     Route::middleware('role:paket.reassign_ppk')->group(function () {
-        Route::get('/paket-pengadaan/reassign-ppk', [PaketPengadaanController::class, 'reassignPpkCreate'])->name('paket.reassign-ppk.create');
         Route::post('/paket-pengadaan/reassign-ppk', [PaketPengadaanController::class, 'reassignPpkWeb'])->name('paket.reassign-ppk');
     });
     Route::middleware('role:paket.create')->group(function () {
@@ -255,30 +252,12 @@ Route::middleware(['auth', 'prevent.back'])->group(function () {
     Route::get('/laporan/unduh-csv', [LaporanController::class, 'unduhLaporanCsv'])
         ->name('laporan.unduh.csv')
         ->middleware('role:dokumen.unduh_pdf');
-    Route::get('/laporan/unduh-laporan-pdf', [LaporanController::class, 'unduhLaporanRingkasanPdf'])
-        ->name('laporan.unduh.ringkasan')
-        ->middleware('role:dokumen.unduh_pdf');
-    Route::get('/laporan/unduh-detail-pdf', [LaporanController::class, 'unduhLaporanDetailPdf'])
-        ->name('laporan.unduh.detail')
-        ->middleware('role:dokumen.unduh_pdf');
-
-    // mempertahankan rute rekapitulasi dan /monitoring sebagai pengalih permanen agar tautan bookmark atau tes lama tidak putus dengan 404.
-    Route::get('/laporan/rekapitulasi-anggaran', [LaporanController::class, 'laporanIndex'])
-        ->name('laporan.rekapitulasi')
-        ->middleware('role:monitoring.view,laporan.rekapitulasi,audit_log.view');
-    Route::get('/laporan/rekapitulasi-anggaran/pdf', [LaporanController::class, 'unduhLaporanRingkasanPdf'])
-        ->name('laporan.rekapitulasi.pdf')
-        ->middleware('role:dokumen.unduh_pdf');
-    Route::get('/monitoring', fn () => redirect()->route('laporan.index'))
-        ->name('monitoring.index')
-        ->middleware('role:monitoring.view,laporan.rekapitulasi,audit_log.view');
 
     // -------------------------------------------------------------------------
     // Modul 9: Notifikasi & Reminder
     // -------------------------------------------------------------------------
     Route::get('/notifikasi', [NotifikasiUserController::class, 'notifikasiIndex'])->name('notifikasi.index');
     Route::post('/notifikasi/mark-all-read', [NotifikasiUserController::class, 'markAllReadWeb'])->name('notifikasi.mark-all-read');
-    Route::post('/notifikasi/mark-all-read-alias', [NotifikasiUserController::class, 'markAllReadWeb'])->name('notifikasi.markAllRead');
     Route::post('/notifikasi/{id}/read', [NotifikasiUserController::class, 'markAsReadWeb'])->name('notifikasi.read');
     Route::post('/notifikasi/{id}/dismiss', [NotifikasiUserController::class, 'dismissNotificationWeb'])->name('notifikasi.dismiss');
     Route::patch('/notifikasi/jadwal/{reminder}', [NotifikasiUserController::class, 'updateJadwalWeb'])

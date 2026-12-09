@@ -103,7 +103,7 @@ it('renders Indonesian 403 error page with required authorization details and pr
 
     // Izin alih tugas PPK menolak pengusul biasa dengan label izin tergeneralisasi.
     $this->actingAs($pengusul)
-        ->get(route('paket.reassign-ppk.create'))
+        ->post(route('paket.reassign-ppk'))
         ->assertStatus(403)
         ->assertSee('Mengalihkan Penugasan PPK pada Paket', false);
 

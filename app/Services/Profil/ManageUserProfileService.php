@@ -43,12 +43,13 @@ class ManageUserProfileService
      */
     public function updateProfile(Request $request, User $user): RedirectResponse
     {
+        // menyelaraskan batas panjang dan constraint NOT NULL/UNIQUE dengan skema fisik tabel users, sambil memakai 'sometimes' agar form unggah/hapus foto cepat tetap lolos tanpa field biodata lengkap.
         $validated = $request->validate([
-            'nama' => ['required', 'string', 'max:255'],
-            'email' => ['required', 'email', 'max:255', 'unique:users,email,'.$user->id_user.',id_user'],
-            'nip' => ['nullable', 'string', 'max:50'],
-            'jabatan' => ['nullable', 'string', 'max:100'],
-            'no_hp' => ['nullable', 'string', 'max:20'],
+            'nama' => ['required', 'string', 'max:150'],
+            'email' => ['required', 'email', 'max:100', 'unique:users,email,'.$user->id_user.',id_user'],
+            'nip' => ['sometimes', 'required', 'string', 'max:30', 'unique:users,nip,'.$user->id_user.',id_user'],
+            'jabatan' => ['sometimes', 'required', 'string', 'max:100'],
+            'no_hp' => ['sometimes', 'required', 'string', 'max:20'],
             'foto_profil' => ['nullable', 'image', 'mimes:jpg,png,jpeg,webp,gif', 'max:2048'],
         ]);
 
@@ -58,14 +59,11 @@ class ManageUserProfileService
                 Storage::disk('public')->delete($user->foto_profil);
             }
             $validated['foto_profil'] = null;
-            $user->foto_profil = null;
         } elseif ($request->hasFile('foto_profil')) {
             if ($user->foto_profil && Storage::disk('public')->exists($user->foto_profil)) {
                 Storage::disk('public')->delete($user->foto_profil);
             }
-            $path = $request->file('foto_profil')->store('profil', 'public');
-            $validated['foto_profil'] = $path;
-            $user->foto_profil = $path;
+            $validated['foto_profil'] = $request->file('foto_profil')->store('profil', 'public');
         }
 
         $user->fill($validated);

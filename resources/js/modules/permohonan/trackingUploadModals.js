@@ -31,25 +31,6 @@ export function dispatchItemPdfPreview(target) {
 }
 
 /**
- * Memicu modal pratinjau untuk satu lampiran dokumen yang sudah tersimpan di server.
- *
- * Parameter: `{Object|null} doc` - Objek lampiran dokumen (`name`, `url`, `path`, `size`).
- * Nilai kembali: Tidak mengembalikan nilai.
- * Contoh pemanggilan: `dispatchLampiranPreview(doc);`
- */
-export function dispatchLampiranPreview(doc) {
-    if (!doc) return;
-    const docUrl = doc.url || (doc.path ? '/storage/' + doc.path : '#');
-    window.dispatchEvent(new CustomEvent('open-preview-doc', {
-        detail: {
-            title: doc.name || 'Dokumen.pdf',
-            url: docUrl,
-            size: doc.size || 'PDF',
-        },
-    }));
-}
-
-/**
  * Membuka modal buat permohonan baru setelah membersihkan sisa file unggahan sebelumnya.
  *
  * Parameter: `{Object} state` - State komponen Alpine `trackingManager`.

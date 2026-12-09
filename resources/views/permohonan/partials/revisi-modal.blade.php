@@ -25,13 +25,13 @@
                 <span class="font-normal" x-text="revisiTarget?.alasan_revisi || revisiTarget?.catatan_wadir || revisiTarget?.catatan_ppk || 'Periksa dan perbarui berkas permohonan sesuai catatan peninjau.'"></span>
             </div>
 
-            <!-- No Srikandi (Frame 135) -->
+            <!-- No Surat (Frame 135) -->
             <div class="space-y-1">
-                <label class="block text-xs font-bold text-slate-700">No Srikandi <span class="text-rose-500">*</span></label>
+                <label class="block text-xs font-bold text-slate-700">No Surat <span class="text-rose-500">*</span></label>
                 <input type="text" 
                        name="nomor_surat_baru" 
                        :value="revisiTarget?.nomor_surat || revisiTarget?.nomor || ''"
-                       placeholder="Masukkan nomor Srikandi"
+                       placeholder="Masukkan nomor Surat"
                        class="w-full h-10 px-3 rounded-lg border border-slate-300 text-sm focus:ring-2 focus:ring-[#ffa600]/20 focus:border-[#ffa600] outline-none">
             </div>
 

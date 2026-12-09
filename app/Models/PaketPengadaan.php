@@ -73,19 +73,7 @@ class PaketPengadaan extends Model
 
     public const JENIS_BARANG = 'barang';
 
-    public const JENIS_JASA_LAINNYA = 'jasa_lainnya';
-
-    public const JENIS_KONSULTANSI = 'jasa_konsultansi';
-
-    public const JENIS_PEKERJAAN_KONSTRUKSI = 'pekerjaan_konstruksi';
-
-    public const JENIS_KONSTRUKSI = 'pekerjaan_konstruksi';
-
     public const METODE_TENDER = 'Tender';
-
-    public const METODE_PENGADAAN_LANGSUNG = 'Pengadaan Langsung';
-
-    public const METODE_E_PURCHASING = 'E-Purchasing';
 
     public const METODE_BELANJA_LANGSUNG = 'belanja_langsung';
 
@@ -95,11 +83,7 @@ class PaketPengadaan extends Model
 
     public const METODE_SPSE = 'spse';
 
-    public const METODE_TENDER_SLUG = 'tender';
-
     public const STATUS_TERDAFTAR = 'terdaftar';
-
-    public const STATUS_REGISTRASI_PPBJ = 'terdaftar';
 
     public const STATUS_REVIU_DOKUMEN = 'reviu_dokumen';
 
@@ -115,17 +99,7 @@ class PaketPengadaan extends Model
 
     public const STATUS_SPK_TERBIT = 'spk_terbit';
 
-    public const STATUS_PROSES = 'proses';
-
     public const STATUS_SELESAI = 'selesai';
-
-    public const STATUS_BATAL = 'batal';
-
-    public const JALUR_LANGSUNG = 'langsung_sd_50jt';
-
-    public const JALUR_PP = 'pp_50jt_sd_200jt';
-
-    public const JALUR_PPK = 'ppk_diatas_200jt';
 
     /**
      * Kolom-kolom yang dapat diisi secara massal (mass assignment).
@@ -332,19 +306,6 @@ class PaketPengadaan extends Model
     public function ppUser(): BelongsTo
     {
         return $this->belongsTo(User::class, 'id_user_pp', 'id_user');
-    }
-
-    /**
-     * Menghubungkan paket ke pengguna yang mengeksekusi proses belanja (PPBJ, PP, atau PPK).
-     *
-     * @return BelongsTo Relasi BelongsTo ke model User.
-     *
-     * Contoh pemanggilan:
-     * `$eksekutor = $paket->pelaksanaBelanja;`
-     */
-    public function pelaksanaBelanja(): BelongsTo
-    {
-        return $this->belongsTo(User::class, 'dieksekusi_belanja_oleh', 'id_user');
     }
 
     /**

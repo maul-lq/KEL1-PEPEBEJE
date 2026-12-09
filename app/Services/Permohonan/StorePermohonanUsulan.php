@@ -117,19 +117,15 @@ final class StorePermohonanUsulan
             'judul_pengadaan' => $validated['perihal'],
             'tujuan_pengadaan_ringkas' => $validated['tujuan_pengadaan_ringkas'] ?? $validated['perihal'],
             'estimasi_total_pagu' => $validated['anggaran_diajukan'],
-            'perihal' => $validated['perihal'],
-            'anggaran_diajukan' => $validated['anggaran_diajukan'],
             'kode_unit' => $kodeUnit,
             'id_user' => $user->id_user,
             'tanggal_pengajuan' => $validated['tanggal_pengajuan'] ?? now()->toDateString(),
             'file_permohonan' => $filePermohonanPath ?? 'permohonan/dummy.pdf',
-            'file_surat_permohonan' => $filePermohonanPath ?? 'permohonan/dummy.pdf',
             'file_kak' => $fileKakPath,
             'file_spesifikasi_teknis' => $fileSpekPath,
             'dokumen_lampiran' => $dokumenLampiranList,
             'status_permohonan' => PermohonanPengadaan::STATUS_DIAJUKAN,
             'status_anggaran' => 'pending',
-            'status' => PermohonanPengadaan::STATUS_DIAJUKAN,
         ]);
 
         // menginisialisasi antrean penentuan pos anggaran dan penetapan PPK di Bagian Perencanaan serta rekam tunggu Wadir 2 tanpa verifikasi Staf Bidang 2.

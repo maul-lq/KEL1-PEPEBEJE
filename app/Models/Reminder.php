@@ -14,7 +14,6 @@ use App\Services\Notifikasi\ManageReminderScheduleService;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * Model Jadwal & Master Pengingat (Reminder)
@@ -45,14 +44,6 @@ class Reminder extends Model
      * @var string
      */
     protected $primaryKey = 'id_reminder';
-
-    public const ROLE_KEUANGAN = 'keuangan';
-
-    public const ROLE_PPK = 'ppk';
-
-    public const ROLE_PP = 'pp';
-
-    public const ROLE_PERLENGKAPAN = 'perlengkapan';
 
     public const TIPE_PENGIRIMAN = 'pengiriman';
 
@@ -118,19 +109,6 @@ class Reminder extends Model
             'is_active' => 'boolean',
             'target_permissions' => 'array',
         ];
-    }
-
-    /**
-     * menyediakan fallback `target_role` agar test atau consumer lama yang masih membaca atribut ini tidak menerima null.
-     *
-     * @return string|null mengembalikan nilai kolom lama bila ada, atau 'keuangan' sebagai fallback default.
-     *
-     * Contoh pemanggilan:
-     * `$role = $reminder->target_role;`
-     */
-    public function getTargetRoleAttribute(): ?string
-    {
-        return $this->attributes['target_role'] ?? 'keuangan';
     }
 
     /**
@@ -223,44 +201,5 @@ class Reminder extends Model
     public function pembayaran(): BelongsTo
     {
         return $this->belongsTo(Pembayaran::class, 'nomor_pembayaran', 'nomor_pembayaran');
-    }
-
-    /**
-     * menghubungkan record kemunculan notifikasi (occurrence) kembali ke jadwal master induknya.
-     *
-     * @return BelongsTo mengembalikan relasi BelongsTo ke model Reminder induk.
-     *
-     * Contoh pemanggilan:
-     * `$induk = $occurrence->parent;`
-     */
-    public function parent(): BelongsTo
-    {
-        return $this->belongsTo(self::class, 'parent_reminder_id', 'id_reminder');
-    }
-
-    /**
-     * mengambil seluruh riwayat kemunculan notifikasi yang dibangkitkan dari satu jadwal master berkala.
-     *
-     * @return HasMany mengembalikan relasi HasMany ke model Reminder anak.
-     *
-     * Contoh pemanggilan:
-     * `$riwayatTrigger = $schedule->occurrences;`
-     */
-    public function occurrences(): HasMany
-    {
-        return $this->hasMany(self::class, 'parent_reminder_id', 'id_reminder');
-    }
-
-    /**
-     * menghubungkan master reminder ke seluruh notifikasi personal penerima di tabel `notifikasi_user`.
-     *
-     * @return HasMany mengembalikan relasi HasMany ke model NotifikasiUser.
-     *
-     * Contoh pemanggilan:
-     * `$penerimaList = $reminder->notifikasiUser;`
-     */
-    public function notifikasiUser(): HasMany
-    {
-        return $this->hasMany(NotifikasiUser::class, 'id_reminder', 'id_reminder');
     }
 }

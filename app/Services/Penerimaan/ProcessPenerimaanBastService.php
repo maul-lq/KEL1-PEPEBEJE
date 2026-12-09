@@ -69,15 +69,7 @@ class ProcessPenerimaanBastService
             $request->merge(['nomor_bast' => 'BAST/'.date('Ymd').'/'.strtoupper(Str::random(6))]);
         }
 
-        // menyinkronkan kedua nama field kondisi ('status_fisik' dan 'kondisi_barang') agar form baru maupun payload uji lama tetap terbaca.
-        if ($request->filled('status_fisik') && ! $request->filled('kondisi_barang')) {
-            $request->merge(['kondisi_barang' => $request->input('status_fisik')]);
-        }
-        if ($request->filled('kondisi_barang') && ! $request->filled('status_fisik')) {
-            $request->merge(['status_fisik' => $request->input('kondisi_barang')]);
-        }
-
-        $kondisiInput = (string) ($request->input('status_fisik') ?: $request->input('kondisi_barang') ?: 'terima');
+        $kondisiInput = (string) ($request->input('status_fisik') ?: 'terima');
         $isTerimaInput = in_array($kondisiInput, ['terima', 'diterima_lengkap', 'sesuai'], true);
         $canSignBast = $user->hasPermission('penerimaan.bast_sign');
         // hanya mewajibkan dan menerbitkan berkas BAST bertanda tangan PDF saat barang dinyatakan sesuai serta pengguna memegang izin penerimaan.bast_sign.
@@ -88,7 +80,6 @@ class ProcessPenerimaanBastService
             'nomor_paket' => ['required_without:nomor_kontrak_spk', 'nullable', 'exists:paket_pengadaan,nomor_paket'],
             'nomor_bast' => ['required', 'string', 'max:100', 'unique:penerimaan_barang,nomor_bast'],
             'tanggal_terima' => ['required', 'date'],
-            'kondisi_barang' => ['nullable', 'string', 'in:terima,diterima_lengkap,sesuai,pending,tidak_sesuai'],
             'status_fisik' => ['nullable', 'string', 'in:terima,diterima_lengkap,sesuai,pending,tidak_sesuai'],
             'kategori_belanja' => ['nullable', 'string', 'in:belanja_barang,belanja_modal'],
             'foto_barang' => ['nullable'],
@@ -140,7 +131,6 @@ class ProcessPenerimaanBastService
             'kategori_belanja' => $validated['kategori_belanja'] ?? PenerimaanBarang::KATEGORI_BELANJA_BARANG,
             'ttd_digital_bast' => $tokenHmac,
             'file_bast_signed' => $bastSignedPath,
-            'file_penerimaan_pihak3' => null,
             'catatan_pemeriksaan' => $validated['catatan_pemeriksaan'] ?? null,
             'waktu_selesai_inspeksi' => $waktuInspeksi,
         ]);
@@ -189,10 +179,8 @@ class ProcessPenerimaanBastService
             "Unit Perlengkapan menerbitkan BAST {$penerimaan->nomor_bast} paket {$nomorPaket} dan mengirimkan dokumentasi ke Unit Pengadaan."
         );
 
-        if ($langsungSahkanBast) {
-            PengadaanRoutingService::deactivateForPaket($nomorPaket, true);
-            $this->notificationService->notifyPenerimaanBarang($penerimaan);
-        }
+        PengadaanRoutingService::deactivateForPaket($nomorPaket, true);
+        $this->notificationService->notifyPenerimaanBarang($penerimaan);
 
         return redirect()->route('penerimaan.index')->with(
             'success',
@@ -300,10 +288,8 @@ class ProcessPenerimaanBastService
 
         $validated = $request->validate([
             'hasil_tindak_lanjut' => ['nullable', 'string', 'in:terima,tidak_sesuai'],
-            'tanggal_terima' => ['nullable', 'date'],
             'foto_barang' => ['nullable'],
             'foto_barang.*' => ['nullable', DokumenUploadRule::pdfOrImage()],
-            'keterangan_foto' => ['nullable', 'string', 'max:255'],
             'file_bast_signed' => $this->bastSignedRules($wajibUnggahBastPdf),
             'catatan_pemeriksaan' => ['nullable', 'string'],
         ], $this->bastSignedMessages());
@@ -314,9 +300,6 @@ class ProcessPenerimaanBastService
             ])->withInput();
         }
 
-        if (! empty($validated['tanggal_terima'])) {
-            $penerimaan->tanggal_penerimaan = $validated['tanggal_terima'];
-        }
         if (! empty(trim((string) ($validated['catatan_pemeriksaan'] ?? '')))) {
             $penerimaan->catatan_pemeriksaan = trim((string) $validated['catatan_pemeriksaan']);
         }
@@ -329,7 +312,7 @@ class ProcessPenerimaanBastService
             $penerimaan->save();
 
             if ($request->hasFile('foto_barang')) {
-                $this->simpanFotoDokumentasi($request, $penerimaan, $validated['keterangan_foto'] ?? 'Foto bukti ketidaksesuaian hasil uji');
+                $this->simpanFotoDokumentasi($request, $penerimaan, 'Foto bukti ketidaksesuaian hasil uji');
             }
 
             $paket = PaketPengadaan::with('vendor')->find($penerimaan->nomor_paket);
@@ -352,7 +335,7 @@ class ProcessPenerimaanBastService
         $penerimaan->save();
 
         if ($request->hasFile('foto_barang')) {
-            $this->simpanFotoDokumentasi($request, $penerimaan, $validated['keterangan_foto'] ?? 'Foto barang pengganti sesuai');
+            $this->simpanFotoDokumentasi($request, $penerimaan, 'Foto barang pengganti sesuai');
         }
 
         $paket = PaketPengadaan::find($penerimaan->nomor_paket);
@@ -398,7 +381,7 @@ class ProcessPenerimaanBastService
     }
 
     /**
-     * Menyimpan seluruh berkas foto fisik barang atau membuat baris foto bawaan apabila pengguna tidak melampirkan foto.
+     * Menyimpan seluruh berkas foto fisik barang apabila petugas melampirkan unggahan `foto_barang`.
      *
      * @param  Request  $request  Request pengunggahan `foto_barang`.
      * @param  PenerimaanBarang  $penerimaan  Record penerimaan induk foto.
@@ -410,29 +393,22 @@ class ProcessPenerimaanBastService
      */
     private function simpanFotoDokumentasi(Request $request, PenerimaanBarang $penerimaan, ?string $keteranganInput): void
     {
-        if ($request->hasFile('foto_barang')) {
-            $files = is_array($request->file('foto_barang')) ? $request->file('foto_barang') : [$request->file('foto_barang')];
-            $totalFiles = count($files);
-            foreach ($files as $idx => $f) {
-                $path = $f->store('dokumentasi_barang', 'public');
-                DokumentasiPenerimaanBarang::create([
-                    'id_penerimaan' => $penerimaan->id_penerimaan,
-                    'foto_dokumentasi' => $path,
-                    'keterangan_foto' => $keteranganInput
-                        ? ($keteranganInput.($totalFiles > 1 ? ' (#'.($idx + 1).')' : ''))
-                        : ('Foto fisik barang #'.($idx + 1)),
-                ]);
-            }
-
+        if (! $request->hasFile('foto_barang')) {
             return;
         }
 
-        // menyisipkan record foto bawaan bila unggahan foto opsional tidak disertakan agar galeri BAST di UI tetap rapi.
-        DokumentasiPenerimaanBarang::create([
-            'id_penerimaan' => $penerimaan->id_penerimaan,
-            'foto_dokumentasi' => 'dokumentasi_barang/item_default.jpg',
-            'keterangan_foto' => $keteranganInput ?? 'Foto fisik barang item terlihat',
-        ]);
+        $files = is_array($request->file('foto_barang')) ? $request->file('foto_barang') : [$request->file('foto_barang')];
+        $totalFiles = count($files);
+        foreach ($files as $idx => $f) {
+            $path = $f->store('dokumentasi_barang', 'public');
+            DokumentasiPenerimaanBarang::create([
+                'id_penerimaan' => $penerimaan->id_penerimaan,
+                'foto_dokumentasi' => $path,
+                'keterangan_foto' => $keteranganInput
+                    ? ($keteranganInput.($totalFiles > 1 ? ' (#'.($idx + 1).')' : ''))
+                    : ('Foto fisik barang #'.($idx + 1)),
+            ]);
+        }
     }
 
     /**

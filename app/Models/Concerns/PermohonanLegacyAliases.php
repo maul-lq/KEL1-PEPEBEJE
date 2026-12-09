@@ -11,8 +11,6 @@
 
 namespace App\Models\Concerns;
 
-use App\Models\Unit;
-
 /**
  * Menyediakan pemetaan atribut alias historis ke kolom kanonik tabel `permohonan_pengadaan`.
  *
@@ -106,58 +104,6 @@ trait PermohonanLegacyAliases
     public function setFileSuratPermohonanAttribute(?string $value): void
     {
         $this->attributes['file_permohonan'] = $value;
-    }
-
-    /**
-     * menyediakan mutator alias `asal_unit` untuk memastikan kolom `kode_unit` selalu terisi unit valid.
-     *
-     * @param  string|null  $value  menerima nama asal unit dari input lama jika `kode_unit` belum ditentukan.
-     * @return void Tidak mengembalikan nilai.
-     *
-     * Contoh pemanggilan:
-     * `$permohonan->asal_unit = 'Jurusan Teknik Informatika dan Komputer';`
-     */
-    public function setAsalUnitAttribute(?string $value): void
-    {
-        if (empty($this->attributes['kode_unit'])) {
-            $unit = Unit::firstOrCreate(
-                ['kode_unit' => 'TIK'],
-                ['nama_unit' => $value ?? 'Jurusan Teknik Informatika dan Komputer', 'jenis_unit' => 'jurusan']
-            );
-            $this->attributes['kode_unit'] = $unit->kode_unit;
-        }
-    }
-
-    /**
-     * memetakan alias `tujuan_ringkas` ke kolom `tujuan_pengadaan_ringkas` bila kolom utamanya masih kosong.
-     *
-     * @param  string|null  $value  menerima ringkasan tujuan pengadaan.
-     * @return void Tidak mengembalikan nilai.
-     *
-     * Contoh pemanggilan:
-     * `$permohonan->tujuan_ringkas = 'Pembaruan perangkat laboratorium';`
-     */
-    public function setTujuanRingkasAttribute(?string $value): void
-    {
-        if (empty($this->attributes['tujuan_pengadaan_ringkas'])) {
-            $this->attributes['tujuan_pengadaan_ringkas'] = $value;
-        }
-    }
-
-    /**
-     * memetakan alias `file_pdf_srikandi` ke kolom `file_permohonan` untuk menjaga kompatibilitas form/tes terdahulu.
-     *
-     * @param  string|null  $value  menerima path file PDF Srikandi.
-     * @return void Tidak mengembalikan nilai.
-     *
-     * Contoh pemanggilan:
-     * `$permohonan->file_pdf_srikandi = 'permohonan/srikandi.pdf';`
-     */
-    public function setFilePdfSrikandiAttribute(?string $value): void
-    {
-        if (empty($this->attributes['file_permohonan'])) {
-            $this->attributes['file_permohonan'] = $value;
-        }
     }
 
     /**

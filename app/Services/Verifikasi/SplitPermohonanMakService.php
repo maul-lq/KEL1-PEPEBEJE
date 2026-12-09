@@ -36,7 +36,7 @@ use Illuminate\Support\Facades\DB;
 class SplitPermohonanMakService
 {
     /**
-     * Memvalidasi dan mengeksekusi pemecahan berkas usulan di Bagian Perencanaan (mode multi-baris maupun kompatibilitas satuan).
+     * Memvalidasi dan mengeksekusi pemecahan berkas usulan di Bagian Perencanaan (minimal 2 baris pecahan yang membagi habis 100% pagu induk).
      *
      * @param  Request  $request  Payload surat induk, alasan pemecahan, serta daftar rincian `items` pecahan.
      * @param  User  $user  Petugas Perencanaan pemegang izin `permohonan.split_mak`.
@@ -46,25 +46,6 @@ class SplitPermohonanMakService
      * `return $splitService->handle($request, $user);`
      */
     public function handle(Request $request, User $user): RedirectResponse
-    {
-        if ($request->has('items') && is_array($request->input('items'))) {
-            return $this->handleMultiItems($request, $user);
-        }
-
-        return $this->handleSingleItem($request, $user);
-    }
-
-    /**
-     * Memproses pemecahan multi-baris (minimal 2 berkas pecahan) dengan syarat menghabiskan 100% pagu induk.
-     *
-     * @param  Request  $request  Payload berisi `nomor_surat_induk`, `alasan_pemecahan`, dan array `items`.
-     * @param  User  $user  Petugas Perencanaan pelaksana pemecahan.
-     * @return RedirectResponse Redirect ke halaman perencanaan atau kembali bila pagu tidak sesuai maupun rekening terkunci.
-     *
-     * Contoh pemanggilan:
-     * `return $this->handleMultiItems($request, $user);`
-     */
-    private function handleMultiItems(Request $request, User $user): RedirectResponse
     {
         $validated = $request->validate([
             'nomor_surat_induk' => ['required', 'exists:permohonan_pengadaan,nomor_surat'],
@@ -141,77 +122,6 @@ class SplitPermohonanMakService
         return redirect()->route('verifikasi.perencanaan')->with(
             'success',
             'Usulan berhasil dipecah menjadi '.count($createdNumbers).' berkas pecahan ('.implode(', ', $createdNumbers).'). Silakan tetapkan pos anggaran, PPK, dan memo untuk tiap berkas di antrean atas.'
-        );
-    }
-
-    /**
-     * Mempertahankan dukungan payload satuan untuk kompatibilitas pengujian lama dengan aturan bagi habis pagu induk.
-     *
-     * @param  Request  $request  Payload satuan pemecahan berkas.
-     * @param  User  $user  Petugas Perencanaan pelaksana.
-     * @return RedirectResponse Redirect ke halaman perencanaan atau kembali dengan pesan validasi.
-     *
-     * Contoh pemanggilan:
-     * `return $this->handleSingleItem($request, $user);`
-     */
-    private function handleSingleItem(Request $request, User $user): RedirectResponse
-    {
-        $nomorInduk = $request->input('nomor_surat_induk');
-        if (! $request->filled('nomor_surat_baru') && $nomorInduk) {
-            $countChild = PermohonanPengadaan::where('nomor_surat_induk_split', $nomorInduk)->count();
-            $request->merge(['nomor_surat_baru' => $nomorInduk.'.'.($countChild + 1)]);
-        }
-        if (! $request->filled('estimasi_total_pagu') && $request->filled('nominal_split')) {
-            $request->merge(['estimasi_total_pagu' => $request->input('nominal_split')]);
-        }
-        if (! $request->filled('judul_pengadaan') && $nomorInduk) {
-            $indukRef = PermohonanPengadaan::find($nomorInduk);
-            $judul = ($indukRef?->judul_pengadaan ?? 'Pecahan Pengadaan').' (Pecahan Pos Anggaran '.$request->input('kode_mak').')';
-            $request->merge(['judul_pengadaan' => $judul]);
-        }
-
-        $validated = $request->validate([
-            'nomor_surat_induk' => ['required', 'exists:permohonan_pengadaan,nomor_surat'],
-            'nomor_surat_baru' => ['required', 'string', 'max:100', 'unique:permohonan_pengadaan,nomor_surat'],
-            'judul_pengadaan' => ['required', 'string', 'max:255'],
-            'kode_mak' => ['required', 'exists:anggaran_mak,kode_mak'],
-            'alasan_pemecahan' => ['required', 'string'],
-            'estimasi_total_pagu' => ['required', 'numeric', 'min:1'],
-        ]);
-
-        $induk = PermohonanPengadaan::findOrFail($validated['nomor_surat_induk']);
-        if (! $induk->canAllocateMakByPerencanaan()) {
-            return redirect()->route('verifikasi.perencanaan')
-                ->with('error', "Usulan {$induk->nomor_surat} sudah ditetapkan pos anggarannya sehingga tidak dapat dipecah kembali.");
-        }
-
-        $nominalSplit = (float) $validated['estimasi_total_pagu'];
-        $paguInduk = (float) ($induk->estimasi_total_pagu ?? 0);
-
-        if (round($nominalSplit, 2) > round($paguInduk, 2)) {
-            return back()->with('error', 'Alokasi pecahan melebihi anggaran usulan induk.')->withInput();
-        }
-        if (round($nominalSplit, 2) < round($paguInduk, 2)) {
-            return back()->with('error', 'Total alokasi pecahan harus membagi habis seluruh anggaran usulan induk.')->withInput();
-        }
-
-        $anak = DB::transaction(function () use ($validated, $induk, $nominalSplit, $user): PermohonanPengadaan {
-            $this->arsipkanIndukDanPulihkanAlokasi($induk, $user->id_user, $validated['alasan_pemecahan']);
-
-            return $this->createSplitChild(
-                $induk,
-                $validated['nomor_surat_baru'],
-                $validated['judul_pengadaan'],
-                $validated['kode_mak'],
-                $nominalSplit,
-                $validated['alasan_pemecahan'],
-                $user->id_user
-            );
-        });
-
-        return redirect()->route('verifikasi.perencanaan')->with(
-            'success',
-            "Usulan berhasil dipecah menjadi berkas {$anak->nomor_surat}. Silakan tetapkan pos anggaran, PPK, dan memo di antrean atas."
         );
     }
 

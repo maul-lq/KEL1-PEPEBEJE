@@ -112,7 +112,7 @@
                                     </div>
                                     <div>
                                         <span class="text-slate-400 block text-[11px]">Mekanisme / Platform:</span>
-                                        <span class="font-bold text-slate-800">{{ $pkt->mekanisme_pengadaan ?? $pkt->metode_pengadaan }} ({{ $pkt->platform_pengadaan ?? 'Sistem Pengadaan' }})</span>
+                                        <span class="font-bold text-slate-800">{{ $pkt->mekanisme_pengadaan ?? '-' }} ({{ $pkt->platform_pengadaan ?? 'Sistem Pengadaan' }})</span>
                                     </div>
                                     <div>
                                         <span class="text-slate-400 block text-[11px]">Pejabat Pembuat Komitmen:</span>

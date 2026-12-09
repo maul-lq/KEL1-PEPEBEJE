@@ -9,10 +9,8 @@
 
 export { trackingManager } from './trackingManager.js';
 export {
-    permohonanCreateModalUpload,
     permohonanCreatePage,
     permohonanQuickModal,
-    rupiahField,
 } from './permohonanForm.js';
 export {
     TAHAPAN_LIST,

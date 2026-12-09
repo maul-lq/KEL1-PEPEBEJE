@@ -77,7 +77,7 @@ trait NotifikasiActionResolver
                 return ['label' => 'Kelola Pembayaran ↗', 'url' => route('pembayaran.index')];
             }
             if ($user?->hasPermission('monitoring.view')) {
-                return ['label' => 'Lihat Progres Paket ↗', 'url' => route('monitoring.index')];
+                return ['label' => 'Lihat Progres Paket ↗', 'url' => route('laporan.index')];
             }
         }
 
@@ -94,7 +94,7 @@ trait NotifikasiActionResolver
                 return ['label' => 'Periksa Serah Terima ↗', 'url' => route('penerimaan.index')];
             }
             if ($user?->hasPermission('monitoring.view')) {
-                return ['label' => 'Pantau Pengadaan ↗', 'url' => route('monitoring.index')];
+                return ['label' => 'Pantau Pengadaan ↗', 'url' => route('laporan.index')];
             }
         }
 
@@ -110,7 +110,7 @@ trait NotifikasiActionResolver
                 return ['label' => 'Pantau Jadwal Kontrak ↗', 'url' => route('kontrak.index')];
             }
             if ($user?->hasPermission('monitoring.view')) {
-                return ['label' => 'Pantau Pengadaan ↗', 'url' => route('monitoring.index')];
+                return ['label' => 'Pantau Pengadaan ↗', 'url' => route('laporan.index')];
             }
         }
 
@@ -126,7 +126,7 @@ trait NotifikasiActionResolver
                 return ['label' => 'Tinjau Kontrak ↗', 'url' => route('kontrak.index')];
             }
             if ($user?->hasPermission('permohonan.view_own')) {
-                return ['label' => 'Pantau Permohonan ↗', 'url' => route('monitoring.index')];
+                return ['label' => 'Pantau Permohonan ↗', 'url' => route('laporan.index')];
             }
         }
 
@@ -167,7 +167,7 @@ trait NotifikasiActionResolver
             return ['label' => 'Lihat Paket ↗', 'url' => route('paket.index')];
         }
         if ($user?->hasPermission('monitoring.view')) {
-            return ['label' => 'Lihat Progres ↗', 'url' => route('monitoring.index')];
+            return ['label' => 'Lihat Progres ↗', 'url' => route('laporan.index')];
         }
 
         return ['label' => 'Lihat Rincian ↗', 'url' => route('notifikasi.index')];
@@ -190,14 +190,6 @@ trait NotifikasiActionResolver
     }
 
     /**
-     * mempertahankan accessor `link` sebagai alias kompatibilitas dari `action_url` bagi pemanggil lama.
-     */
-    public function getLinkAttribute(): string
-    {
-        return $this->action_url;
-    }
-
-    /**
      * memformat data notifikasi beserta target aksinya ke bentuk array JSON yang dikonsumsi endpoint polling dan toast desktop.
      *
      * @return array<string, mixed> mengembalikan struktur payload JSON standar untuk frontend Alpine.js dan Web Notification.
@@ -217,7 +209,6 @@ trait NotifikasiActionResolver
             'referensi' => $this->referensi_teks,
             'action_label' => $target['label'],
             'action_url' => $target['url'],
-            'link' => $target['url'],
             'is_read' => (bool) $this->is_read,
             'is_revisi' => str_contains(strtolower($this->judul), 'revisi'),
             'is_selesai' => str_contains(strtolower($this->judul), 'disetujui') || str_contains(strtolower($this->judul), 'selesai') || str_contains(strtolower($this->judul), 'cair'),

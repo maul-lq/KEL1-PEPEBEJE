@@ -35,7 +35,7 @@
                     @php
                         $memoWadir = $s->memoBayar->firstWhere('role_approver', 'wadir_2');
                         $memoPpk = $s->memoBayar->firstWhere('role_approver', 'ppk');
-                        $sVendor = $s->paket->kontrakSpk->vendor ?? ($s->paket->kontrak->vendor ?? ($s->paket->vendor ?? null));
+                        $sVendor = $s->paket->kontrakSpk->vendor ?? ($s->paket->vendor ?? null);
                         $bastS = $s->paket->penerimaanBarang->first();
                     @endphp
                     <div class="rounded-xl border border-indigo-200 bg-indigo-50/20 p-5 shadow-xs space-y-5">
@@ -77,8 +77,8 @@
                                             <span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 font-semibold">Telah Disetujui</span>
                                         </div>
                                         <div class="text-[11px] font-mono text-purple-700 mt-0.5">{{ $memoWadir?->nomor_memo ?: 'Memo/Wadir2/Disetujui' }}</div>
-                                        @if(!empty($memoWadir?->catatan_reviu))
-                                            <div class="text-[10px] text-slate-500 italic mt-0.5">"{{ $memoWadir->catatan_reviu }}"</div>
+                                        @if(!empty($memoWadir?->catatan_memo))
+                                            <div class="text-[10px] text-slate-500 italic mt-0.5">"{{ $memoWadir->catatan_memo }}"</div>
                                         @endif
                                     </div>
                                     @if(!empty($memoWadir?->file_memo))
@@ -99,8 +99,8 @@
                                             <span class="text-[10px] px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800 font-semibold">Telah Disetujui</span>
                                         </div>
                                         <div class="text-[11px] font-mono text-blue-700 mt-0.5">{{ $memoPpk?->nomor_memo ?: 'Memo/PPK/Disetujui' }}</div>
-                                        @if(!empty($memoPpk?->catatan_reviu))
-                                            <div class="text-[10px] text-slate-500 italic mt-0.5">"{{ $memoPpk->catatan_reviu }}"</div>
+                                        @if(!empty($memoPpk?->catatan_memo))
+                                            <div class="text-[10px] text-slate-500 italic mt-0.5">"{{ $memoPpk->catatan_memo }}"</div>
                                         @endif
                                     </div>
                                     @if(!empty($memoPpk?->file_memo))

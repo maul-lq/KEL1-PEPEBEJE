@@ -16,7 +16,7 @@
   Tujuan: menyerahkan koleksi `$permohonanList` ke komponen `trackingManager` melalui atribut
           `data-items` lalu merender partial filter, mode fullscreen/split-view, serta modal aksinya.
   Parameter (Data dari PermohonanPengadaanController::permohonanIndex):
-    - `$permohonanList` (LengthAwarePaginator|Collection<PermohonanPengadaan>).
+    - `$permohonanList` (LengthAwarePaginator|Collection<PermohonanPengadaan>), `$makList`, `$ppkUsers`.
   Nilai kembali: Halaman HTML split-view daftar usulan, panel detail, dan modal aksinya.
   Contoh pemanggilan: `return view('permohonan.index', compact('permohonanList', ...));`
 --}}
@@ -64,7 +64,6 @@
             @if(Auth::user()->hasPermission('permohonan.create'))
                 <button x-show="viewMode !== 'fullscreen'" 
                         @click="openCreateModal()" 
-                        data-action="openCreateModal()" 
                         type="button" 
                         class="inline-flex items-center justify-center h-11 px-5 rounded-xl bg-[#0969da] hover:bg-blue-700 text-white font-bold text-sm transition-all shadow-sm hover:shadow-md gap-2 cursor-pointer">
                     <svg class="size-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">

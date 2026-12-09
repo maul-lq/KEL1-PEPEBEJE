@@ -65,7 +65,7 @@ class NotifikasiFeedService
         }
 
         $query = NotifikasiUser::where('id_user', $user->id_user)
-            ->with(['reminder.paket.permohonan', 'reminder.paket.kontrak', 'reminder.paket.pembayaran']);
+            ->with(['reminder.paket.permohonan']);
 
         $this->applyTabFilter($query, $currentTab, $scheduledTypes);
         $this->applyKeywordFilter($query, $request);
@@ -198,7 +198,7 @@ class NotifikasiFeedService
     public function buildJadwalQueryForUser(User $user): Builder
     {
         $query = Reminder::query()
-            ->with(['paket.permohonan', 'paket.kontrakSpk', 'pembayaran'])
+            ->with(['paket', 'pembayaran'])
             ->whereNull('parent_reminder_id')
             ->whereIn('tipe_reminder', Reminder::SCHEDULED_TYPES);
 

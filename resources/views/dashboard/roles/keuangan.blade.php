@@ -80,7 +80,7 @@
             @else
                 @foreach($tagihanList as $tagihan)
                     @php
-                        $vendorObj = $tagihan->paket->kontrakSpk->vendor ?? ($tagihan->paket->kontrak->vendor ?? ($tagihan->paket->vendor ?? null));
+                        $vendorObj = $tagihan->paket->kontrakSpk->vendor ?? ($tagihan->paket->vendor ?? null);
                         $vendorNama = $vendorObj->nama_vendor ?? 'Penyedia Resmi';
                         $sppTgl = $tagihan->tanggal_perintah_bayar
                             ? \Carbon\Carbon::parse($tagihan->tanggal_perintah_bayar)->format('d M Y')

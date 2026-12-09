@@ -182,7 +182,6 @@ class AllocateAndSplitMakService
             ->exists();
 
         if ($wadirAcc && $ppkAcc) {
-            $permohonan->status = 'disetujui';
             $permohonan->status_permohonan = PermohonanPengadaan::STATUS_DISETUJUI;
             $permohonan->save();
 
@@ -204,7 +203,6 @@ class AllocateAndSplitMakService
             );
         }
 
-        $permohonan->status = PermohonanPengadaan::STATUS_MENUNGGU_ACC_WADIR_PPK;
         $permohonan->status_permohonan = PermohonanPengadaan::STATUS_MENUNGGU_ACC_WADIR_PPK;
         $permohonan->save();
 
@@ -275,7 +273,6 @@ class AllocateAndSplitMakService
         $verifPerencanaan->save();
 
         $statusLama = $permohonan->status_permohonan;
-        $permohonan->status = 'pending_anggaran';
         $permohonan->status_permohonan = PermohonanPengadaan::STATUS_PENDING_ANGGARAN;
         $permohonan->status_anggaran = 'hold';
         $permohonan->save();

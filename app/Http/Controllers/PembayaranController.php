@@ -12,7 +12,6 @@ namespace App\Http\Controllers;
 
 use App\Services\Pembayaran\ProcessPembayaranFlowService;
 use App\Services\Pembayaran\QueryPembayaranQueuesService;
-use App\Services\PengadaanNotificationService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -24,7 +23,7 @@ use Illuminate\View\View;
  * Menyediakan titik masuk HTTP yang ringkas untuk grup rute `/pembayaran/*` dan mendelegasikan kueri antrean
  * maupun pemrosesan alur pembayaran ke `App\Services\Pembayaran`.
  *
- * Parameter konstruktor: Layanan notifikasi dan dua layanan domain Pembayaran.
+ * Parameter konstruktor: Dua layanan domain Pembayaran (`QueryPembayaranQueuesService` & `ProcessPembayaranFlowService`).
  * Nilai kembali         : View `pembayaran.index` atau RedirectResponse status transaksi.
  *
  * Contoh pemanggilan:
@@ -33,9 +32,8 @@ use Illuminate\View\View;
 class PembayaranController extends Controller
 {
     /**
-     * Menyuntikkan layanan notifikasi dan layanan domain pembayaran melalui DI Laravel.
+     * Menyuntikkan layanan domain pembayaran melalui DI Laravel.
      *
-     * @param  PengadaanNotificationService  $notificationService  Layanan pengirim notifikasi PBJ.
      * @param  QueryPembayaranQueuesService  $queryService  Penyusun seluruh antrean pembayaran lintas peran.
      * @param  ProcessPembayaranFlowService  $flowService  Pelaksana pengajuan, revisi, ACC memo, SPP, dan SP2D.
      * @return void Tidak mengembalikan nilai.
@@ -44,7 +42,6 @@ class PembayaranController extends Controller
      * `$controller = app(PembayaranController::class);`
      */
     public function __construct(
-        public PengadaanNotificationService $notificationService,
         public QueryPembayaranQueuesService $queryService,
         public ProcessPembayaranFlowService $flowService
     ) {}
@@ -61,20 +58,6 @@ class PembayaranController extends Controller
     public function pembayaranIndex(Request $request): View
     {
         return view('pembayaran.index', $this->queryService->indexViewData(Auth::user()));
-    }
-
-    /**
-     * Menyediakan metode alias `index` yang meneruskan langsung ke `pembayaranIndex`.
-     *
-     * @param  Request  $request  Objek request halaman pembayaran.
-     * @return View Tampilan Blade `pembayaran.index`.
-     *
-     * Contoh pemanggilan:
-     * `$controller->index($request);`
-     */
-    public function index(Request $request): View
-    {
-        return $this->pembayaranIndex($request);
     }
 
     /**
@@ -104,21 +87,6 @@ class PembayaranController extends Controller
     public function pembayaranUpdate(Request $request, string $nomorPembayaran): RedirectResponse
     {
         return $this->flowService->updateBerkasDitolak($request, $nomorPembayaran, Auth::user());
-    }
-
-    /**
-     * Menyediakan metode alias `update` yang meneruskan langsung ke `pembayaranUpdate`.
-     *
-     * @param  Request  $request  Objek request perbaikan berkas tagihan.
-     * @param  string  $nomorPembayaran  Nomor pembayaran target perbaikan.
-     * @return RedirectResponse Hasil redirect dari `pembayaranUpdate`.
-     *
-     * Contoh pemanggilan:
-     * `$controller->update($request, $nomorPembayaran);`
-     */
-    public function update(Request $request, string $nomorPembayaran): RedirectResponse
-    {
-        return $this->pembayaranUpdate($request, $nomorPembayaran);
     }
 
     /**
@@ -161,19 +129,5 @@ class PembayaranController extends Controller
     public function storePembayaran(Request $request): RedirectResponse
     {
         return $this->flowService->storePencairanSp2d($request, Auth::user());
-    }
-
-    /**
-     * Menyediakan metode alias `store` yang meneruskan langsung ke `storePembayaran`.
-     *
-     * @param  Request  $request  Payload pencairan dana SP2D.
-     * @return RedirectResponse Hasil redirect dari `storePembayaran`.
-     *
-     * Contoh pemanggilan:
-     * `$controller->store($request);`
-     */
-    public function store(Request $request): RedirectResponse
-    {
-        return $this->storePembayaran($request);
     }
 }

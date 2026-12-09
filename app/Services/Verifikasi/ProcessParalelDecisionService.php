@@ -105,7 +105,6 @@ class ProcessParalelDecisionService
         $verifWadir->save();
 
         if ($validated['keputusan'] === 'revisi') {
-            $permohonan->status = 'perlu_revisi';
             $permohonan->status_permohonan = 'perlu_revisi';
             $permohonan->alasan_revisi = $validated['catatan_alasan'];
             $permohonan->save();
@@ -155,7 +154,6 @@ class ProcessParalelDecisionService
                     $alokasi->delete();
                 }
 
-                $permohonan->status = 'ditolak';
                 $permohonan->status_permohonan = PermohonanPengadaan::STATUS_DITOLAK;
                 $permohonan->alasan_revisi = $validated['catatan_alasan'];
                 $permohonan->save();
@@ -191,7 +189,6 @@ class ProcessParalelDecisionService
 
         if ($perencanaanAcc && $ppkAcc) {
             $statusLama = $permohonan->status_permohonan;
-            $permohonan->status = 'disetujui';
             $permohonan->status_permohonan = PermohonanPengadaan::STATUS_DISETUJUI;
             $permohonan->save();
 
@@ -217,7 +214,6 @@ class ProcessParalelDecisionService
         $permohonan->status_permohonan = $perencanaanAcc
             ? PermohonanPengadaan::STATUS_MENUNGGU_ACC_WADIR_PPK
             : PermohonanPengadaan::STATUS_REVIU_PARALEL;
-        $permohonan->status = $permohonan->status_permohonan;
         $permohonan->save();
 
         // mencatat jejak audit persetujuan tunggal Wadir II ketika PPK terpilih belum memberi keputusan agar riwayat persetujuan paralel tetap lengkap.
@@ -295,7 +291,6 @@ class ProcessParalelDecisionService
 
         if ($validated['keputusan'] === 'ditolak') {
             $statusLama = $permohonan->status_permohonan;
-            $permohonan->status = 'perlu_revisi';
             $permohonan->status_permohonan = 'perlu_revisi';
             $permohonan->alasan_revisi = $validated['catatan_alasan'];
             $permohonan->save();
@@ -330,7 +325,6 @@ class ProcessParalelDecisionService
 
         if ($perencanaanAcc && $wadirAcc) {
             $statusLama = $permohonan->status_permohonan;
-            $permohonan->status = 'disetujui';
             $permohonan->status_permohonan = PermohonanPengadaan::STATUS_DISETUJUI;
             $permohonan->save();
 
@@ -353,7 +347,6 @@ class ProcessParalelDecisionService
         }
 
         $permohonan->status_permohonan = PermohonanPengadaan::STATUS_MENUNGGU_ACC_WADIR_PPK;
-        $permohonan->status = PermohonanPengadaan::STATUS_MENUNGGU_ACC_WADIR_PPK;
         $permohonan->save();
 
         AuditLog::catat(

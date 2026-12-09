@@ -45,8 +45,6 @@ final class BuildSemuaModulSummary
             $tabs[] = [
                 'key' => 'semua',
                 'label' => 'Semua Modul ('.count($modules).')',
-                'count' => count($semuaView['rows']),
-                'filters' => $semuaView['filters'],
             ];
         }
 
@@ -54,8 +52,6 @@ final class BuildSemuaModulSummary
             $tabs[] = [
                 'key' => $mod['key'],
                 'label' => $mod['tab_label'],
-                'count' => count($mod['rows']),
-                'filters' => $mod['filters'],
             ];
         }
 
@@ -89,7 +85,6 @@ final class BuildSemuaModulSummary
                 $combinedCards[] = [
                     'label' => $mod['tab_label'].' — '.$primaryCard['label'],
                     'val' => $primaryCard['val'],
-                    'icon' => $primaryCard['icon'] ?? 'chart-pie',
                     'sub' => ($mod['cards'][1]['label'] ?? 'Total Data').': '.($mod['cards'][1]['val'] ?? count($mod['rows'])),
                 ];
             }

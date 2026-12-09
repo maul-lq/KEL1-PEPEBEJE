@@ -11,7 +11,6 @@
 namespace App\Http\Controllers;
 
 use App\Models\AnggaranMAK;
-use App\Services\PengadaanNotificationService;
 use App\Services\Verifikasi\AllocateAndSplitMakService;
 use App\Services\Verifikasi\ManageMakPerencanaanService;
 use App\Services\Verifikasi\ProcessParalelDecisionService;
@@ -27,7 +26,7 @@ use Illuminate\View\View;
  * Menyediakan titik masuk HTTP yang ringkas dan mendelegasikan kueri antrean, pengelolaan rekening MAK,
  * alokasi/pecah MAK, serta keputusan paralel Wadir II & PPK awal ke `App\Services\Verifikasi`.
  *
- * Parameter konstruktor: Layanan notifikasi pengadaan dan empat layanan domain Verifikasi.
+ * Parameter konstruktor: Empat layanan domain Verifikasi.
  * Nilai kembali         : View halaman verifikasi atau RedirectResponse keputusan.
  *
  * Contoh pemanggilan:
@@ -36,9 +35,8 @@ use Illuminate\View\View;
 class VerifikasiParalelController extends Controller
 {
     /**
-     * Menyuntikkan layanan notifikasi dan seluruh layanan domain verifikasi awal melalui DI Laravel.
+     * Menyuntikkan seluruh layanan domain verifikasi awal melalui DI Laravel.
      *
-     * @param  PengadaanNotificationService  $notificationService  Layanan pengirim notifikasi PBJ.
      * @param  QueryVerifikasiQueuesService  $queryQueuesService  Penyusun daftar antrean verifikasi.
      * @param  ManageMakPerencanaanService  $manageMakService  Pengelola rekening master MAK (tambah, kunci, buka).
      * @param  AllocateAndSplitMakService  $allocateSplitService  Pelaksana alokasi, penahanan, dan split MAK.
@@ -49,7 +47,6 @@ class VerifikasiParalelController extends Controller
      * `$controller = app(VerifikasiParalelController::class);`
      */
     public function __construct(
-        public PengadaanNotificationService $notificationService,
         public QueryVerifikasiQueuesService $queryQueuesService,
         public ManageMakPerencanaanService $manageMakService,
         public AllocateAndSplitMakService $allocateSplitService,
@@ -183,7 +180,7 @@ class VerifikasiParalelController extends Controller
      * @return RedirectResponse Redirect ke halaman perencanaan dengan notifikasi berhasil.
      *
      * Contoh pemanggilan:
-     * `POST /verifikasi/perencanaan/mak`
+     * `POST /verifikasi/perencanaan/mak/store`
      */
     public function storeMakPerencanaan(Request $request): RedirectResponse
     {
@@ -246,7 +243,7 @@ class VerifikasiParalelController extends Controller
      * @return RedirectResponse Redirect kembali ke halaman perencanaan dengan status keputusan.
      *
      * Contoh pemanggilan:
-     * `POST /verifikasi/perencanaan/alokasi`
+     * `POST /verifikasi/perencanaan/mak`
      */
     public function alokasiMakPerencanaan(Request $request): RedirectResponse
     {
@@ -265,7 +262,7 @@ class VerifikasiParalelController extends Controller
      * @return RedirectResponse Redirect ke halaman perencanaan atau kembali dengan pesan validasi.
      *
      * Contoh pemanggilan:
-     * `POST /verifikasi/perencanaan/split-mak`
+     * `POST /verifikasi/perencanaan/split`
      */
     public function splitMakPerencanaan(Request $request): RedirectResponse
     {

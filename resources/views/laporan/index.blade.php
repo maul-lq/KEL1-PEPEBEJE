@@ -27,8 +27,6 @@
         'riwayatData' => $riwayatList,
         'modularPayload' => $modularPayload,
         'canDownload' => (bool) $canDownload,
-        'userUnitCode' => (string) ($userUnitCode ?? ''),
-        'userUnitName' => (string) ($userUnitName ?? ''),
         'endpointUrl' => route('laporan.index'),
         'pdfUrl' => route('laporan.unduh.pdf'),
         'csvUrl' => route('laporan.unduh.csv'),

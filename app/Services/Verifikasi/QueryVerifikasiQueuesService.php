@@ -42,7 +42,7 @@ class QueryVerifikasiQueuesService
      */
     public function bidang2Queue(Request $request): Collection
     {
-        $query = PermohonanPengadaan::with(['unit', 'user', 'indukSplit', 'verifikasiParalel', 'paketPengadaan.penerimaanBarang.fotoDokumentasi'])
+        $query = PermohonanPengadaan::with(['unit', 'user'])
             ->withoutArchived(); // kecualikan arsip revisi maupun berkas induk yang telah dipecah agar daftar pemantauan bebas duplikat.
 
         if ($request->filled('keyword')) {
@@ -76,7 +76,7 @@ class QueryVerifikasiQueuesService
     public function wadir2Queue(): Collection
     {
         // hanya memuat usulan aktif berpagu > 0 yang sudah selesai ditetapkan pos anggarannya oleh Perencanaan agar berkas pecahan mentah tidak bocor lebih awal.
-        return PermohonanPengadaan::with(['unit', 'user', 'ppkAwal', 'indukSplit', 'verifikasiParalel'])
+        return PermohonanPengadaan::with(['unit', 'ppkAwal', 'anggaranMak', 'verifikasiParalel'])
             ->withoutArchived()
             ->where('estimasi_total_pagu', '>', 0)
             ->whereIn('status_permohonan', [
@@ -102,7 +102,7 @@ class QueryVerifikasiQueuesService
      */
     public function ppkAwalQueue(User $user): Collection
     {
-        return PermohonanPengadaan::with(['unit', 'user', 'ppkAwal', 'indukSplit', 'verifikasiParalel'])
+        return PermohonanPengadaan::with(['unit', 'anggaranMak', 'verifikasiParalel'])
             ->withoutArchived()
             ->where('estimasi_total_pagu', '>', 0)
             ->where('id_user_ppk_awal', $user->id_user)
@@ -125,7 +125,7 @@ class QueryVerifikasiQueuesService
     public function perencanaanViewData(): array
     {
         // memuat usulan baru, revisi, ditahan, maupun berkas pecahan (cek_mak_perencanaan) yang menunggu penetapan pos anggaran, PPK, dan memo.
-        $permohonanAntrean = PermohonanPengadaan::with(['unit', 'user', 'ppkAwal', 'indukSplit', 'verifikasiParalel.user', 'anggaranMak'])
+        $permohonanAntrean = PermohonanPengadaan::with(['unit', 'ppkAwal', 'verifikasiParalel'])
             ->withoutArchived()
             ->where('estimasi_total_pagu', '>', 0)
             ->where(function ($q) {
@@ -147,7 +147,7 @@ class QueryVerifikasiQueuesService
             ->get();
 
         // hanya menampilkan berkas aktif yang penetapan pos anggaran dan PPK-nya sudah disahkan (status_anggaran = tersedia).
-        $permohonanSudahMak = PermohonanPengadaan::with(['unit', 'user', 'anggaranMak', 'ppkAwal', 'indukSplit', 'verifikasiParalel.user'])
+        $permohonanSudahMak = PermohonanPengadaan::with(['unit', 'anggaranMak', 'ppkAwal'])
             ->withoutArchived()
             ->whereNotNull('kode_mak')
             ->where('kode_mak', '!=', '')

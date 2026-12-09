@@ -44,7 +44,7 @@
         <a href="{{ route('dashboard') }}" x-show="sidebarExpanded" x-cloak class="flex shrink-0 items-center">
             <img src="{{ asset('favicon.ico') }}" alt="Logo SIM-PBJ" class="size-[45px] rounded-full object-contain">
         </a>
-        <button @click="window.innerWidth < 768 ? (mobileSidebarOpen = false) : (sidebarExpanded = !sidebarExpanded)"
+        <button @click="toggleSidebar()"
                 type="button"
                 title="Buka/Tutup Sidebar"
                 :class="{ 'ml-auto': sidebarExpanded, 'mx-auto': !sidebarExpanded }"

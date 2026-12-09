@@ -14,7 +14,6 @@ use App\Models\Unit;
 use App\Services\LaporanModularService;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Illuminate\Http\JsonResponse;
-use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Auth;
@@ -27,7 +26,7 @@ use Illuminate\View\View;
  * tetap ramping dan hanya mengurus negosiasi format respons (Blade HTML, JSON filter reaktif, PDF, dan CSV).
  *
  * Parameter konstruktor: `LaporanModularService $laporanService` — layanan komposisi laporan modular RBAC.
- * Nilai kembali         : Instance controller yang melayani grup rute `/laporan` dan redirect legacy `/monitoring`.
+ * Nilai kembali         : Instance controller yang melayani grup rute `/laporan`.
  *
  * Contoh pemanggilan:
  * `Route::get('/laporan', [LaporanController::class, 'laporanIndex'])->name('laporan.index');`
@@ -48,8 +47,8 @@ class LaporanController extends Controller
     /**
      * menampilkan halaman Riwayat & Laporan terpadu atau mengembalikan payload JSON terbaru ketika filter Alpine.js diubah.
      *
-     * @param  Request  $request  membaca tab aktif, filter periode/unit/status/modul, serta flag `laporan_only` untuk request JSON.
-     * @return View|JsonResponse mengembalikan view `laporan.index` atau JSON sinkronisasi filter laporan dan riwayat.
+     * @param  Request  $request  membaca tab aktif dan filter periode/unit/status/modul untuk tampilan SSR maupun request JSON.
+     * @return View|JsonResponse mengembalikan view `laporan.index` atau JSON sinkronisasi filter laporan.
      *
      * Contoh pemanggilan:
      * `GET /laporan?tab=laporan&module=semua&tahun=2026`
@@ -65,28 +64,13 @@ class LaporanController extends Controller
         $rawFilters = $this->extractFilters($request);
 
         $modularPayload = $this->laporanService->buildModularPayload($user, $rawFilters);
-        $currentView = $modularPayload['current_view'];
 
-        if ($request->wantsJson()) {
-            $response = [
+        // mengembalikan payload modular ringkas khusus untuk permintaan AJAX/JSON agar sinkronisasi filter tetap cepat.
+        if ($request->expectsJson()) {
+            return response()->json([
                 'status' => 'success',
-                'active_tab' => $activeTab,
                 'modular' => $modularPayload,
-                'laporan' => [
-                    'cards' => $currentView['cards'],
-                    'ringkasan_title' => $currentView['ringkasan_title'],
-                    'table_title' => $currentView['table_title'],
-                    'columns' => $currentView['columns'],
-                    'rows' => $currentView['rows'],
-                ],
-            ];
-
-            // melewati pembangunan riwayat saat frontend hanya mengganti filter Tab Laporan agar respon JSON tetap cepat.
-            if (! $request->boolean('laporan_only')) {
-                $response['riwayat'] = $this->laporanService->buildRiwayat($user);
-            }
-
-            return response()->json($response);
+            ]);
         }
 
         $riwayatList = $this->laporanService->buildRiwayat($user);
@@ -111,20 +95,6 @@ class LaporanController extends Controller
             'userUnitCode',
             'userUnitName'
         ));
-    }
-
-    /**
-     * menyediakan metode alias `index` yang meneruskan ke `laporanIndex` demi konsistensi konvensi resource controller.
-     *
-     * @param  Request  $request  meneruskan objek request beserta query filter.
-     * @return View|JsonResponse mengembalikan view `laporan.index` atau JSON payload laporan.
-     *
-     * Contoh pemanggilan:
-     * `$controller->index($request);`
-     */
-    public function index(Request $request): View|JsonResponse
-    {
-        return $this->laporanIndex($request);
     }
 
     /**
@@ -156,7 +126,6 @@ class LaporanController extends Controller
             'activeModuleLabels' => $exportData['active_module_labels'],
             'selectedModule' => $exportData['selected_module'],
             'sections' => $exportData['sections'],
-            'filtersApplied' => $exportData['filters_applied'],
             'filterSummaryText' => $exportData['filter_summary_text'],
             'generatedAt' => now()->translatedFormat('d M Y, H:i:s').' WIB',
         ])->setPaper('a4', 'landscape');
@@ -184,75 +153,6 @@ class LaporanController extends Controller
             'Content-Disposition' => 'attachment; filename="'.$csv['filename'].'"',
             'Cache-Control' => 'no-store, no-cache',
         ]);
-    }
-
-    /**
-     * mempertahankan wrapper rute unduh ringkasan PDF agar endpoint dan pengujian terdahulu tetap berfungsi melalui jalur modular terbaru.
-     *
-     * @param  Request  $request  meneruskan query filter ke `unduhLaporanPdf`.
-     * @return Response mengembalikan unduhan PDF laporan.
-     *
-     * Contoh pemanggilan:
-     * `GET /laporan/unduh-laporan-pdf`
-     */
-    public function unduhLaporanRingkasanPdf(Request $request): Response
-    {
-        return $this->unduhLaporanPdf($request);
-    }
-
-    /**
-     * mempertahankan wrapper rute unduh detail PDF agar hanya ada satu sumber generasi PDF yang terawat.
-     *
-     * @param  Request  $request  meneruskan query filter ke `unduhLaporanPdf`.
-     * @return Response mengembalikan unduhan PDF laporan.
-     *
-     * Contoh pemanggilan:
-     * `GET /laporan/unduh-detail-pdf`
-     */
-    public function unduhLaporanDetailPdf(Request $request): Response
-    {
-        return $this->unduhLaporanPdf($request);
-    }
-
-    /**
-     * mempertahankan alias rekapitulasi anggaran terdahulu dan meneruskannya ke `laporanIndex`.
-     *
-     * @param  Request  $request  meneruskan request filter ke indeks laporan terpadu.
-     * @return View|JsonResponse mengembalikan view atau JSON laporan.
-     *
-     * Contoh pemanggilan:
-     * `GET /laporan/rekapitulasi-anggaran`
-     */
-    public function laporanRekapitulasiIndex(Request $request): View|JsonResponse
-    {
-        return $this->laporanIndex($request);
-    }
-
-    /**
-     * mempertahankan alias unduh rekapitulasi PDF terdahulu dan meneruskannya ke `unduhLaporanPdf`.
-     *
-     * @param  Request  $request  meneruskan request filter ke generator PDF terpadu.
-     * @return Response mengembalikan unduhan PDF laporan.
-     *
-     * Contoh pemanggilan:
-     * `GET /laporan/rekapitulasi-anggaran/pdf`
-     */
-    public function unduhRekapitulasiPdf(Request $request): Response
-    {
-        return $this->unduhLaporanPdf($request);
-    }
-
-    /**
-     * mengalihkan akses modul monitoring lama secara permanen ke halaman Riwayat & Laporan terpadu.
-     *
-     * @return RedirectResponse mengembalikan redirect menuju rute `laporan.index`.
-     *
-     * Contoh pemanggilan:
-     * `GET /monitoring`
-     */
-    public function monitoringIndex(): RedirectResponse
-    {
-        return redirect()->route('laporan.index');
     }
 
     /**

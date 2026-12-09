@@ -47,7 +47,7 @@
                                 <select id="nomor_kontrak_spk" name="nomor_kontrak_spk" class="w-full h-10 rounded-lg border border-slate-200 text-xs text-slate-800 bg-white px-2 focus:border-[#0969da] focus:ring-2 focus:ring-[#0969da]/20">
                                     <option value="">-- Pilih Kontrak Kerja / Pesanan --</option>
                                     @foreach($kontrakList as $k)
-                                        <option value="{{ $k->nomor_kontrak_spk ?? $k->nomor_spk }}">
+                                        <option value="{{ $k->nomor_spk }}">
                                             [{{ strtoupper($k->tipe_dokumen ?? 'SPK') }}: {{ $k->nomor_spk }}] Paket: {{ $k->nomor_paket }} &bull; Rp {{ number_format($k->nilai_kontrak, 0, ',', '.') }}
                                         </option>
                                     @endforeach

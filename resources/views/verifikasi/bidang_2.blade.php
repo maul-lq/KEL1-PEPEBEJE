@@ -20,36 +20,37 @@
 --}}
 @section('content')
 @php
-    $rawCollection = isset($permohonanMasuk) ? $permohonanMasuk : ($permohonanList ?? collect());
+    $rawCollection = $permohonanMasuk ?? collect();
 
     $totalPermohonanCount = $rawCollection->count();
     $belumDitelaahCount = $rawCollection->whereIn('status_permohonan', ['diajukan', 'menunggu_bidang_2', 'cek_mak_perencanaan'])->count();
     $memoMakCount = $rawCollection->filter(fn ($p) => ! empty($p->kode_mak))->count();
 
     $normalizedItems = $rawCollection->map(function($p) {
-        $status = $p->status_permohonan ?? $p->status ?? 'diajukan';
+        $status = $p->status_permohonan ?? 'diajukan';
+        $judul = $p->judul_pengadaan ?? 'Pengadaan Barang/Jasa';
+        $pagu = (float) ($p->estimasi_total_pagu ?? 0);
+
         return [
             'id' => $p->nomor_surat,
             'nomor' => $p->nomor_surat,
             'nomor_surat' => $p->nomor_surat,
-            'judul' => $p->perihal ?? $p->judul_pengadaan ?? 'Pengadaan Barang/Jasa',
-            'perihal' => $p->perihal ?? $p->judul_pengadaan ?? 'Pengadaan Barang/Jasa',
+            'judul' => $judul,
+            'perihal' => $judul,
             'jenis' => ucfirst($p->jenis_pengadaan ?? 'Barang'),
             'deskripsi' => $p->tujuan_pengadaan_ringkas ?? 'Pengadaan barang/jasa untuk kebutuhan operasional institusi.',
             'status' => ucfirst(str_replace('_', ' ', $status)),
             'statusRaw' => $status,
-            'pemohon' => $p->unit->nama_unit ?? $p->kode_unit ?? ($p->user->name ?? 'Unit Pengusul'),
+            'pemohon' => $p->unit->nama_unit ?? $p->kode_unit ?? ($p->user->nama ?? 'Unit Pengusul'),
             'kode_unit' => $p->kode_unit ?? '',
             'kode_mak' => $p->kode_mak ?? null,
-            'penanggungJawab' => $p->unit->nama_unit ?? $p->kode_unit ?? 'Bagian Perencanaan',
-            'anggaran' => (float)($p->anggaran_diajukan ?? $p->estimasi_total_pagu ?? 0),
-            'anggaran_formatted' => 'Rp ' . number_format($p->anggaran_diajukan ?? $p->estimasi_total_pagu ?? 0, 0, ',', '.'),
+            'anggaran' => $pagu,
+            'anggaran_formatted' => 'Rp ' . number_format($pagu, 0, ',', '.'),
             'tanggal' => $p->tanggal_pengajuan ? date('d M Y', strtotime($p->tanggal_pengajuan)) : date('d M Y'),
             'tanggal_pengajuan' => $p->tanggal_pengajuan ?? '',
-            'fileName' => $p->file_surat_permohonan ? basename($p->file_surat_permohonan) : 'Surat_Permohonan.pdf',
+            'fileName' => $p->file_permohonan ? basename($p->file_permohonan) : 'Surat_Permohonan.pdf',
             'dokumenList' => $p->dokumen_lampiran_list,
             'alasan_revisi' => $p->alasan_revisi ?? null,
-            'isApproved' => in_array(strtolower($status), ['disetujui', 'selesai']),
         ];
     })->values();
 @endphp

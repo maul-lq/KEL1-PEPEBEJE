@@ -47,34 +47,6 @@ export function formatRupiahId(val) {
 }
 
 /**
- * Memformat nilai input pengguna saat mengetik menjadi string Rupiah bertitik lengkap opsional koma desimal.
- *
- * Tujuan: menyaring karakter non-numerik sambil menjaga pemisah koma desimal agar input nominal
- * panjang di form pengajuan mudah dibaca pengusul tanpa memecah proses ketikan.
- * Parameter: `{string|number} val` - Nilai string atau angka dari event input.
- * Nilai kembali: `{string}` String berawalan `Rp ` dengan titik ribuan atau string kosong.
- * Contoh pemanggilan: `raw = formatRupiahInput($event.target.value);`
- */
-export function formatRupiahInput(val) {
-    if (!val) {
-        return '';
-    }
-    const numberString = val.toString().replace(/[^,\d]/g, '');
-    const split = numberString.split(',');
-    const sisa = split[0].length % 3;
-    let rupiah = split[0].substr(0, sisa);
-    const ribuan = split[0].substr(sisa).match(/\d{3}/gi);
-
-    if (ribuan) {
-        const separator = sisa ? '.' : '';
-        rupiah += separator + ribuan.join('.');
-    }
-
-    rupiah = split[1] !== undefined ? `${rupiah},${split[1]}` : rupiah;
-    return rupiah ? `Rp ${rupiah}` : '';
-}
-
-/**
  * Memeriksa apakah berkas unggahan di browser murni berformat dokumen PDF dan tidak melampaui batas 10 MB.
  *
  * Tujuan: menyatukan validasi klien untuk seluruh formulir berkas PDF resmi (SPK, BAST) tanpa duplikasi logika.

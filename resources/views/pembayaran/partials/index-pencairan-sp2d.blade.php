@@ -67,7 +67,7 @@
                         <tbody class="divide-y divide-slate-100">
                             @foreach($siapCairKeuangan as $sc)
                                 @php
-                                    $scVendor = $sc->paket->kontrakSpk->vendor ?? ($sc->paket->kontrak->vendor ?? ($sc->paket->vendor ?? null));
+                                    $scVendor = $sc->paket->kontrakSpk->vendor ?? ($sc->paket->vendor ?? null);
                                     $memoWadirSc = $sc->memoBayar->firstWhere('role_approver', 'wadir_2');
                                     $memoPpkSc = $sc->memoBayar->firstWhere('role_approver', 'ppk');
                                     $bastSc = $sc->paket->penerimaanBarang->first();
@@ -107,7 +107,7 @@
                                                 @endif
                                             </div>
                                             @php
-                                                $scPerikatanFile = $sc->paket?->kontrakSpk?->file_spk ?: $sc->file_dokumen_perikatan;
+                                                $scPerikatanFile = $sc->paket?->kontrakSpk?->file_spk;
                                             @endphp
                                             @if(!empty($scPerikatanFile))
                                                 <div>Perikatan: <a href="{{ asset('storage/' . $scPerikatanFile) }}" target="_blank" class="text-[#0969da] hover:underline font-bold">(File)</a></div>

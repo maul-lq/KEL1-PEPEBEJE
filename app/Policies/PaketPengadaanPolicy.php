@@ -17,32 +17,17 @@ use Illuminate\Auth\Access\Response;
 /**
  * Kebijakan Otorisasi Paket Pengadaan (PaketPengadaanPolicy)
  *
- * memusatkan aturan akses baca, ubah, dan alih tugas PPK di policy ini agar controller dan Blade
+ * memusatkan aturan akses baca detail berkas paket di policy ini agar controller dan layanan kueri
  * menegakkan aturan isolasi berkas RBAC yang konsisten di seluruh modul paket.
  *
  * Parameter konstruktor: Tidak ada.
  * Nilai kembali         : Instance policy yang di-resolve otomatis oleh Gate Laravel untuk model PaketPengadaan.
  *
  * Contoh pemanggilan:
- * `Gate::authorize('view', $paket);`
+ * `$user->cannot('view', $paket);`
  */
 class PaketPengadaanPolicy
 {
-    /**
-     * mengizinkan seluruh pengguna terautentikasi membuka halaman daftar paket karena penyaringan baris dilakukan oleh scopeForUser.
-     *
-     * @param  User  $user  menerima pengguna terautentikasi yang membuka daftar paket.
-     * @return bool mengembalikan true agar akses daftar tetap diteruskan ke query scope RBAC.
-     *
-     * Contoh pemanggilan:
-     * `$user->can('viewAny', PaketPengadaan::class);`
-     */
-    public function viewAny(User $user): bool
-    {
-        // mendelegasikan isolasi baris per peran ke PaketPengadaan::scopeForUser agar menu daftar tetap bisa dibuka oleh setiap role terkait.
-        return true;
-    }
-
     /**
      * memvalidasi hak akses lihat detail satu berkas paket dengan menerapkan isolasi ketat PPK, batasan jalur PP, dan kepemilikan pemohon.
      *
@@ -106,55 +91,5 @@ class PaketPengadaanPolicy
         }
 
         return Response::deny('Akses Ditolak: Peran Anda tidak memiliki hak akses untuk berkas ini.');
-    }
-
-    /**
-     * menentukan apakah pengguna berwenang memodifikasi data teknis atau status paket pengadaan.
-     *
-     * @param  User  $user  memeriksa izin pembuatan paket, reviu PPK, atau reviu PP tanpa mengunci pada slug peran tertentu.
-     * @param  PaketPengadaan  $paket  mencocokkan penugasan pengguna dengan atribut id_user_ppk / id_user_pp / jalur_routing paket.
-     * @return Response mengembalikan Response::allow() jika sesuai wewenang atau Response::deny() bila melanggar isolasi.
-     *
-     * Contoh pemanggilan:
-     * `Gate::authorize('update', $paket);`
-     */
-    public function update(User $user, PaketPengadaan $paket): Response
-    {
-        if ($user->hasPermission('paket.create')) {
-            return Response::allow();
-        }
-
-        if ($user->hasPermission('reviu.ppk')) {
-            return (int) $paket->id_user_ppk === (int) $user->id_user
-                ? Response::allow()
-                : Response::deny('Akses Ditolak: Anda hanya berwenang memperbarui paket yang ditugaskan kepada Anda.');
-        }
-
-        if ($user->hasPermission('reviu.pp')) {
-            return ($paket->jalur_routing === PaketPengadaan::ROUTING_PP || (int) $paket->id_user_pp === (int) $user->id_user)
-                ? Response::allow()
-                : Response::deny('Akses Ditolak: Anda bukan Pejabat Pengadaan yang berwenang atas paket ini.');
-        }
-
-        return Response::deny('Akses Ditolak: Peran Anda tidak memiliki izin untuk memperbarui paket ini.');
-    }
-
-    /**
-     * membatasi wewenang pengalihan penugasan PPK hanya kepada peran yang memegang izin `paket.reassign_ppk`.
-     *
-     * @param  User  $user  memeriksa apakah pengguna memegang izin pengalihan penugasan PPK.
-     * @param  PaketPengadaan  $paket  menerima paket yang akan dialihkan penugasan PPK-nya.
-     * @return Response mengembalikan Response::allow() jika memiliki izin atau Response::deny() bila tidak.
-     *
-     * Contoh pemanggilan:
-     * `Gate::authorize('reassignPpk', $paket);`
-     */
-    public function reassignPpk(User $user, PaketPengadaan $paket): Response
-    {
-        if ($user->hasPermission('paket.reassign_ppk')) {
-            return Response::allow();
-        }
-
-        return Response::deny('Akses Ditolak: Peran Anda tidak memiliki izin untuk mengubah penugasan PPK.');
     }
 }

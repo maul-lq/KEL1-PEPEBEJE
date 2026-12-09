@@ -194,23 +194,6 @@ export function paketSplitJenis() {
         },
 
         /**
-         * Mengevaluasi kelayakan form pemecahan jenis sebelum dikirim ke server.
-         *
-         * Tujuan: memastikan minimal 2 baris terisi lengkap dan sisa pagu induk tepat Rp 0.
-         * Parameter: Tidak menerima argumen.
-         * Nilai kembali: `{boolean}` True bila form siap diproses.
-         * Contoh pemanggilan: `:disabled="!isValid"`
-         */
-        get isValid() {
-            return this.selectedIndukNomor !== '' &&
-                this.subBerkas.length >= 2 &&
-                this.totalAllocated > 0 &&
-                Math.abs(this.remainingPagu) < 0.01 &&
-                this.alasanPemecahan.trim() !== '' &&
-                this.subBerkas.every(row => row.nomor_surat_pecahan && row.judul_pengadaan && row.jenis_pengadaan_split && parseFloat(row.estimasi_pagu_pecahan) > 0);
-        },
-
-        /**
          * Memformat angka ke representasi mata uang Rupiah Indonesia.
          *
          * Tujuan: menyeragamkan tampilan nominal pagu pada kartu ringkasan form split jenis.

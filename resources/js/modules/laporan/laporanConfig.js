@@ -30,8 +30,6 @@ export function applyLaporanConfig(target, config) {
     target.selectedModule = modular.selected_module || 'semua';
     target.rolesList = Array.isArray(modular.roles_list) ? modular.roles_list : [];
     target.canDownload = Boolean(cfg.canDownload);
-    target.userUnitCode = cfg.userUnitCode || '';
-    target.userUnitName = cfg.userUnitName || '';
     target.endpointUrl = cfg.endpointUrl || '/laporan';
     target.pdfUrl = cfg.pdfUrl || '/laporan/unduh-pdf';
     target.csvUrl = cfg.csvUrl || '/laporan/unduh-csv';

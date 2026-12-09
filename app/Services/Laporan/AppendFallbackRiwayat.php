@@ -57,13 +57,10 @@ final class AppendFallbackRiwayat
                     $seen[$p->nomor_surat] = true;
                     $pWaktu = $p->tanggal_pengajuan ? Carbon::parse($p->tanggal_pengajuan) : now();
                     $st = ($p->status_permohonan === 'ditolak') ? 'Ditolak' : (in_array($p->status_permohonan, ['disetujui', 'selesai'], true) ? 'Disetujui' : 'Dalam Proses');
-                    $col = ($st === 'Disetujui') ? 'emerald' : (($st === 'Ditolak') ? 'rose' : 'blue');
                     $riwayatList[] = [
                         'id' => 'permohonan_'.md5($p->nomor_surat),
                         'waktu' => $pWaktu->translatedFormat('d M Y, H:i'),
                         'waktu_raw' => $pWaktu->toIso8601String(),
-                        'tahun' => (int) $pWaktu->format('Y'),
-                        'bulan' => (int) $pWaktu->format('m'),
                         'nama_pengadaan' => $p->judul_pengadaan,
                         'nomor_surat' => $p->nomor_surat,
                         'kode_unit' => $p->kode_unit,
@@ -71,7 +68,6 @@ final class AppendFallbackRiwayat
                         'aktivitas' => 'Pengajuan usulan unit (Status: '.ucwords(str_replace('_', ' ', (string) $p->status_permohonan)).')',
                         'jenis_aktivitas' => 'Pengajuan',
                         'status' => $st,
-                        'status_color' => $col,
                         'link' => route('permohonan.index', ['selected' => $p->nomor_surat]),
                     ];
                 }
@@ -90,8 +86,6 @@ final class AppendFallbackRiwayat
                         'id' => 'paket_pp_'.md5($pkt->nomor_paket),
                         'waktu' => $pWaktu->translatedFormat('d M Y, H:i'),
                         'waktu_raw' => $pWaktu->toIso8601String(),
-                        'tahun' => (int) $pWaktu->format('Y'),
-                        'bulan' => (int) $pWaktu->format('m'),
                         'nama_pengadaan' => $pkt->nama_paket,
                         'nomor_surat' => $pkt->nomor_paket,
                         'kode_unit' => $pkt->permohonan?->kode_unit ?? '',
@@ -99,7 +93,6 @@ final class AppendFallbackRiwayat
                         'aktivitas' => 'Penanganan paket oleh Pejabat Pengadaan ('.ucwords(str_replace('_', ' ', (string) $pkt->status_paket)).')',
                         'jenis_aktivitas' => 'Pengadaan Langsung (PP)',
                         'status' => in_array($pkt->status_paket, ['spk_terbit', 'selesai'], true) ? 'Disetujui' : 'Dalam Proses',
-                        'status_color' => in_array($pkt->status_paket, ['spk_terbit', 'selesai'], true) ? 'emerald' : 'blue',
                         'link' => route('paket.index', ['selected' => $pkt->nomor_paket]),
                     ];
                 }
@@ -118,8 +111,6 @@ final class AppendFallbackRiwayat
                         'id' => 'paket_ppk_'.md5($pkt->nomor_paket),
                         'waktu' => $pWaktu->translatedFormat('d M Y, H:i'),
                         'waktu_raw' => $pWaktu->toIso8601String(),
-                        'tahun' => (int) $pWaktu->format('Y'),
-                        'bulan' => (int) $pWaktu->format('m'),
                         'nama_pengadaan' => $pkt->nama_paket,
                         'nomor_surat' => $pkt->nomor_paket,
                         'kode_unit' => $pkt->permohonan?->kode_unit ?? '',
@@ -127,7 +118,6 @@ final class AppendFallbackRiwayat
                         'aktivitas' => 'Komitmen pengadaan PPK ('.ucwords(str_replace('_', ' ', (string) $pkt->status_paket)).')',
                         'jenis_aktivitas' => 'Kontrak',
                         'status' => in_array($pkt->status_paket, ['spk_terbit', 'selesai'], true) ? 'Disetujui' : 'Dalam Proses',
-                        'status_color' => in_array($pkt->status_paket, ['spk_terbit', 'selesai'], true) ? 'emerald' : 'blue',
                         'link' => route('paket.index', ['selected' => $pkt->nomor_paket]),
                     ];
                 }
@@ -146,8 +136,6 @@ final class AppendFallbackRiwayat
                         'id' => 'penerimaan_'.md5($suratKey),
                         'waktu' => $pWaktu->translatedFormat('d M Y, H:i'),
                         'waktu_raw' => $pWaktu->toIso8601String(),
-                        'tahun' => (int) $pWaktu->format('Y'),
-                        'bulan' => (int) $pWaktu->format('m'),
                         'nama_pengadaan' => $pb->paket?->nama_paket ?? 'Penerimaan Hasil Pengadaan',
                         'nomor_surat' => $suratKey,
                         'kode_unit' => $pb->paket?->permohonan?->kode_unit ?? 'LKP',
@@ -155,7 +143,6 @@ final class AppendFallbackRiwayat
                         'aktivitas' => 'Penerimaan & serah terima barang',
                         'jenis_aktivitas' => 'Penerimaan',
                         'status' => 'Disetujui',
-                        'status_color' => 'emerald',
                         'link' => route('penerimaan.index'),
                     ];
                 }
@@ -174,8 +161,6 @@ final class AppendFallbackRiwayat
                         'id' => 'bayar_'.md5($byr->nomor_pembayaran),
                         'waktu' => $pWaktu->translatedFormat('d M Y, H:i'),
                         'waktu_raw' => $pWaktu->toIso8601String(),
-                        'tahun' => (int) $pWaktu->format('Y'),
-                        'bulan' => (int) $pWaktu->format('m'),
                         'nama_pengadaan' => $byr->paket?->nama_paket ?? ('Tagihan '.($byr->paket?->vendor?->nama_vendor ?? 'Vendor')),
                         'nomor_surat' => $byr->nomor_pembayaran,
                         'kode_unit' => $byr->paket?->permohonan?->kode_unit ?? 'KEU',
@@ -183,7 +168,6 @@ final class AppendFallbackRiwayat
                         'aktivitas' => 'Verifikasi tagihan & pencairan dana',
                         'jenis_aktivitas' => 'Pembayaran',
                         'status' => $isDone ? 'Disetujui' : 'Dalam Proses',
-                        'status_color' => $isDone ? 'emerald' : 'blue',
                         'link' => route('pembayaran.index'),
                     ];
                 }

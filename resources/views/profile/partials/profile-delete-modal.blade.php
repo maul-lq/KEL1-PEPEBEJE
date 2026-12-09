@@ -22,7 +22,14 @@
             <svg class="size-7 text-[#ff0000] shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
             <h2 class="text-2xl font-semibold text-[#ff0000]">Hapus Akun</h2>
         </div>
-        <p class="text-[17px] text-[#e87474] mb-8">Tindakan ini tidak dapat dibatalkan.</p>
+        <p class="text-[17px] text-[#e87474] mb-6">Tindakan ini tidak dapat dibatalkan.</p>
+
+        @if(session('delete_modal_error') && session('error'))
+            <div class="mb-5 flex items-center gap-2.5 rounded-lg border border-rose-200 bg-rose-50 p-3.5 text-sm font-semibold text-rose-700">
+                <svg class="size-5 shrink-0 text-rose-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                <span>{{ session('error') }}</span>
+            </div>
+        @endif
 
         <form x-ref="deleteForm" action="{{ route('profile.destroy') }}" method="POST" class="space-y-6">
             @csrf
@@ -32,7 +39,7 @@
                 <label class="block text-lg font-medium text-black mb-2">
                     Konfirmasi Password <span class="text-[#ff0000]">*</span>
                 </label>
-                <div class="relative h-[60px] w-full rounded-[5px] border border-[#d1d1d1] bg-[#ffe5e5]">
+                <div class="relative h-[60px] w-full rounded-[5px] border {{ $errors->has('password_konfirmasi') ? 'border-rose-400' : 'border-[#d1d1d1]' }} bg-[#ffe5e5]">
                     <input :type="showPass ? 'text' : 'password'"
                            name="password_konfirmasi"
                            required
@@ -43,6 +50,9 @@
                         <svg x-show="showPass" x-cloak class="size-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858-5.908a8.962 8.962 0 013.98-.863c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m-4.692-4.692a3 3 0 00-4.243-4.243"/></svg>
                     </button>
                 </div>
+                @error('password_konfirmasi')
+                    <p class="text-xs font-semibold text-rose-600 mt-1.5">{{ $message }}</p>
+                @enderror
             </div>
 
             <div class="flex items-center justify-end gap-4 pt-4">

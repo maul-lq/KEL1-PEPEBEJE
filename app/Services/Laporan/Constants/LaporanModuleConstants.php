@@ -15,34 +15,16 @@ use App\Models\PaketPengadaan;
 use App\Models\PermohonanPengadaan;
 
 /**
- * Menyimpan konstanta urutan modul, payload kosong baku, serta opsi filter status laporan.
+ * Menyimpan payload kosong baku serta opsi filter status laporan.
  *
  * Tujuan: memusatkan definisi statis modul laporan agar builder masing-masing modul maupun
  * komponen UI menerima struktur kunci dan pilihan status yang seragam.
  *
  * Contoh pemanggilan:
- * `$order = LaporanModuleConstants::MODULE_ORDER;`
+ * `$options = LaporanModuleConstants::paketStatusOptions();`
  */
 final class LaporanModuleConstants
 {
-    /**
-     * Urutan kanonik 10 modul laporan independen berbasis kelompok izin RBAC.
-     *
-     * @var array<int, string>
-     */
-    public const MODULE_ORDER = [
-        'administrasi_rbac',
-        'rekapitulasi_dipa',
-        'permohonan_sendiri',
-        'verifikasi_usulan',
-        'anggaran_mak',
-        'pengadaan_ppbj',
-        'penugasan_pp',
-        'komitmen_ppk',
-        'penerimaan_bmn',
-        'pembayaran_sp2d',
-    ];
-
     /**
      * Menghasilkan payload kosong aman ketika pengguna belum memiliki modul laporan aktif.
      *

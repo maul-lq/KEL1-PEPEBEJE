@@ -39,31 +39,31 @@ class QueryPenerimaanBarangService
     public function indexViewData(): array
     {
         // hanya memuat paket yang belum memiliki catatan penerimaan agar tidak tercipta BAST ganda; paket tidak_sesuai dikelola di antrean tindak lanjut.
-        $kontrakList = KontrakSPK::with(['paket.vendor'])
+        $kontrakList = KontrakSPK::query()
             ->whereIn('status_spk', ['aktif', 'terbit'])
             ->whereDoesntHave('paket.penerimaanBarang')
             ->get();
 
         // memuat paket Belanja Langsung <= Rp 50 juta yang sudah memiliki kwitansi dan belum dicatat pemeriksaannya.
-        $belanjaLangsungList = PaketPengadaan::with(['vendor', 'permohonan'])
+        $belanjaLangsungList = PaketPengadaan::with(['vendor'])
             ->where('jalur_routing', PaketPengadaan::ROUTING_LANGSUNG)
             ->where('status_paket', PaketPengadaan::STATUS_BELANJA_LANGSUNG_SELESAI)
             ->whereDoesntHave('penerimaanBarang')
             ->get();
 
         // memuat paket yang ditahan pada status tidak_sesuai (termasuk data lama pending) agar dapat langsung diubah menjadi terima saat barang sudah sesuai.
-        $antreanTidakSesuai = PenerimaanBarang::with(['kontrak', 'paket.vendor', 'fotoDokumentasi', 'user'])
+        $antreanTidakSesuai = PenerimaanBarang::with(['paket.vendor'])
             ->whereIn('status_fisik', [PenerimaanBarang::STATUS_TIDAK_SESUAI, PenerimaanBarang::STATUS_PENDING])
             ->latest('waktu_selesai_inspeksi')
             ->get();
 
         // memuat hasil pemeriksaan fisik dari pemegang izin penerimaan.bast_create yang masih menunggu pengesahan penerimaan.bast_sign.
-        $antreanPengesahanBast = PenerimaanBarang::with(['kontrak', 'paket.vendor', 'fotoDokumentasi', 'user'])
+        $antreanPengesahanBast = PenerimaanBarang::with(['user'])
             ->where('status_fisik', PenerimaanBarang::STATUS_MENUNGGU_BAST)
             ->latest('waktu_selesai_inspeksi')
             ->get();
 
-        $bastList = PenerimaanBarang::with(['kontrak', 'paket.vendor', 'fotoDokumentasi', 'user'])
+        $bastList = PenerimaanBarang::with(['kontrak', 'paket', 'fotoDokumentasi', 'user'])
             ->latest()
             ->paginate(15);
 

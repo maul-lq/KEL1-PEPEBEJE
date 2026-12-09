@@ -36,7 +36,7 @@
                         <div>
                             <div class="flex flex-wrap items-center gap-2">
                                 <span class="font-mono text-sm font-bold text-[#0969da]">{{ $p->nomor_surat }}</span>
-                                <x-status-badge :status="$p->status_permohonan ?? $p->status" size="sm" />
+                                <x-status-badge :status="$p->status_permohonan" size="sm" />
                                 @if($p->isSplit())
                                     <span class="rounded-full bg-indigo-50 text-indigo-800 border border-indigo-200 px-2 py-0.5 text-[10px] font-bold">
                                         Berkas Pecahan dari {{ $p->nomor_surat_induk_split }}
@@ -81,7 +81,7 @@
                         <div class="text-right">
                             <span class="text-[11px] text-slate-400 block">Estimasi Anggaran Usulan</span>
                             <span class="text-base font-extrabold text-[#0969da] font-mono">
-                                Rp {{ number_format($p->anggaran_diajukan ?? $p->estimasi_total_pagu, 0, ',', '.') }}
+                                Rp {{ number_format($p->estimasi_total_pagu ?? 0, 0, ',', '.') }}
                             </span>
                         </div>
                     </div>
@@ -150,7 +150,7 @@
 
                     <!-- Perihal -->
                     <div>
-                        <h3 class="text-sm font-bold text-[#213153]">{{ $p->perihal ?? $p->judul_pengadaan }}</h3>
+                        <h3 class="text-sm font-bold text-[#213153]">{{ $p->judul_pengadaan }}</h3>
                         <p class="text-xs text-slate-600 mt-1">{{ $p->tujuan_pengadaan_ringkas ?? 'Pengadaan barang/jasa institusi PNJ' }}</p>
                     </div>
 
@@ -161,7 +161,7 @@
                           enctype="multipart/form-data"
                           x-data="verifikasiMakForm"
                           data-selected-mak="{{ $p->kode_mak ?? '' }}"
-                          data-nominal="{{ (float) ($p->anggaran_diajukan ?? $p->estimasi_total_pagu ?? 0) }}"
+                          data-nominal="{{ (float) ($p->estimasi_total_pagu ?? 0) }}"
                           data-keputusan="setuju"
                           class="rounded-xl bg-white p-4 md:p-5 border border-slate-200/80 space-y-4">
                         @csrf
@@ -364,8 +364,8 @@
                             <td class="px-4 py-3 whitespace-nowrap text-slate-700">
                                 {{ $sm->unit->nama_unit ?? $sm->kode_unit }}
                             </td>
-                            <td class="px-4 py-3 max-w-xs truncate text-slate-800 font-medium" title="{{ $sm->judul_pengadaan ?? $sm->perihal }}">
-                                {{ $sm->judul_pengadaan ?? $sm->perihal }}
+                            <td class="px-4 py-3 max-w-xs truncate text-slate-800 font-medium" title="{{ $sm->judul_pengadaan }}">
+                                {{ $sm->judul_pengadaan }}
                             </td>
                             <td class="px-4 py-3 whitespace-nowrap">
                                 <span class="font-mono font-bold text-indigo-700">[{{ $sm->kode_mak }}]</span>
@@ -375,10 +375,10 @@
                                 {{ $sm->ppkAwal?->nama ?? '-' }}
                             </td>
                             <td class="px-4 py-3 text-right font-mono font-bold text-emerald-700 whitespace-nowrap">
-                                Rp {{ number_format($sm->anggaran_diajukan ?? $sm->estimasi_total_pagu ?? 0, 0, ',', '.') }}
+                                Rp {{ number_format($sm->estimasi_total_pagu ?? 0, 0, ',', '.') }}
                             </td>
                             <td class="px-4 py-3 text-center whitespace-nowrap">
-                                <x-status-badge :status="$sm->status_permohonan ?? $sm->status" size="sm" />
+                                <x-status-badge :status="$sm->status_permohonan" size="sm" />
                             </td>
                         </tr>
                     @endforeach

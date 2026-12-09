@@ -48,7 +48,7 @@ final class BuildPengadaanPpbjReport
         $status = $filters['status'];
         $search = $filters['q'];
 
-        $pakets = PaketPengadaan::with(['vendor', 'kontrakSpk', 'permohonan.unit'])
+        $pakets = PaketPengadaan::with(['vendor', 'kontrakSpk', 'permohonan'])
             ->when($tahun, fn (Builder $q) => $q->whereYear('created_at', $tahun))
             ->when($bulan, fn (Builder $q) => $q->whereMonth('created_at', $bulan))
             ->when($kodeUnit !== '', fn (Builder $q) => $q->whereHas('permohonan', fn (Builder $pq) => $pq->where('kode_unit', $kodeUnit)))
@@ -123,12 +123,12 @@ final class BuildPengadaanPpbjReport
                 'has_role_filter' => false,
             ],
             'cards' => [
-                ['label' => 'Total Paket Terdaftar', 'val' => $totalPaket.' Paket', 'icon' => 'briefcase', 'sub' => 'Pengadaan sesuai filter'],
-                ['label' => 'Belanja Langsung (<=50Jt)', 'val' => $langsungCount.' Paket', 'icon' => 'bolt', 'sub' => 'Kwitansi tanpa kontrak'],
-                ['label' => 'Pejabat Pengadaan (50-200Jt)', 'val' => $ppCount.' Paket', 'icon' => 'user-check', 'sub' => 'Penugasan Pejabat Pengadaan'],
-                ['label' => 'Jalur Pokja / PPK (>200Jt)', 'val' => $ppkCount.' Paket', 'icon' => 'shield-check', 'sub' => 'Tender & kontrak PPK'],
-                ['label' => 'Total Nilai Kontrak', 'val' => 'Rp '.number_format($totalKontrak, 0, ',', '.'), 'icon' => 'document-check', 'sub' => 'Kontrak aktif'],
-                ['label' => 'Usulan Siap Dibuat Paket', 'val' => $siapPaketCount.' Berkas', 'icon' => 'clock', 'sub' => 'Telah disetujui Wadir 2'],
+                ['label' => 'Total Paket Terdaftar', 'val' => $totalPaket.' Paket', 'sub' => 'Pengadaan sesuai filter'],
+                ['label' => 'Belanja Langsung (<=50Jt)', 'val' => $langsungCount.' Paket', 'sub' => 'Kwitansi tanpa kontrak'],
+                ['label' => 'Pejabat Pengadaan (50-200Jt)', 'val' => $ppCount.' Paket', 'sub' => 'Penugasan Pejabat Pengadaan'],
+                ['label' => 'Jalur Pokja / PPK (>200Jt)', 'val' => $ppkCount.' Paket', 'sub' => 'Tender & kontrak PPK'],
+                ['label' => 'Total Nilai Kontrak', 'val' => 'Rp '.number_format($totalKontrak, 0, ',', '.'), 'sub' => 'Kontrak aktif'],
+                ['label' => 'Usulan Siap Dibuat Paket', 'val' => $siapPaketCount.' Berkas', 'sub' => 'Telah disetujui Wadir 2'],
             ],
             'columns' => ['No.', 'Nomor Paket', 'Nama Paket Pengadaan', 'Jalur Pengadaan', 'Perkiraan Harga', 'Status Paket'],
             'rows' => $rows,

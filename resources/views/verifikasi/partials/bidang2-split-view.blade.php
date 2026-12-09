@@ -122,7 +122,7 @@
                     <div class="space-y-3">
                         <div class="flex items-center justify-between">
                             <h4 class="font-bold text-sm text-[#213153]">Surat dan Dokumen</h4>
-                            <span class="rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-bold text-[#0969da]">1 Dokumen</span>
+                            <span class="rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-bold text-[#0969da]" x-text="(selectedItem.dokumenList && selectedItem.dokumenList.length > 0 ? selectedItem.dokumenList.length : 1) + ' Dokumen'"></span>
                         </div>
 
                         <div class="flex items-center gap-3 p-3 rounded-xl border border-slate-200 bg-white shadow-xs">

@@ -51,7 +51,6 @@
                  x-data="headerNotificationBar"
                  data-unread-count="{{ $unreadHeaderCount }}"
                  data-initial-items='@json($headerNotifPayloads)'
-                 @notification-updated.window="fetchTerbaru()"
                  @click.outside="closeMenus()"
                  @keydown.escape.window="closeMenus()">
 

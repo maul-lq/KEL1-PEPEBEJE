@@ -38,7 +38,7 @@
                                     </span>
                                 </div>
                                 <p class="text-slate-700 italic mt-1 bg-white p-2 rounded border border-purple-100">
-                                    "{{ $vpWadir?->catatan_alasan ?: ($vpWadir?->catatan ?: 'Tidak ada catatan khusus dari Wadir II.') }}"
+                                    "{{ $vpWadir?->catatan_alasan ?: 'Tidak ada catatan khusus dari Wadir II.' }}"
                                 </p>
                             </div>
 
@@ -50,7 +50,7 @@
                                     </span>
                                 </div>
                                 <p class="text-slate-700 italic mt-1 bg-white p-2 rounded border border-blue-100">
-                                    "{{ $vpPpk?->catatan_alasan ?: ($vpPpk?->catatan ?: 'Tidak ada catatan khusus dari PPK.') }}"
+                                    "{{ $vpPpk?->catatan_alasan ?: 'Tidak ada catatan khusus dari PPK.' }}"
                                 </p>
                             </div>
                         </div>
@@ -94,7 +94,7 @@
                                     </span>
                                 </div>
                                 <p class="text-slate-700 italic mt-1 bg-white p-2 rounded border border-purple-100">
-                                    "{{ $vpWadir?->catatan_alasan ?: ($vpWadir?->catatan ?: 'Tidak ada catatan khusus dari Wadir II.') }}"
+                                    "{{ $vpWadir?->catatan_alasan ?: 'Tidak ada catatan khusus dari Wadir II.' }}"
                                 </p>
                             </div>
 
@@ -107,7 +107,7 @@
                                     </span>
                                 </div>
                                 <p class="text-slate-700 italic mt-1 bg-white p-2 rounded border border-blue-100">
-                                    "{{ $vpPpk?->catatan_alasan ?: ($vpPpk?->catatan ?: 'Tidak ada catatan khusus dari PPK.') }}"
+                                    "{{ $vpPpk?->catatan_alasan ?: 'Tidak ada catatan khusus dari PPK.' }}"
                                 </p>
                             </div>
                         </div>

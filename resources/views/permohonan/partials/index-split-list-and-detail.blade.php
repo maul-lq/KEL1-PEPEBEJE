@@ -16,7 +16,7 @@
                     <div class="flex items-center gap-2.5">
                         <h2 class="font-bold text-base text-[#213153]">Daftar Pengajuan</h2>
                         <span class="rounded-full bg-blue-100 px-2.5 py-0.5 text-xs font-bold text-[#0969da]">
-                            {{ isset($permohonanList) ? ($permohonanList->total() ?? $permohonanList->count()) : count($trackingItems ?? []) }} pengajuan
+                            {{ isset($permohonanList) ? ($permohonanList->total() ?? $permohonanList->count()) : 0 }} pengajuan
                         </span>
                     </div>
                 </div>
@@ -49,7 +49,7 @@
                                 ?? [ucwords(str_replace('_', ' ', $displayStatusRaw)), 'bg-blue-100 text-[#0969da]'];
 
                             $normalizedItem = [
-                                'id' => $item->id,
+                                'id' => $item->nomor_surat,
                                 'nomor' => $item->nomor_surat,
                                 'nomor_surat' => $item->nomor_surat,
                                 'judul' => $item->perihal ?? $item->judul_pengadaan,
@@ -63,7 +63,7 @@
                                 'can_decide_wadir2' => $item->canDecideByWadir2(),
                                 'can_decide_ppk_awal' => $item->canDecideByPpkAwal(Auth::id()),
                                 'can_register_paket' => in_array(strtolower((string) ($item->status_permohonan ?? '')), ['disetujui', 'diproses_ppbj'], true) && $item->paketPengadaan->isEmpty(),
-                                'pemohon' => $item->unit->nama_unit ?? $item->kode_unit ?? ($item->user->name ?? 'Unit Pengusul'),
+                                'pemohon' => $item->unit->nama_unit ?? $item->kode_unit ?? ($item->user?->nama ?? 'Unit Pengusul'),
                                 'unit' => $item->unit ?? ['nama_unit' => $item->kode_unit ?? 'Utama'],
                                 'kode_unit' => $item->kode_unit ?? '',
                                 'tanggal' => $item->tanggal_pengajuan ? date('d M Y', strtotime($item->tanggal_pengajuan)) : date('d M Y'),
@@ -82,7 +82,7 @@
                                 'dokumenList' => $item->dokumen_lampiran_list,
                                 'fotoDokumentasiBarang' => $item->foto_dokumentasi_barang_list,
                                 'buktiPembayaran' => $item->bukti_pembayaran_list,
-                                'id_user' => $item->id_user ?? $item->user_id ?? null,
+                                'id_user' => $item->id_user ?? null,
                                 'id_user_ppk_awal' => $item->id_user_ppk_awal ?? null,
                                 'revisi_ke' => $item->revisi_ke ?? 0,
                             ];

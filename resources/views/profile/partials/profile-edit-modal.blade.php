@@ -20,35 +20,35 @@
         <div class="mt-4 space-y-4 text-left">
             <div>
                 <label class="block text-sm font-medium text-gray-700">Nama Lengkap</label>
-                <input type="text" name="nama" value="{{ old('nama', $user->nama) }}" required class="mt-1 w-full rounded-md border border-gray-300 p-2 text-sm outline-none focus:ring-2 focus:ring-[#0088E8]" />
+                <input type="text" name="nama" value="{{ old('nama', $user->nama) }}" required maxlength="150" class="mt-1 w-full rounded-md border border-gray-300 p-2 text-sm outline-none focus:ring-2 focus:ring-[#0088E8]" />
                 @error('nama')
                     <p class="mt-1 text-xs font-semibold text-rose-600">{{ $message }}</p>
                 @enderror
             </div>
             <div>
                 <label class="block text-sm font-medium text-gray-700">Email</label>
-                <input type="email" name="email" value="{{ old('email', $user->email) }}" required class="mt-1 w-full rounded-md border border-gray-300 p-2 text-sm outline-none focus:ring-2 focus:ring-[#0088E8]" />
+                <input type="email" name="email" value="{{ old('email', $user->email) }}" required maxlength="100" class="mt-1 w-full rounded-md border border-gray-300 p-2 text-sm outline-none focus:ring-2 focus:ring-[#0088E8]" />
                 @error('email')
                     <p class="mt-1 text-xs font-semibold text-rose-600">{{ $message }}</p>
                 @enderror
             </div>
             <div>
                 <label class="block text-sm font-medium text-gray-700">NIP</label>
-                <input type="text" name="nip" value="{{ old('nip', $user->nip) }}" class="mt-1 w-full rounded-md border border-gray-300 p-2 text-sm outline-none focus:ring-2 focus:ring-[#0088E8]" />
+                <input type="text" name="nip" value="{{ old('nip', $user->nip) }}" required maxlength="30" class="mt-1 w-full rounded-md border border-gray-300 p-2 text-sm outline-none focus:ring-2 focus:ring-[#0088E8]" />
                 @error('nip')
                     <p class="mt-1 text-xs font-semibold text-rose-600">{{ $message }}</p>
                 @enderror
             </div>
             <div>
                 <label class="block text-sm font-medium text-gray-700">Nomor HP / WhatsApp</label>
-                <input type="text" name="no_hp" value="{{ old('no_hp', $user->no_hp) }}" class="mt-1 w-full rounded-md border border-gray-300 p-2 text-sm outline-none focus:ring-2 focus:ring-[#0088E8]" />
+                <input type="text" name="no_hp" value="{{ old('no_hp', $user->no_hp) }}" required maxlength="20" class="mt-1 w-full rounded-md border border-gray-300 p-2 text-sm outline-none focus:ring-2 focus:ring-[#0088E8]" />
                 @error('no_hp')
                     <p class="mt-1 text-xs font-semibold text-rose-600">{{ $message }}</p>
                 @enderror
             </div>
             <div>
                 <label class="block text-sm font-medium text-gray-700">Jabatan</label>
-                <input type="text" name="jabatan" value="{{ old('jabatan', $user->jabatan) }}" class="mt-1 w-full rounded-md border border-gray-300 p-2 text-sm outline-none focus:ring-2 focus:ring-[#0088E8]" />
+                <input type="text" name="jabatan" value="{{ old('jabatan', $user->jabatan) }}" required maxlength="100" class="mt-1 w-full rounded-md border border-gray-300 p-2 text-sm outline-none focus:ring-2 focus:ring-[#0088E8]" />
                 @error('jabatan')
                     <p class="mt-1 text-xs font-semibold text-rose-600">{{ $message }}</p>
                 @enderror

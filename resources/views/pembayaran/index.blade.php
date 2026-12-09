@@ -17,8 +17,8 @@
 
   Tujuan: merangkai panel tahapan pembayaran sesuai hak akses RBAC aktor yang login agar
           alur pengajuan tagihan, reviu memo Wadir II/PPK, SPP, dan transfer SP2D terstruktur.
-  Parameter (Data dari PembayaranController::index):
-    - `$pembayaranList`, `$memoMenungguReview`, `$siapCairKeuangan`, `$transaksiList`, `$bastSiapBayar`.
+  Parameter (Data dari PembayaranController::pembayaranIndex):
+    - `$totalTagihan`, `$memoMenungguReview`, `$siapCairKeuangan`, `$transaksiList`, `$bastSiapBayar`.
   Nilai kembali: Halaman HTML lengkap pengelolaan tagihan termin hingga bukti pencairan dana.
   Contoh pemanggilan: `return view('pembayaran.index', compact(...));`
 --}}
@@ -53,7 +53,7 @@
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         <x-stat-card
             title="Total Tagihan Diajukan"
-            :value="$pembayaranList->total()"
+            :value="$totalTagihan"
             icon="document"
             color="navy"
             subtitle="Pengajuan berkas pembayaran"

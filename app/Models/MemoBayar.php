@@ -41,10 +41,6 @@ class MemoBayar extends Model
 
     public const ROLE_WADIR_2 = 'wadir_2';
 
-    public const ROLE_KEUANGAN = 'keuangan';
-
-    public const STATUS_DRAFT = 'draft';
-
     public const STATUS_MENUNGGU = 'menunggu';
 
     public const STATUS_DIAJUKAN = 'diajukan';

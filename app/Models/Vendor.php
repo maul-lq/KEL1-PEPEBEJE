@@ -12,7 +12,6 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * Model Rekanan Penyedia (Vendor)
@@ -67,30 +66,4 @@ class Vendor extends Model
         'nama_vendor',
         'file_dokumen_legalitas',
     ];
-
-    /**
-     * menyediakan accessor alias `id_vendor` yang mengembalikan primary key `id` demi kompatibilitas pemanggilan lama.
-     *
-     * @return int|string|null mengembalikan ID vendor atau null jika belum tersimpan.
-     *
-     * Contoh pemanggilan:
-     * `$id = $vendor->id_vendor;`
-     */
-    public function getIdVendorAttribute(): int|string|null
-    {
-        return $this->id;
-    }
-
-    /**
-     * menghubungkan rekanan penyedia ke seluruh paket pengadaan yang ditanganinya.
-     *
-     * @return HasMany mengembalikan relasi HasMany ke model PaketPengadaan.
-     *
-     * Contoh pemanggilan:
-     * `$paketVendor = $vendor->paketPengadaan;`
-     */
-    public function paketPengadaan(): HasMany
-    {
-        return $this->hasMany(PaketPengadaan::class, 'id_vendor', 'id');
-    }
 }

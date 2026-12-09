@@ -5,22 +5,21 @@
   Lisensi   : GNU General Public License v3.0 (GPL-3.0)
   Ringkasan : Partial Blade untuk blok notifikasi real-time global (banner izin notifikasi
               browser dan tumpukan toast mengambang dari `desktopNotificationManager`) serta
-              alert pesan flash sesi (`success`, `error`, `status`, `info`).
+              alert pesan flash sesi (`success`, `error`, `status`).
 --}}
 {{--
   Partial Manajer Toast Notifikasi & Flash Alert (`layouts.partials.notifications-and-alerts`).
 
   Tujuan: memisahkan widget toast in-app dan pesan flash sesi global dari struktur HTML dasar
           agar area `<main>` di `layouts/app.blade.php` terbaca bersih.
-  Parameter: Membaca `Auth::id()` dan session flash keys (`success`, `error`, `status`, `info`).
+  Parameter: Membaca `Auth::id()` dan session flash keys (`success`, `error`, `status`).
   Nilai kembali: Markup HTML blok `desktopNotificationManager` beserta pesan flash sesi.
   Contoh pemanggilan: `@include('layouts.partials.notifications-and-alerts')`
 --}}
             {{-- Manajer Notifikasi Real-Time In-App & Browser --}}
             @auth
             <div x-data="desktopNotificationManager"
-                 data-user-id="{{ Auth::id() }}"
-                 @simpbj-request-browser-permission.window="requestPermission()">
+                 data-user-id="{{ Auth::id() }}">
 
                 <div x-show="showBanner"
                      x-cloak
@@ -106,11 +105,11 @@
                 </div>
             @endif
 
-            @if(session('status') || session('info'))
+            @if(session('status'))
                 <div data-flash-alert class="mb-6 flex items-center justify-between gap-3 p-4 rounded-xl bg-blue-50 border border-blue-200 text-blue-800 text-sm font-medium shadow-sm">
                     <div class="flex items-center gap-3 min-w-0">
                         <svg class="size-5 text-blue-600 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-                        <span>{{ session('status') ?? session('info') }}</span>
+                        <span>{{ session('status') }}</span>
                     </div>
                     <button type="button" onclick="this.closest('[data-flash-alert]')?.remove()" class="text-blue-600 hover:text-blue-900 p-1 rounded cursor-pointer" title="Tutup">✕</button>
                 </div>

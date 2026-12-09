@@ -65,19 +65,6 @@ class PenerimaanBarangController extends Controller
     }
 
     /**
-     * Menyediakan metode alias `index` yang meneruskan langsung ke `penerimaanIndex`.
-     *
-     * @return View Tampilan Blade `penerimaan.index`.
-     *
-     * Contoh pemanggilan:
-     * `$controller->index();`
-     */
-    public function index(): View
-    {
-        return $this->penerimaanIndex();
-    }
-
-    /**
      * Memproses penyimpanan pemeriksaan fisik barang oleh pemegang izin `penerimaan.bast_create` (sekaligus BAST bila memegang `penerimaan.bast_sign`).
      *
      * @param  Request  $request  Payload pemeriksaan fisik, foto dokumentasi, dan jenis belanja.
@@ -94,20 +81,6 @@ class PenerimaanBarangController extends Controller
         }
 
         return $this->processService->storeInspeksiOrBast($request, $user);
-    }
-
-    /**
-     * Menyediakan metode alias `store` yang meneruskan langsung ke `storePenerimaan`.
-     *
-     * @param  Request  $request  Objek request penyimpanan pemeriksaan.
-     * @return RedirectResponse Hasil redirect dari `storePenerimaan`.
-     *
-     * Contoh pemanggilan:
-     * `$controller->store($request);`
-     */
-    public function store(Request $request): RedirectResponse
-    {
-        return $this->storePenerimaan($request);
     }
 
     /**

@@ -84,9 +84,9 @@ final class RevisePermohonanUsulan
         $uploadedLampiran = NormalizePermohonanMediaLists::storeUploadedLampiran($request);
         $hasNewLampiran = count($uploadedLampiran) > 0;
 
-        $fileKakPath = $request->hasFile('file_kak')
-            ? $request->file('file_kak')->store('kak', 'public')
-            : ($hasNewLampiran ? null : $induk->file_kak);
+        $fileKakPath = $hasNewLampiran
+            ? null
+            : $induk->file_kak;
 
         $finalDokumenLampiran = $hasNewLampiran
             ? $uploadedLampiran

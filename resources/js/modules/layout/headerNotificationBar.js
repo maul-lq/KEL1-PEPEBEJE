@@ -6,16 +6,14 @@
  * Ringkasan : Modul komponen Alpine `headerNotificationBar` untuk mengatur lonceng notifikasi pop-over, tab belum dibaca, dan menu profil di top bar.
  */
 
-import { redirectToLoginOnSessionEnd } from './appShell.js';
-
 /**
  * Mengelola menu dropdown lonceng notifikasi, tab belum dibaca, dan dropdown profil header.
  *
  * Tujuan: memastikan menu notifikasi dan menu profil saling menutup satu sama lain serta
  * tersinkron secara real-time setiap ada pembaruan dari event `simpbj-notifications-synced`.
  * Parameter: Tidak menerima argumen (data awal dibaca dari atribut `data-unread-count` & `data-initial-items`).
- * Nilai kembali: Objek state, getter, dan handler AJAX notifikasi header untuk Alpine.js.
- * Contoh pemanggilan: `<div x-data="headerNotificationBar()">`
+ * Nilai kembali: Objek state, getter, dan handler menu notifikasi header untuk Alpine.js.
+ * Contoh pemanggilan: `<div x-data="headerNotificationBar">`
  */
 export function headerNotificationBar() {
     return {
@@ -95,30 +93,6 @@ export function headerNotificationBar() {
         closeMenus() {
             this.openNotif = false;
             this.openProfile = false;
-        },
-
-        /**
-         * Mengambil daftar notifikasi terbaru secara asinkron dari server menggunakan kredensial sesi.
-         */
-        async fetchTerbaru() {
-            try {
-                const res = await fetch('/api/notifikasi-terbaru', {
-                    credentials: 'same-origin',
-                    headers: { Accept: 'application/json' },
-                });
-                if (res.status === 401) {
-                    const expiredPayload = await res.json().catch(() => null);
-                    redirectToLoginOnSessionEnd(expiredPayload?.redirect);
-                    return;
-                }
-                if (!res.ok) {
-                    return;
-                }
-                const data = await res.json();
-                this.applyPayload(data);
-            } catch (err) {
-                // mengabaikan error jaringan sesaat pada polling latar belakang agar tidak mengganggu pengalaman pengguna.
-            }
         },
     };
 }

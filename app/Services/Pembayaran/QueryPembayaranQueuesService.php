@@ -34,7 +34,7 @@ class QueryPembayaranQueuesService
      * Mengumpulkan seluruh antrean pengajuan, memo bayar paralel, SPP siap terbit, antrean SP2D, dan riwayat lunas.
      *
      * @param  User|null  $user  Pengguna aktif yang menentukan antrean memo Wadir II dan/atau PPK miliknya.
-     * @return array<string, mixed> Array `bastSiapBayar`, `pembayaranList`, `memoMenungguReview`, `siapTerbitkanSpp`, `siapCairKeuangan`, `transaksiList`, `pembayaranDitolakList`, dan `user`.
+     * @return array<string, mixed> Array `bastSiapBayar`, `totalTagihan`, `memoMenungguReview`, `siapTerbitkanSpp`, `siapCairKeuangan`, `transaksiList`, dan `pembayaranDitolakList`.
      *
      * Contoh pemanggilan:
      * `$data = $queryService->indexViewData(Auth::user());`
@@ -42,16 +42,14 @@ class QueryPembayaranQueuesService
     public function indexViewData(?User $user): array
     {
         // 1. paket dengan BAST selesai yang siap diajukan berkas pembayaran oleh PPBJ.
-        $bastSiapBayar = PenerimaanBarang::with(['paket.kontrakSpk.vendor', 'paket.kontrak.vendor', 'paket.vendor', 'paket.permohonan.unit', 'fotoDokumentasi'])
+        $bastSiapBayar = PenerimaanBarang::with(['paket.kontrakSpk.vendor', 'paket.vendor', 'fotoDokumentasi'])
             ->where('status_fisik', 'terima')
             ->whereDoesntHave('paket.pembayaran')
             ->latest('tanggal_penerimaan')
             ->get();
 
-        // 2. daftar pengajuan pembayaran SPP lengkap.
-        $pembayaranList = Pembayaran::with(['paket.kontrakSpk', 'paket.kontrak.vendor', 'paket.vendor', 'pengaju', 'memoBayar.user', 'transaksiPencairan'])
-            ->latest('tanggal_pengajuan')
-            ->paginate(15);
+        // 2. jumlah seluruh pengajuan pembayaran untuk kartu KPI tanpa memuat relasi berat yang tidak dirender.
+        $totalTagihan = Pembayaran::count();
 
         // 3. disposisi memo menunggu persetujuan paralel Wadir II & PPK.
         $memoMenungguReview = collect();
@@ -64,7 +62,6 @@ class QueryPembayaranQueuesService
                     'pembayaran.paket.kontrakSpk',
                     'pembayaran.paket.penerimaanBarang',
                     'pembayaran.paket.vendor',
-                    'pembayaran.memoBayar',
                 ])
                     ->where('status_memo', 'menunggu')
                     ->where(function ($query) use ($canWadir, $canPpk, $user) {
@@ -87,7 +84,7 @@ class QueryPembayaranQueuesService
         }
 
         // 4. pembayaran yang seluruh memo-nya sudah disetujui dan siap diterbitkan SPP oleh PPBJ.
-        $siapTerbitkanSpp = Pembayaran::with(['paket.kontrakSpk', 'paket.kontrak.vendor', 'memoBayar'])
+        $siapTerbitkanSpp = Pembayaran::with(['paket.kontrakSpk.vendor', 'paket.vendor', 'paket.penerimaanBarang', 'memoBayar'])
             ->where('status_pembayaran', 'reviu_memo')
             ->get()
             ->filter(function ($p) {
@@ -97,33 +94,30 @@ class QueryPembayaranQueuesService
         // 5. pembayaran dengan SPP terbit yang siap dicairkan oleh Keuangan.
         $siapCairKeuangan = Pembayaran::with([
             'paket.kontrakSpk.vendor',
-            'paket.kontrak.vendor',
             'paket.vendor',
-            'paket.penerimaanBarang.fotoDokumentasi',
-            'memoBayar.user',
-            'pengaju.unit',
+            'paket.penerimaanBarang',
+            'memoBayar',
         ])
             ->where('status_pembayaran', 'perintah_bayar')
             ->get();
 
         // 6. daftar transaksi SP2D yang telah dicairkan oleh Keuangan.
-        $transaksiList = TransaksiPencairan::with(['pembayaran.paket', 'user'])->latest('tanggal_transfer')->paginate(15);
+        $transaksiList = TransaksiPencairan::with(['pembayaran'])->latest('tanggal_transfer')->paginate(15);
 
         // 7. berkas pembayaran yang ditolak untuk diperbaiki oleh PPBJ.
-        $pembayaranDitolakList = Pembayaran::with(['paket.kontrakSpk', 'paket.kontrak.vendor', 'paket.vendor', 'memoBayar.user'])
+        $pembayaranDitolakList = Pembayaran::with(['paket.vendor', 'memoBayar'])
             ->where('status_pembayaran', 'ditolak')
             ->latest('updated_at')
             ->get();
 
         return compact(
             'bastSiapBayar',
-            'pembayaranList',
+            'totalTagihan',
             'memoMenungguReview',
             'siapTerbitkanSpp',
             'siapCairKeuangan',
             'transaksiList',
-            'pembayaranDitolakList',
-            'user'
+            'pembayaranDitolakList'
         );
     }
 }

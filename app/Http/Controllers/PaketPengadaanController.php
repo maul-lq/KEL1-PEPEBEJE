@@ -13,7 +13,6 @@ namespace App\Http\Controllers;
 use App\Services\Paket\ManagePaketWorkflowActionsService;
 use App\Services\Paket\QueryPaketPengadaanService;
 use App\Services\Paket\StoreAndUpdatePaketService;
-use App\Services\PengadaanNotificationService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -22,21 +21,19 @@ use Illuminate\View\View;
 /**
  * Controller Manajemen Paket Pengadaan (PaketPengadaanController)
  *
- * Menyediakan lapisan gerbang otorisasi RBAC dan delegasi rute `/paket-pengadaan/*` ke layanan domain Paket
- * sambil mempertahankan seluruh metode alias resource (`index`, `create`, `store`, `show`, `edit`, `update`).
+ * Menyediakan lapisan gerbang otorisasi RBAC dan delegasi rute `/paket-pengadaan/*` ke layanan domain Paket.
  *
- * Parameter konstruktor: Layanan notifikasi dan tiga layanan domain Paket Pengadaan.
+ * Parameter konstruktor: Tiga layanan domain Paket Pengadaan.
  * Nilai kembali         : View halaman paket atau RedirectResponse hasil pemrosesan aksi paket.
  *
  * Contoh pemanggilan:
- * `Route::post('/paket-pengadaan', [PaketPengadaanController::class, 'storePaket'])->middleware('role:ppbj');`
+ * `Route::post('/paket-pengadaan', [PaketPengadaanController::class, 'storePaket'])->middleware('role:paket.create');`
  */
 class PaketPengadaanController extends Controller
 {
     /**
-     * Menyuntikkan layanan notifikasi pengadaan dan tiga layanan domain paket melalui DI Laravel.
+     * Menyuntikkan tiga layanan domain paket melalui DI Laravel.
      *
-     * @param  PengadaanNotificationService  $notificationService  Layanan pengirim notifikasi PBJ.
      * @param  QueryPaketPengadaanService  $queryService  Penyusun query dan view data paket pengadaan.
      * @param  StoreAndUpdatePaketService  $storeUpdateService  Pelaksana registrasi dan perbaikan paket beserta sinkronisasi MAK.
      * @param  ManagePaketWorkflowActionsService  $actionsService  Pelaksana split jenis, belanja langsung, dan alih PPK.
@@ -46,7 +43,6 @@ class PaketPengadaanController extends Controller
      * `$controller = app(PaketPengadaanController::class);`
      */
     public function __construct(
-        public PengadaanNotificationService $notificationService,
         public QueryPaketPengadaanService $queryService,
         public StoreAndUpdatePaketService $storeUpdateService,
         public ManagePaketWorkflowActionsService $actionsService
@@ -82,20 +78,6 @@ class PaketPengadaanController extends Controller
     }
 
     /**
-     * Menyediakan metode alias `index` yang meneruskan langsung ke `paketIndex`.
-     *
-     * @param  Request  $request  Objek request beserta query filter.
-     * @return View Tampilan Blade `paket.index`.
-     *
-     * Contoh pemanggilan:
-     * `$controller->index($request);`
-     */
-    public function index(Request $request): View
-    {
-        return $this->paketIndex($request);
-    }
-
-    /**
      * Memecah satu surat permohonan disetujui menjadi surat anak baru berdasarkan jenis pengadaan.
      *
      * @param  Request  $request  Payload surat induk, nomor surat baru unik, judul, jenis split, pagu pecahan, dan alasan.
@@ -115,7 +97,7 @@ class PaketPengadaanController extends Controller
     }
 
     /**
-     * Menyiapkan halaman pembuatan paket baru beserta daftar permohonan ACC penuh, PPK, PP, dan vendor.
+     * Menyiapkan halaman pembuatan paket baru beserta daftar permohonan ACC penuh, PPK, dan PP.
      *
      * @return View Mengembalikan tampilan Blade `paket.create`.
      *
@@ -129,19 +111,6 @@ class PaketPengadaanController extends Controller
         }
 
         return view('paket.create', $this->queryService->createViewData());
-    }
-
-    /**
-     * Menyediakan metode alias `create` yang meneruskan langsung ke `paketCreate`.
-     *
-     * @return View Tampilan Blade `paket.create`.
-     *
-     * Contoh pemanggilan:
-     * `$controller->create();`
-     */
-    public function create(): View
-    {
-        return $this->paketCreate();
     }
 
     /**
@@ -164,20 +133,6 @@ class PaketPengadaanController extends Controller
     }
 
     /**
-     * Menyediakan metode alias `store` yang meneruskan langsung ke `storePaket`.
-     *
-     * @param  Request  $request  Payload pendaftaran paket baru.
-     * @return RedirectResponse Hasil redirect dari `storePaket`.
-     *
-     * Contoh pemanggilan:
-     * `$controller->store($request);`
-     */
-    public function store(Request $request): RedirectResponse
-    {
-        return $this->storePaket($request);
-    }
-
-    /**
      * Mencatat pelaksanaan Belanja Langsung (<= Rp50 juta) dengan kwitansi dan rekanan inline tanpa Kontrak/SPK.
      *
      * @param  Request  $request  Payload kwitansi belanja langsung, legalitas vendor opsional, harga akhir, dan jadwal pengiriman.
@@ -194,20 +149,6 @@ class PaketPengadaanController extends Controller
         }
 
         return $this->actionsService->executeBelanjaLangsung($request, $user);
-    }
-
-    /**
-     * Menyediakan metode alias `belanjaLangsung` yang meneruskan langsung ke `storeBelanjaLangsungWeb`.
-     *
-     * @param  Request  $request  Payload eksekusi Belanja Langsung.
-     * @return RedirectResponse Hasil redirect dari `storeBelanjaLangsungWeb`.
-     *
-     * Contoh pemanggilan:
-     * `$controller->belanjaLangsung($request);`
-     */
-    public function belanjaLangsung(Request $request): RedirectResponse
-    {
-        return $this->storeBelanjaLangsungWeb($request);
     }
 
     /**
@@ -230,20 +171,6 @@ class PaketPengadaanController extends Controller
     }
 
     /**
-     * Menyediakan metode alias `reassignPpk` yang meneruskan langsung ke `reassignPpkWeb`.
-     *
-     * @param  Request  $request  Payload mutasi PPK.
-     * @return RedirectResponse Hasil redirect dari `reassignPpkWeb`.
-     *
-     * Contoh pemanggilan:
-     * `$controller->reassignPpk($request);`
-     */
-    public function reassignPpk(Request $request): RedirectResponse
-    {
-        return $this->reassignPpkWeb($request);
-    }
-
-    /**
      * Menampilkan formulir revisi dokumen pengadaan oleh PPBJ untuk paket yang dikembalikan PP atau PPK.
      *
      * @param  string  $id  Nomor paket (`nomor_paket`).
@@ -260,20 +187,6 @@ class PaketPengadaanController extends Controller
         }
 
         return view('paket.edit', $this->queryService->editViewData($id));
-    }
-
-    /**
-     * Menyediakan metode alias `edit` yang meneruskan langsung ke `paketEdit`.
-     *
-     * @param  string  $id  Nomor paket pengadaan target.
-     * @return View Tampilan Blade `paket.edit`.
-     *
-     * Contoh pemanggilan:
-     * `$controller->edit($nomorPaket);`
-     */
-    public function edit(string $id): View
-    {
-        return $this->paketEdit($id);
     }
 
     /**
@@ -297,21 +210,6 @@ class PaketPengadaanController extends Controller
     }
 
     /**
-     * Menyediakan metode alias `update` yang meneruskan langsung ke `paketUpdate`.
-     *
-     * @param  Request  $request  Payload pembaruan paket.
-     * @param  string  $id  Nomor paket target.
-     * @return RedirectResponse Hasil redirect dari `paketUpdate`.
-     *
-     * Contoh pemanggilan:
-     * `$controller->update($request, $nomorPaket);`
-     */
-    public function update(Request $request, string $id): RedirectResponse
-    {
-        return $this->paketUpdate($request, $id);
-    }
-
-    /**
      * Menampilkan rincian lengkap siklus paket pengadaan setelah memverifikasi izin `PaketPengadaanPolicy::view`.
      *
      * @param  Request  $request  Request detail paket dari pengguna aktif.
@@ -324,21 +222,6 @@ class PaketPengadaanController extends Controller
     public function paketShow(Request $request, string $id): View
     {
         return view('paket.show', $this->queryService->showViewData($id, Auth::user()));
-    }
-
-    /**
-     * Menyediakan metode alias `show` yang meneruskan langsung ke `paketShow`.
-     *
-     * @param  Request  $request  Objek request detail paket.
-     * @param  string  $id  Nomor paket target.
-     * @return View Tampilan Blade `paket.show`.
-     *
-     * Contoh pemanggilan:
-     * `$controller->show($request, $nomorPaket);`
-     */
-    public function show(Request $request, string $id): View
-    {
-        return $this->paketShow($request, $id);
     }
 
     /**
@@ -356,37 +239,5 @@ class PaketPengadaanController extends Controller
         }
 
         return view('paket.split_jenis', $this->queryService->splitJenisViewData());
-    }
-
-    /**
-     * Menampilkan halaman mandiri pengalihan penugasan PPK dengan menyaring paket sesuai cakupan akses pengguna.
-     *
-     * @param  Request  $request  Request halaman alih tugas PPK.
-     * @return View Tampilan Blade `paket.reassign`.
-     *
-     * Contoh pemanggilan:
-     * `GET /paket-pengadaan/reassign-ppk`
-     */
-    public function reassignPpkCreate(Request $request): View
-    {
-        $user = Auth::user();
-        if (! $user || ! $user->hasPermission('paket.reassign_ppk')) {
-            abort(403, 'Akses Ditolak: Anda tidak memiliki izin mengalihkan penugasan PPK.');
-        }
-
-        return view('paket.reassign', $this->queryService->reassignViewData($user));
-    }
-
-    /**
-     * Menyelaraskan status permohonan yang sudah memiliki MAK serta persetujuan Wadir 2 dan PPK ke status disetujui.
-     *
-     * @return void Tidak mengembalikan nilai.
-     *
-     * Contoh pemanggilan:
-     * `$controller->syncAllPermohonanDisetujuiParalel();`
-     */
-    public function syncAllPermohonanDisetujuiParalel(): void
-    {
-        $this->queryService->syncAllPermohonanDisetujuiParalel();
     }
 }

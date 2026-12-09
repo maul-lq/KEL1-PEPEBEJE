@@ -63,18 +63,11 @@ export function docPreviewModal() {
  * Tujuan: membiarkan petugas Perlengkapan & BMN maupun Keuangan memeriksa detail foto barang
  * tanpa harus mengunduh gambar ke penyimpanan lokal.
  * Parameter: Tidak menerima argumen.
- * Nilai kembali: Objek state `lightboxImg` dan `closeLightbox()` untuk Alpine.js.
- * Contoh pemanggilan: `<div x-data="lightboxViewer()">`
+ * Nilai kembali: Objek state `lightboxImg` untuk Alpine.js.
+ * Contoh pemanggilan: `<div x-data="lightboxViewer">`
  */
 export function lightboxViewer() {
     return {
         lightboxImg: null,
-
-        /**
-         * Menutup lightbox pratinjau foto dengan mengosongkan URL gambar aktif.
-         */
-        closeLightbox() {
-            this.lightboxImg = null;
-        },
     };
 }

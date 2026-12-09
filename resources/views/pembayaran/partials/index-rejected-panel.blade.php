@@ -4,7 +4,7 @@
   Penulis   : Rizlrad Fz
   Lisensi   : GNU General Public License v3.0 (GPL-3.0)
   Ringkasan : Partial Blade untuk Panel 4.5 Perbaikan Berkas Pembayaran yang ditolak Wadir II
-              atau PPK agar PPBJ dapat mengunggah ulang kwitansi, invoice, atau dokumen perikatan.
+              atau PPK agar PPBJ dapat mengunggah ulang kwitansi, invoice, atau dokumen penunjang.
 --}}
 {{--
   Partial Panel Perbaikan Berkas Pembayaran Ditolak (`pembayaran.partials.index-rejected-panel`).
@@ -106,8 +106,8 @@
                                 </div>
 
                                 <div>
-                                    <label class="block text-xs font-bold text-slate-700 mb-1">Unggah Dokumen Kontrak Revisi</label>
-                                    <input type="file" name="file_dokumen_perikatan" accept=".pdf,image/*" class="w-full text-xs text-slate-600 file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-[#0969da]">
+                                    <label class="block text-xs font-bold text-slate-700 mb-1">Unggah Dokumen Penunjang Revisi (Opsional)</label>
+                                    <input type="file" name="file_dokumen_penunjang" accept=".pdf,image/*" class="w-full text-xs text-slate-600 file:mr-2 file:py-1 file:px-2.5 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-blue-50 file:text-[#0969da]">
                                 </div>
                             </div>
 

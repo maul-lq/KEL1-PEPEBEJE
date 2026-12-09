@@ -124,26 +124,6 @@ class PermohonanLifecycleNotifier
     }
 
     /**
-     * memberi tahu Bagian Perencanaan ketika Staf Bidang 2 mengirim Memo Cek MAK untuk pemeriksaan pos anggaran.
-     *
-     * @param  PermohonanPengadaan  $permohonan  entitas permohonan terkait.
-     * @param  string|null  $nomorMemo  nomor memo referensi opsional.
-     * @param  string|null  $catatan  catatan verifikator opsional.
-     * @return void Tidak mengembalikan nilai.
-     *
-     * Contoh pemanggilan:
-     * `$notifier->notifyMemoCekMak($permohonan, $nomorMemo, $catatan);`
-     */
-    public function notifyMemoCekMak(PermohonanPengadaan $permohonan, ?string $nomorMemo = null, ?string $catatan = null): void
-    {
-        $memoRef = $nomorMemo ?: ($permohonan->nomor_memo_cek_mak ?: '-');
-        $judul = "Memo Cek Anggaran dari Bidang 2: {$permohonan->nomor_surat}";
-        $pesan = "Bidang 2 mengirimkan Memo Cek Anggaran ({$memoRef}) untuk usulan '{$permohonan->perihal}'. Catatan: ".($catatan ?: 'Mohon periksa/siapkan pos anggaran dan pilih PPK').'.';
-
-        $this->dispatcher->kirimKePeran('perencanaan', $judul, $pesan, 'verifikasi', $permohonan->nomor_surat);
-    }
-
-    /**
      * mendistribusikan hasil keputusan Wadir 2 (disetujui, ditolak, atau revisi) ke pihak berikutnya yang menunggu giliran.
      *
      * @param  PermohonanPengadaan  $permohonan  entitas permohonan terkait.

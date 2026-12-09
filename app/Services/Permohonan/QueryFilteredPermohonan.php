@@ -43,11 +43,8 @@ final class QueryFilteredPermohonan
         $query = PermohonanPengadaan::with([
             'unit',
             'user',
-            'verifikasiParalel.user',
-            'suratAsalRevisi',
-            'indukSplit',
-            'anakSplit',
-            'alokasiMak.anggaranMak',
+            'verifikasiParalel',
+            'alokasiMak',
             'paketPengadaan.reviuDokumen',
             'paketPengadaan.kontrakSpk',
             'paketPengadaan.penerimaanBarang.fotoDokumentasi',

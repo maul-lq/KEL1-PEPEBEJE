@@ -5,7 +5,7 @@
  *
  * Penulis   : Rizlrad Fz
  * Lisensi   : GNU General Public License v3.0 (GPL-3.0)
- * Ringkasan : menulis model Pembayaran ini untuk mengelola tagihan termin pengadaan, sinkronisasi jatuh tempo otomatis, dan penyusunan ringkasan Informasi Dokumen Pembayaran.
+ * Ringkasan : menulis model Pembayaran ini untuk mengelola tagihan termin pengadaan, relasi memo bayar & SP2D, serta sinkronisasi jatuh tempo otomatis.
  */
 
 namespace App\Models;
@@ -21,7 +21,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * Model Tagihan & Pengajuan Pembayaran (Pembayaran)
  *
  * memodelkan siklus pembayaran mulai dari pengajuan tagihan PPBJ, persetujuan memo paralel Wadir 2 & PPK,
- * penerbitan SPP/Perintah Bayar, hingga penyajian atribut terstruktur `informasi_dokumen_pembayaran` untuk Keuangan.
+ * penerbitan SPP/Perintah Bayar, hingga pencairan dana oleh Bagian Keuangan.
  *
  * Parameter konstruktor: `$attributes` (opsional, diwarisi dari Eloquent Model).
  * Nilai kembali         : Instance model Eloquent yang terhubung ke tabel `pembayaran` dengan primary key string `nomor_pembayaran`.
@@ -91,15 +91,6 @@ class Pembayaran extends Model
         'file_invoice',
         'tanggal_perintah_bayar',
         'catatan_reviu_akhir',
-    ];
-
-    /**
-     * Atribut tambahan terstruktur untuk Informasi Dokumen Pembayaran pada serialisasi JSON.
-     *
-     * @var array<int, string>
-     */
-    protected $appends = [
-        'informasi_dokumen_pembayaran',
     ];
 
     /**
@@ -195,54 +186,5 @@ class Pembayaran extends Model
     public function transaksiPencairan(): HasOne
     {
         return $this->hasOne(TransaksiPencairan::class, 'nomor_pembayaran', 'nomor_pembayaran');
-    }
-
-    /**
-     * menyusun paket metadata dokumen pembayaran agar UI dan API menampilkan referensi perikatan (atau keterangan Belanja Langsung tanpa kontrak) beserta Kwitansi dan Invoice.
-     *
-     * @return array{dokumen_perikatan: array<string, mixed>, kwitansi: array<string, mixed>, invoice: array<string, mixed>, file_dokumen_penunjang: ?string, file_spp: ?string} mengembalikan struktur ringkas seluruh berkas pembayaran.
-     *
-     * Contoh pemanggilan:
-     * `$infoDok = $pembayaran->informasi_dokumen_pembayaran;`
-     */
-    public function getInformasiDokumenPembayaranAttribute(): array
-    {
-        // memanfaatkan relasi yang sudah di-eager-load agar pemanggilan pada daftar tabel tidak memicu N+1 query.
-        $paket = $this->relationLoaded('paket')
-            ? $this->paket
-            : $this->paket()->with('kontrakSpk')->first();
-        $kontrak = ($paket && $paket->relationLoaded('kontrakSpk'))
-            ? $paket->kontrakSpk
-            : $paket?->kontrakSpk;
-
-        $isBelanjaLangsung = $paket?->jalur_routing === PaketPengadaan::ROUTING_LANGSUNG;
-
-        return [
-            'dokumen_perikatan' => $isBelanjaLangsung
-                ? [
-                    'jenis' => 'tanpa_kontrak_belanja_langsung',
-                    'nomor' => null,
-                    'file' => null,
-                    'nilai_kontrak' => null,
-                    'keterangan' => 'Belanja Langsung (<= Rp 50 Juta) tidak menggunakan Kontrak/SPK/Surat Pesanan.',
-                ]
-                : [
-                    'jenis' => $kontrak?->tipe_dokumen,
-                    'nomor' => $kontrak?->nomor_spk,
-                    'file' => $kontrak?->file_spk,
-                    'nilai_kontrak' => $kontrak?->nilai_kontrak,
-                ],
-            // menyertakan fallback ke kwitansi belanja paket agar Belanja Langsung <=50jt tidak perlu mengunggah ulang kwitansi yang sama.
-            'kwitansi' => [
-                'nomor_kwitansi' => $this->nomor_kwitansi ?? $paket?->nomor_kwitansi_belanja,
-                'file_kwitansi' => $this->file_kwitansi ?? $paket?->file_kwitansi_belanja,
-            ],
-            'invoice' => [
-                'nomor_invoice' => $this->nomor_invoice,
-                'file_invoice' => $this->file_invoice,
-            ],
-            'file_dokumen_penunjang' => $this->file_dokumen_penunjang,
-            'file_spp' => $this->file_spp,
-        ];
     }
 }

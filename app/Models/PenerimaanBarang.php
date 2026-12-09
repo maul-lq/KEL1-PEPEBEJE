@@ -74,7 +74,6 @@ class PenerimaanBarang extends Model
         'kategori_belanja',
         'ttd_digital_bast',
         'file_bast_signed',
-        'file_penerimaan_pihak3',
         'catatan_pemeriksaan',
         'waktu_selesai_inspeksi',
     ];

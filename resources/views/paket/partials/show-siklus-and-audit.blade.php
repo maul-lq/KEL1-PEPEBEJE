@@ -72,7 +72,7 @@
                         {{ $bast->nomor_bast ?? 'Belum Diperiksa' }}
                     </h4>
                     @if($bast)
-                        <p class="text-xs text-slate-500 mt-1">Status: {{ strtoupper($bast->kondisi_barang ?? 'Diterima') }}</p>
+                        <p class="text-xs text-slate-500 mt-1">Status: {{ strtoupper(str_replace('_', ' ', $bast->status_fisik ?? 'Diterima')) }}</p>
                     @else
                         <p class="text-xs text-slate-400 mt-1">Menunggu barang dikirim rekanan &amp; diperiksa Perlengkapan.</p>
                     @endif
@@ -205,7 +205,7 @@
                                 <td class="px-4 py-3 text-slate-600">{{ $rw->ppkLama->nama ?? 'Awal' }}</td>
                                 <td class="px-4 py-3 font-semibold text-emerald-700">{{ $rw->ppkBaru->nama ?? '-' }}</td>
                                 <td class="px-4 py-3 text-slate-700">{{ $rw->user->nama ?? ($rw->userPenetap->nama ?? 'Sistem') }}</td>
-                                <td class="px-4 py-3 text-slate-600">{{ $rw->alasan_pengalihan ?? ($rw->alasan_perubahan ?? '-') }}</td>
+                                <td class="px-4 py-3 text-slate-600">{{ $rw->alasan_pengalihan ?? '-' }}</td>
                             </tr>
                         @endforeach
                     </tbody>

@@ -9,7 +9,7 @@
 
 import { applyLaporanConfig, hydrateLaporanFromDomAndUrl, syncLaporanUrl } from './laporanConfig.js';
 import { filterLaporanRows, filterRiwayatItems, paginateSlice, statusBadgeClass } from './laporanFilters.js';
-import { buildLaporanQueryParams, refreshLaporanFromServer, triggerDownloadLaporan } from './laporanServerSync.js';
+import { refreshLaporanFromServer, triggerDownloadLaporan } from './laporanServerSync.js';
 
 /**
  * Membuat factory state komponen Alpine `laporanApp`.
@@ -28,8 +28,6 @@ export function laporanApp(config = null) {
         selectedModule: 'semua',
         rolesList: [],
         canDownload: false,
-        userUnitCode: '',
-        userUnitName: '',
         endpointUrl: '/laporan',
         pdfUrl: '/laporan/unduh-pdf',
         csvUrl: '/laporan/unduh-csv',
@@ -190,10 +188,6 @@ export function laporanApp(config = null) {
             if (this.serverFilteredQ && !this.laporanSearch.toLowerCase().includes(this.serverFilteredQ.toLowerCase())) {
                 this.refreshLaporanFromServer();
             }
-        },
-
-        buildLaporanQueryParams(includeSearch = true, includeLaporanOnly = false) {
-            return buildLaporanQueryParams(this, includeSearch, includeLaporanOnly);
         },
 
         refreshLaporanFromServer() {

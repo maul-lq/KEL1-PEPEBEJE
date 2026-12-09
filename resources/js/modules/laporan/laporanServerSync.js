@@ -12,16 +12,13 @@
  *
  * Tujuan: menahan pengiriman parameter `unit` bila modul unit dikunci ke unit pengusul
  * sendiri (`locked_own`) agar parameter URL tidak memberi kesan lintas unit bisa dipilih.
- * Parameter: `{Object} state` - State komponen laporan; `{boolean} [includeSearch=true]`; `{boolean} [includeLaporanOnly=false]`.
+ * Parameter: `{Object} state` - State komponen laporan; `{boolean} [includeSearch=true]`.
  * Nilai kembali: `{URLSearchParams}` Objek parameter URL terstandar.
- * Contoh pemanggilan: `const qs = buildLaporanQueryParams(this, true, false).toString();`
+ * Contoh pemanggilan: `const qs = buildLaporanQueryParams(this, true).toString();`
  */
-export function buildLaporanQueryParams(state, includeSearch = true, includeLaporanOnly = false) {
+export function buildLaporanQueryParams(state, includeSearch = true) {
     const params = new URLSearchParams();
 
-    if (includeLaporanOnly) {
-        params.set('laporan_only', '1');
-    }
     if (state.selectedModule) {
         params.set('module', state.selectedModule);
     }
@@ -64,7 +61,7 @@ export async function refreshLaporanFromServer(state) {
     state.isLoadingLaporan = true;
 
     try {
-        const qs = buildLaporanQueryParams(state, false, true).toString();
+        const qs = buildLaporanQueryParams(state, false).toString();
         const res = await fetch(`${state.endpointUrl}?${qs}`, {
             method: 'GET',
             headers: {
@@ -113,7 +110,7 @@ export function triggerDownloadLaporan(state) {
         return;
     }
 
-    const qs = buildLaporanQueryParams(state, true, false).toString();
+    const qs = buildLaporanQueryParams(state, true).toString();
     const pdfHref = `${state.pdfUrl}?${qs}`;
     const csvHref = `${state.csvUrl}?${qs}`;
 

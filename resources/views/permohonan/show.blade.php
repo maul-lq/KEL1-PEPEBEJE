@@ -118,7 +118,6 @@
     {{-- Banner Informatif Alur Verifikasi Paralel (Wadir 2, Perencanaan, & PPK) --}}
     @php
         $vpWadir = $permohonan->verifikasiParalel->firstWhere('role_verifikator', 'wadir_2');
-        $vpPerencanaan = $permohonan->verifikasiParalel->firstWhere('role_verifikator', 'perencanaan');
         $vpPpk = $permohonan->verifikasiParalel->firstWhere('role_verifikator', 'ppk');
     @endphp
 

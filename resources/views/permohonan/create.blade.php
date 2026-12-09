@@ -16,9 +16,9 @@
 
   Tujuan: Kami memvalidasi kelengkapan naskah dinas Srikandi serta unggahan berkas pendukung dan
           mengirimkannya ke rute `permohonan.store` lewat `multipart/form-data`.
-  Parameter (Data dari PermohonanPengadaanController::create): `$units` (Collection<Unit>).
+  Parameter (Data dari PermohonanPengadaanController::permohonanCreate): Tidak memerlukan parameter view tambahan.
   Nilai kembali: Halaman HTML form pengajuan baru dengan inisialisasi `permohonanCreatePage`.
-  Contoh pemanggilan: `return view('permohonan.create', compact('units'));`
+  Contoh pemanggilan: `return view('permohonan.create');`
 --}}
 @section('content')
 <div class="min-h-screen bg-[#F5F7FC] p-4 sm:p-6 lg:p-8" x-data="permohonanCreatePage" data-initial-nominal="{{ old('anggaran_diajukan', '') }}">

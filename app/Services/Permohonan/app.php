@@ -19,5 +19,4 @@ return [
     'query_filter' => QueryFilteredPermohonan::class,
     'store_usulan' => StorePermohonanUsulan::class,
     'revise_usulan' => RevisePermohonanUsulan::class,
-    'sync_approval' => SyncParalelApprovalPermohonan::class,
 ];

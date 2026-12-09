@@ -50,7 +50,7 @@ final class BuildPenugasanPpReport
         $status = $filters['status'];
         $search = $filters['q'];
 
-        $pakets = PaketPengadaan::with(['permohonan.unit', 'vendor', 'kontrakSpk'])
+        $pakets = PaketPengadaan::with(['permohonan', 'vendor', 'kontrakSpk'])
             ->where(function (Builder $q) use ($user) {
                 $q->whereIn('jalur_routing', [PaketPengadaan::ROUTING_PP, 'pp_50_sd_200jt'])
                     ->orWhere('id_user_pp', $user->id_user);
@@ -127,12 +127,12 @@ final class BuildPenugasanPpReport
                 'has_role_filter' => false,
             ],
             'cards' => [
-                ['label' => 'Total Paket Penugasan', 'val' => $totalPaket.' Paket', 'icon' => 'briefcase', 'sub' => 'Paket nilai 50jt - 200jt'],
-                ['label' => 'Dalam Reviu & Negosiasi', 'val' => $reviuCount.' Paket', 'icon' => 'clock', 'sub' => 'Tahap periksa dokumen & harga'],
-                ['label' => 'Menunggu Persetujuan PPK', 'val' => $menungguPpkCount.' Paket', 'icon' => 'shield-check', 'sub' => 'Menunggu persetujuan PPK'],
-                ['label' => 'Siap Belanja / Kontrak Terbit', 'val' => $siapBelanjaCount.' Paket', 'icon' => 'check-badge', 'sub' => 'Sudah disetujui'],
-                ['label' => 'Total Perkiraan Harga', 'val' => 'Rp '.number_format($totalHps, 0, ',', '.'), 'icon' => 'banknotes', 'sub' => 'Total perkiraan harga'],
-                ['label' => 'Total Nilai Kontrak', 'val' => 'Rp '.number_format($totalKontrak, 0, ',', '.'), 'icon' => 'document-check', 'sub' => 'Nilai kontrak final'],
+                ['label' => 'Total Paket Penugasan', 'val' => $totalPaket.' Paket', 'sub' => 'Paket nilai 50jt - 200jt'],
+                ['label' => 'Dalam Reviu & Negosiasi', 'val' => $reviuCount.' Paket', 'sub' => 'Tahap periksa dokumen & harga'],
+                ['label' => 'Menunggu Persetujuan PPK', 'val' => $menungguPpkCount.' Paket', 'sub' => 'Menunggu persetujuan PPK'],
+                ['label' => 'Siap Belanja / Kontrak Terbit', 'val' => $siapBelanjaCount.' Paket', 'sub' => 'Sudah disetujui'],
+                ['label' => 'Total Perkiraan Harga', 'val' => 'Rp '.number_format($totalHps, 0, ',', '.'), 'sub' => 'Total perkiraan harga'],
+                ['label' => 'Total Nilai Kontrak', 'val' => 'Rp '.number_format($totalKontrak, 0, ',', '.'), 'sub' => 'Nilai kontrak final'],
             ],
             'columns' => ['No.', 'Nomor Paket', 'Nama Paket Pengadaan', 'Metode Pengadaan', 'Perkiraan Harga', 'Status Paket'],
             'rows' => $rows,

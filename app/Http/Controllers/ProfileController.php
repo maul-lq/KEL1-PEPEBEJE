@@ -5,13 +5,12 @@
  *
  * Penulis   : DendyRafi, Rizlrad Fz
  * Lisensi   : GNU General Public License v3.0 (GPL-3.0)
- * Ringkasan : menulis controller ProfileController ini untuk menangani pembaruan profil & foto pengguna, penggantian kata sandi aman, serta penghapusan akun dengan verifikasi password.
+ * Ringkasan : menulis controller ProfileController ini untuk menangani penggantian kata sandi aman serta penghapusan akun dengan verifikasi password.
  */
 
 namespace App\Http\Controllers;
 
 use App\Models\User;
-use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -33,77 +32,6 @@ use Illuminate\Support\Facades\Storage;
 class ProfileController extends Controller
 {
     /**
-     * menampilkan halaman profil pengguna beserta status foto dan tautan Google OAuth miliknya.
-     *
-     * @return View mengembalikan tampilan Blade `profile.index` dengan objek `$user`.
-     *
-     * Contoh pemanggilan:
-     * `$controller->index();`
-     */
-    public function index()
-    {
-        $user = Auth::user();
-
-        return view('profile.index', compact('user'));
-    }
-
-    /**
-     * memperbarui data diri pengguna (nama, email, NIP, nomor HP, jabatan) serta mengelola unggah atau hapus foto profil.
-     *
-     * @param  Request  $request  memvalidasi keunikan email dengan mengecualikan ID user aktif serta membatasi gambar profil maksimal 2 MB.
-     * @return RedirectResponse mengembalikan redirect kembali ke halaman profil dengan pesan sukses.
-     *
-     * Contoh pemanggilan:
-     * `$controller->update($request);`
-     */
-    public function update(Request $request)
-    {
-        /** @var User $user */
-        $user = Auth::user();
-
-        $request->validate([
-            'nama' => 'required|string|max:255',
-            'email' => 'required|email|max:255|unique:users,email,'.$user->id_user.',id_user',
-            'nip' => 'nullable|string|max:50',
-            'no_hp' => 'nullable|string|max:20',
-            'jabatan' => 'nullable|string|max:100',
-            'foto_profil' => 'nullable|image|mimes:jpeg,png,jpg|max:2048',
-        ]);
-
-        // menghapus berkas foto lama di disk public sebelum mengosongkan kolom atau menimpanya agar storage server tidak penuh file yatim.
-        if ($request->has('hapus_foto') && $request->hapus_foto == '1') {
-            if ($user->foto_profil && Storage::disk('public')->exists($user->foto_profil)) {
-                Storage::disk('public')->delete($user->foto_profil);
-            }
-            $user->foto_profil = null;
-        }
-
-        if ($request->hasFile('foto_profil')) {
-            if ($user->foto_profil && Storage::disk('public')->exists($user->foto_profil)) {
-                Storage::disk('public')->delete($user->foto_profil);
-            }
-            $path = $request->file('foto_profil')->store('foto-profil', 'public');
-            $user->foto_profil = $path;
-        }
-
-        $user->nama = $request->nama;
-        $user->email = $request->email;
-        if ($request->has('nip')) {
-            $user->nip = $request->nip;
-        }
-        if ($request->has('no_hp')) {
-            $user->no_hp = $request->no_hp;
-        }
-        if ($request->has('jabatan')) {
-            $user->jabatan = $request->jabatan;
-        }
-
-        $user->save();
-
-        return back()->with('success', 'Profil berhasil diperbarui!');
-    }
-
-    /**
      * memverifikasi kata sandi lama dan menggantinya dengan kata sandi baru minimal 8 karakter yang berbeda dari sebelumnya.
      *
      * @param  Request  $request  memvalidasi `old_password`, `new_password`, dan `confirm_password`.
@@ -112,7 +40,7 @@ class ProfileController extends Controller
      * Contoh pemanggilan:
      * `PUT /profil/password`
      */
-    public function updatePassword(Request $request)
+    public function updatePassword(Request $request): RedirectResponse
     {
         $request->validate([
             'old_password' => 'required|string',
@@ -150,7 +78,7 @@ class ProfileController extends Controller
      * Contoh pemanggilan:
      * `DELETE /profil/hapus-akun`
      */
-    public function destroyAccount(Request $request)
+    public function destroyAccount(Request $request): RedirectResponse
     {
         $request->validate([
             'password_konfirmasi' => 'required|string',

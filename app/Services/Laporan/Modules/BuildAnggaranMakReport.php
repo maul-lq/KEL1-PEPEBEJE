@@ -75,7 +75,7 @@ final class BuildAnggaranMakReport
         $no = 1;
         foreach ($makList as $item) {
             $teralokasi = max(0, (float) $item->pagu_anggaran - (float) $item->sisa_pagu_mak);
-            $uraian = $item->uraian_mak ?: ($item->nama_mak ?? 'Mata Anggaran Kegiatan');
+            $uraian = $item->uraian_mak ?: 'Mata Anggaran Kegiatan';
             $kunciLabel = $item->is_locked ? 'Terkunci' : 'Terbuka';
 
             $row = [
@@ -128,12 +128,12 @@ final class BuildAnggaranMakReport
                 'has_role_filter' => false,
             ],
             'cards' => [
-                ['label' => 'Total Pagu Anggaran', 'val' => 'Rp '.number_format($totalPaguDipa, 0, ',', '.'), 'icon' => 'banknotes', 'sub' => $tahun ? 'Anggaran tahun '.$tahun : 'Semua tahun'],
-                ['label' => 'Anggaran Teralokasi', 'val' => 'Rp '.number_format($paguTeralokasi, 0, ',', '.'), 'icon' => 'check-circle', 'sub' => 'Alokasi pengadaan'],
-                ['label' => 'Sisa Saldo Anggaran', 'val' => 'Rp '.number_format($totalSisaMak, 0, ',', '.'), 'icon' => 'calculator', 'sub' => 'Saldo belum terserap'],
-                ['label' => 'Pos Anggaran Terkunci', 'val' => $lockedCount.' Rekening', 'icon' => 'lock-closed', 'sub' => 'Dikunci Perencanaan'],
-                ['label' => 'Pos Anggaran Aktif', 'val' => $activeCount.' Rekening', 'icon' => 'lock-open', 'sub' => 'Tersedia untuk usulan'],
-                ['label' => 'Usulan Menunggu Cek Anggaran', 'val' => $menungguMak.' Berkas', 'icon' => 'clock', 'sub' => 'Antrean verifikasi anggaran'],
+                ['label' => 'Total Pagu Anggaran', 'val' => 'Rp '.number_format($totalPaguDipa, 0, ',', '.'), 'sub' => $tahun ? 'Anggaran tahun '.$tahun : 'Semua tahun'],
+                ['label' => 'Anggaran Teralokasi', 'val' => 'Rp '.number_format($paguTeralokasi, 0, ',', '.'), 'sub' => 'Alokasi pengadaan'],
+                ['label' => 'Sisa Saldo Anggaran', 'val' => 'Rp '.number_format($totalSisaMak, 0, ',', '.'), 'sub' => 'Saldo belum terserap'],
+                ['label' => 'Pos Anggaran Terkunci', 'val' => $lockedCount.' Rekening', 'sub' => 'Dikunci Perencanaan'],
+                ['label' => 'Pos Anggaran Aktif', 'val' => $activeCount.' Rekening', 'sub' => 'Tersedia untuk usulan'],
+                ['label' => 'Usulan Menunggu Cek Anggaran', 'val' => $menungguMak.' Berkas', 'sub' => 'Antrean verifikasi anggaran'],
             ],
             'columns' => ['No.', 'Kode Pos Anggaran', 'Uraian Anggaran', 'Tahun', 'Pagu Anggaran', 'Sisa Saldo'],
             'rows' => $rows,

@@ -41,13 +41,6 @@ use App\Services\Laporan\ResolveActiveReportModules;
 class LaporanModularService
 {
     /**
-     * Urutan kanonik 10 modul laporan independen berbasis kelompok izin RBAC.
-     *
-     * @var array<int, string>
-     */
-    public const MODULE_ORDER = LaporanModuleConstants::MODULE_ORDER;
-
-    /**
      * Menginisialisasi dependensi sub-modul laporan melalui container DI Laravel.
      *
      * @param  ResolveActiveReportModules  $moduleResolver  Resolver daftar modul aktif RBAC & isolasi PPK.
@@ -88,7 +81,7 @@ class LaporanModularService
      * Tujuan: mendelegasikan penghimpunan modul kumulatif berdasarkan permission aktif akun.
      *
      * @param  User  $user  Entitas pengguna yang sedang mengakses laporan.
-     * @return array<int, string> Daftar key modul terurut sesuai MODULE_ORDER.
+     * @return array<int, string> Daftar key modul terurut sesuai urutan kanonik.
      *
      * Contoh pemanggilan:
      * `$keys = $this->resolveActiveModuleKeys($user);`
@@ -96,22 +89,6 @@ class LaporanModularService
     public function resolveActiveModuleKeys(User $user): array
     {
         return $this->moduleResolver->resolve($user);
-    }
-
-    /**
-     * Memeriksa apakah user hanya berhak melihat data pembayarannya sendiri (isolasi PPK murni).
-     *
-     * Tujuan: mendelegasikan evaluasi pembatasan cakupan PPK agar terhindar dari akses lintas paket.
-     *
-     * @param  User  $user  Entitas pengguna terautentikasi.
-     * @return bool Bernilai true bila user harus diisolasi pada paket PPK miliknya sendiri.
-     *
-     * Contoh pemanggilan:
-     * `$isolated = $this->isStrictPpkPembayaranScope($user);`
-     */
-    public function isStrictPpkPembayaranScope(User $user): bool
-    {
-        return $this->moduleResolver->isStrictPpkPembayaranScope($user);
     }
 
     /**

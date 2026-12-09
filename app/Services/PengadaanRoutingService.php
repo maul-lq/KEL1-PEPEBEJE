@@ -27,31 +27,10 @@ use App\Services\Paket\SyncPengadaanReminderScheduleService;
  * Nilai kembali         : Kumpulan metode statis mutasi routing, efisiensi pagu, dan sinkronisasi reminder.
  *
  * Contoh pemanggilan:
- * `PengadaanRoutingService::assignJalur($paket);`
+ * `$hemat = PengadaanRoutingService::terapkanEfisiensiAnggaranAkhir($paket, $hpsLama, $hargaAkhir);`
  */
 class PengadaanRoutingService
 {
-    /**
-     * Menentukan jalur pengadaan paket otomatis berdasarkan batas nilai HPS atau alokasi pagu paket.
-     *
-     * @param  PaketPengadaan  $paket  Model paket yang diisi `jalur_routing` serta dikosongkan `nomor_memo_ppbj` bila jalur PPK.
-     * @return void Tidak mengembalikan nilai.
-     *
-     * Contoh pemanggilan:
-     * `PengadaanRoutingService::assignJalur($paket);`
-     */
-    public static function assignJalur(PaketPengadaan $paket): void
-    {
-        // memprioritaskan nilai_hps terbaru lalu jatuh ke alokasi_pagu_paket agar routing tetap konsisten bila salah satu bernilai 0.
-        $nominal = (float) ($paket->nilai_hps ?: $paket->alokasi_pagu_paket);
-        $paket->jalur_routing = PaketPengadaan::tentukanRouting($nominal);
-
-        // mengosongkan nomor memo PPBJ pada jalur >200jt karena proses penawaran/lelang dikawal langsung oleh PPK tanpa memo pengadaan PPBJ.
-        if ($paket->jalur_routing === PaketPengadaan::ROUTING_PPK) {
-            $paket->nomor_memo_ppbj = null;
-        }
-    }
-
     /**
      * Mengembalikan selisih efisiensi anggaran ke saldo MAK, alokasi MAK, pagu permohonan, dan HPS paket saat harga akhir lebih rendah.
      *

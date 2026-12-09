@@ -36,12 +36,10 @@
                     $pkt = $b->paket;
                     $vendorName = $pkt?->vendor?->nama_vendor ?? ($pkt?->kontrakSpk?->vendor?->nama_vendor ?? '-');
                     return [$b->nomor_paket => [
-                        'nomor_paket' => $b->nomor_paket,
-                        'nama_paket' => $pkt?->nama_paket ?? '-',
                         'nomor_bast' => $b->nomor_bast,
                         'tanggal_penerimaan' => $b->tanggal_penerimaan ? \Carbon\Carbon::parse($b->tanggal_penerimaan)->format('d/m/Y') : '-',
                         'file_bast_signed' => $b->file_bast_signed ? asset('storage/' . $b->file_bast_signed) : null,
-                        'foto_dokumentasi' => $b->fotoDokumentasi->map(fn($f) => asset('storage/' . ($f->foto_dokumentasi ?? $f->file_foto)))->all(),
+                        'foto_dokumentasi' => $b->fotoDokumentasi->map(fn($f) => asset('storage/' . $f->foto_dokumentasi))->all(),
                         'nominal' => (float)($pkt?->kontrakSpk?->nilai_kontrak ?: ($pkt?->nominal_harga_akhir ?: ($pkt?->nilai_hps ?: 0))),
                         'nomor_kwitansi' => $pkt?->nomor_kwitansi_belanja ?: '',
                         'file_kwitansi' => $pkt?->file_kwitansi_belanja ? asset('storage/' . $pkt->file_kwitansi_belanja) : null,

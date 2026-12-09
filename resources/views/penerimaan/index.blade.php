@@ -16,7 +16,7 @@
 
   Tujuan: mengikat komponen `lightboxViewer` di level halaman dan merangkai partial formulir
           inspeksi fisik serta tabel BAST beserta pratinjau fotonya.
-  Parameter (Data dari PenerimaanBarangController::index):
+  Parameter (Data dari PenerimaanBarangController::penerimaanIndex):
     - `$bastList` (LengthAwarePaginator<PenerimaanBarang>), `$kontrakList` (Collection).
   Nilai kembali: Halaman HTML pemeriksaan barang, penerbitan BAST HMAC, dan galeri dokumentasi.
   Contoh pemanggilan: `return view('penerimaan.index', compact(...));`

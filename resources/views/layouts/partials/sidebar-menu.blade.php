@@ -302,7 +302,7 @@
 
         <!-- 12. RIWAYAT & LAPORAN (Berbasis Permission RBAC) -->
         @if($u->hasAnyPermission(['monitoring.view', 'laporan.rekapitulasi', 'audit_log.view']))
-            @php $aLaporan = request()->routeIs('laporan.*', 'monitoring.*'); @endphp
+            @php $aLaporan = request()->routeIs('laporan.*'); @endphp
             <a href="{{ route('laporan.index') }}"
                title="Riwayat & Laporan"
                class="flex h-[49px] items-center gap-4 rounded-[10px] px-4 transition-all w-full {{ $aLaporan ? $menuOn : $menuOff }}">

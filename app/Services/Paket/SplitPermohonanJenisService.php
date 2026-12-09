@@ -5,7 +5,7 @@
  *
  * Penulis   : Rizlrad Fz
  * Lisensi   : GNU General Public License v3.0 (GPL-3.0)
- * Ringkasan : Menangani pemecahan surat permohonan disetujui berdasarkan jenis pengadaan (multi-baris maupun satuan) beserta validasi batas pagu induk.
+ * Ringkasan : Menangani pemecahan surat permohonan disetujui berdasarkan jenis pengadaan secara multi-baris beserta validasi batas pagu induk.
  */
 
 namespace App\Services\Paket;
@@ -49,9 +49,9 @@ class SplitPermohonanJenisService
     ];
 
     /**
-     * Memproses pemecahan surat permohonan induk menjadi beberapa sub-berkas jenis pengadaan (atau 1 sub-berkas kompatibilitas).
+     * Memvalidasi dan menyimpan pemecahan surat permohonan induk menjadi beberapa sub-berkas jenis pengadaan (minimal 2 sub-berkas) dalam satu transaksi atomik.
      *
-     * @param  Request  $request  Payload surat induk, alasan pemecahan, serta daftar `items` pecahan (atau field tunggal).
+     * @param  Request  $request  Payload berisi `nomor_surat_induk`, `alasan_pemecahan`, dan daftar `items` pecahan.
      * @param  User  $user  Pengguna PPBJ pemegang izin `permohonan.split_jenis`.
      * @return RedirectResponse Redirect ke `paket.index` saat sukses atau kembali dengan error bila melebihi pagu induk.
      *
@@ -59,25 +59,6 @@ class SplitPermohonanJenisService
      * `return $splitService->handle($request, $user);`
      */
     public function handle(Request $request, User $user): RedirectResponse
-    {
-        if ($request->has('items') && is_array($request->input('items'))) {
-            return $this->handleMultiItems($request, $user);
-        }
-
-        return $this->handleSingleItem($request, $user);
-    }
-
-    /**
-     * Memvalidasi dan menyimpan pemecahan multi-baris (minimal 2 sub-berkas) dalam satu transaksi atomik.
-     *
-     * @param  Request  $request  Payload berisi `nomor_surat_induk`, `alasan_pemecahan`, dan array `items`.
-     * @param  User  $user  Petugas PPBJ pelaksana pemecahan.
-     * @return RedirectResponse Redirect sukses ke `paket.index` atau kembali dengan error batas pagu.
-     *
-     * Contoh pemanggilan:
-     * `return $this->handleMultiItems($request, $user);`
-     */
-    private function handleMultiItems(Request $request, User $user): RedirectResponse
     {
         $request->validate([
             'nomor_surat_induk' => ['required', 'exists:permohonan_pengadaan,nomor_surat'],
@@ -183,89 +164,6 @@ class SplitPermohonanJenisService
         return redirect()->route('paket.index')->with(
             'success',
             'Berkas permohonan induk berhasil dipecah menjadi '.count($createdNumbers).' sub-berkas siap paket ('.implode(', ', $createdNumbers).').'
-        );
-    }
-
-    /**
-     * Mempertahankan dukungan payload pemecahan 1 sub-berkas dengan tetap menegakkan validasi pagu induk.
-     *
-     * @param  Request  $request  Payload satuan `nomor_surat_induk`, `nomor_surat_baru`, `judul_pengadaan`, `jenis_pengadaan_split`, `estimasi_total_pagu`, dan `alasan_pemecahan`.
-     * @param  User  $user  Petugas PPBJ pelaksana pemecahan.
-     * @return RedirectResponse Redirect ke `paket.index` atau kembali dengan error validasi.
-     *
-     * Contoh pemanggilan:
-     * `return $this->handleSingleItem($request, $user);`
-     */
-    private function handleSingleItem(Request $request, User $user): RedirectResponse
-    {
-        $request->validate([
-            'nomor_surat_induk' => ['required', 'exists:permohonan_pengadaan,nomor_surat'],
-        ], [
-            'nomor_surat_induk.required' => 'Surat permohonan induk wajib dipilih.',
-            'nomor_surat_induk.exists' => 'Surat permohonan induk tidak ditemukan.',
-        ]);
-
-        $nomorInduk = (string) $request->input('nomor_surat_induk');
-        $induk = PermohonanPengadaan::with(['verifikasiParalel'])->findOrFail($nomorInduk);
-        $paguInduk = (float) ($induk->estimasi_total_pagu ?? $induk->anggaran_diajukan ?? 0);
-
-        if (is_numeric($request->input('estimasi_total_pagu')) && round((float) $request->input('estimasi_total_pagu'), 2) > round($paguInduk, 2)) {
-            return back()->withErrors([
-                'estimasi_total_pagu' => 'Total alokasi pemecahan paket melebihi estimasi pagu permohonan induk.',
-            ])->withInput();
-        }
-
-        if (! $request->filled('nomor_surat_baru') && $nomorInduk) {
-            $countChild = PermohonanPengadaan::where('nomor_surat_induk_split', $nomorInduk)->count();
-            $request->merge(['nomor_surat_baru' => $nomorInduk.'.PBJ.'.($countChild + 1)]);
-        }
-
-        $validated = $request->validate([
-            'nomor_surat_induk' => ['required', 'exists:permohonan_pengadaan,nomor_surat'],
-            'nomor_surat_baru' => ['required', 'string', 'max:100', 'unique:permohonan_pengadaan,nomor_surat'],
-            'judul_pengadaan' => ['required', 'string', 'max:255'],
-            'jenis_pengadaan_split' => ['required', 'string', 'in:'.implode(',', self::ALLOWED_JENIS)],
-            'estimasi_total_pagu' => ['required', 'numeric', 'min:1'],
-            'alasan_pemecahan' => ['required', 'string'],
-        ], [
-            'judul_pengadaan.required' => 'Judul pengadaan sub-paket wajib diisi.',
-            'estimasi_total_pagu.required' => 'Nominal alokasi pagu wajib diisi.',
-            'estimasi_total_pagu.min' => 'Nominal pagu sub-berkas minimal Rp 1.',
-            'alasan_pemecahan.required' => 'Alasan pemecahan jenis pengadaan wajib diisi.',
-        ]);
-
-        $nominalSplit = (float) $validated['estimasi_total_pagu'];
-
-        // mencegah pemecahan tunggal melampaui atau menyisakan pagu permohonan induk yang telah disetujui.
-        if (round($nominalSplit, 2) > round($paguInduk, 2)) {
-            return back()->withErrors([
-                'estimasi_total_pagu' => 'Total alokasi pemecahan paket melebihi estimasi pagu permohonan induk.',
-            ])->withInput();
-        }
-
-        if (round($nominalSplit, 2) < round($paguInduk, 2)) {
-            return back()->withErrors([
-                'estimasi_total_pagu' => 'Total alokasi pemecahan paket harus membagi habis seluruh estimasi pagu permohonan induk.',
-            ])->withInput();
-        }
-
-        $anak = DB::transaction(function () use ($validated, $induk, $paguInduk, $nominalSplit, $user): PermohonanPengadaan {
-            $this->potongPaguInduk($induk, $paguInduk, $nominalSplit);
-
-            return $this->buatSubBerkas(
-                $induk,
-                $validated['nomor_surat_baru'],
-                $validated['judul_pengadaan'],
-                $validated['jenis_pengadaan_split'],
-                $nominalSplit,
-                $validated['alasan_pemecahan'],
-                $user->id_user
-            );
-        });
-
-        return redirect()->route('paket.index')->with(
-            'success',
-            "Berkas berhasil dipecah menjadi surat baru {$anak->nomor_surat} untuk jenis pengadaan ".strtoupper(str_replace('_', ' ', $validated['jenis_pengadaan_split'])).'.'
         );
     }
 

@@ -54,7 +54,7 @@ final class BuildKomitmenPpkReport
         $status = $filters['status'];
         $search = $filters['q'];
 
-        $pakets = PaketPengadaan::with(['permohonan.unit', 'vendor', 'kontrakSpk', 'pembayaran.transaksiPencairan'])
+        $pakets = PaketPengadaan::with(['permohonan', 'vendor', 'kontrakSpk', 'pembayaran.transaksiPencairan'])
             ->where('id_user_ppk', $user->id_user)
             ->when($tahun, fn (Builder $q) => $q->whereYear('created_at', $tahun))
             ->when($bulan, fn (Builder $q) => $q->whereMonth('created_at', $bulan))
@@ -134,12 +134,12 @@ final class BuildKomitmenPpkReport
                 'has_role_filter' => false,
             ],
             'cards' => [
-                ['label' => 'Total Paket Komitmen PPK', 'val' => $pakets->count().' Paket', 'icon' => 'briefcase', 'sub' => 'Paket penugasan Anda'],
-                ['label' => 'Antrean Persetujuan Awal', 'val' => $antreanAwal.' Berkas', 'icon' => 'clock', 'sub' => 'Usulan masuk tahap PPK'],
-                ['label' => 'Total Nilai Kontrak', 'val' => 'Rp '.number_format($totalKontrak, 0, ',', '.'), 'icon' => 'document-check', 'sub' => 'Kontrak aktif'],
-                ['label' => 'Paket Tender / Seleksi (>200Jt)', 'val' => $tenderCount.' Paket', 'icon' => 'shield-check', 'sub' => 'Paket skala besar'],
-                ['label' => 'Memo Bayar Menunggu Persetujuan', 'val' => $memoPending.' Berkas', 'icon' => 'document-text', 'sub' => 'Persetujuan pembayaran'],
-                ['label' => 'Total Pencairan Dana', 'val' => 'Rp '.number_format($totalCair, 0, ',', '.'), 'icon' => 'check-circle', 'sub' => 'Dana sudah cair'],
+                ['label' => 'Total Paket Komitmen PPK', 'val' => $pakets->count().' Paket', 'sub' => 'Paket penugasan Anda'],
+                ['label' => 'Antrean Persetujuan Awal', 'val' => $antreanAwal.' Berkas', 'sub' => 'Usulan masuk tahap PPK'],
+                ['label' => 'Total Nilai Kontrak', 'val' => 'Rp '.number_format($totalKontrak, 0, ',', '.'), 'sub' => 'Kontrak aktif'],
+                ['label' => 'Paket Tender / Seleksi (>200Jt)', 'val' => $tenderCount.' Paket', 'sub' => 'Paket skala besar'],
+                ['label' => 'Memo Bayar Menunggu Persetujuan', 'val' => $memoPending.' Berkas', 'sub' => 'Persetujuan pembayaran'],
+                ['label' => 'Total Pencairan Dana', 'val' => 'Rp '.number_format($totalCair, 0, ',', '.'), 'sub' => 'Dana sudah cair'],
             ],
             'columns' => ['No.', 'Nomor Paket', 'Nama Paket Pengadaan', 'Metode Pengadaan', 'Nilai Kontrak / Perkiraan Harga', 'Status Paket'],
             'rows' => $rows,

@@ -13,7 +13,6 @@ namespace App\Http\Controllers;
 use App\Models\Reminder;
 use App\Services\Notifikasi\ManageReminderScheduleService;
 use App\Services\Notifikasi\NotifikasiFeedService;
-use App\Services\PengadaanNotificationService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -26,7 +25,7 @@ use Illuminate\View\View;
  * mempertahankan seluruh route action `notifikasi.*` dan API `/api/notifikasi-terbaru` sambil
  * mendelegasikan penyusunan kueri feed dan mutasi baca ke `NotifikasiFeedService`.
  *
- * Parameter konstruktor: `$notificationService` & `$feedService` (opsional, disuntikkan via DI).
+ * Parameter konstruktor: `$feedService` & `$scheduleManager` (opsional, disuntikkan via DI).
  * Nilai kembali         : Instance controller grup rute `notifikasi.*`.
  *
  * Contoh pemanggilan:
@@ -39,7 +38,6 @@ class NotifikasiUserController extends Controller
     public ?ManageReminderScheduleService $scheduleManager = null;
 
     public function __construct(
-        public ?PengadaanNotificationService $notificationService = null,
         ?NotifikasiFeedService $feedService = null,
         ?ManageReminderScheduleService $scheduleManager = null
     ) {
@@ -58,11 +56,6 @@ class NotifikasiUserController extends Controller
         return view('notifikasi.index', $this->feedService->buildIndexData(Auth::user(), $request));
     }
 
-    public function index(Request $request): View
-    {
-        return $this->notifikasiIndex($request);
-    }
-
     /**
      * menandai satu notifikasi milik pengguna aktif sebagai sudah dibaca.
      */
@@ -71,11 +64,6 @@ class NotifikasiUserController extends Controller
         $this->feedService->markAsRead(Auth::user(), $id);
 
         return back()->with('success', 'Notifikasi berhasil ditandai sebagai dibaca.');
-    }
-
-    public function markAsRead(Request $request, int $id): RedirectResponse
-    {
-        return $this->markAsReadWeb($request, $id);
     }
 
     /**
@@ -88,11 +76,6 @@ class NotifikasiUserController extends Controller
         return back()->with('success', 'Semua notifikasi berhasil ditandai sebagai telah dibaca.');
     }
 
-    public function markAllRead(Request $request): RedirectResponse
-    {
-        return $this->markAllReadWeb($request);
-    }
-
     /**
      * menyembunyikan (dismiss) notifikasi tertentu dari toast/pop-up sekaligus menandainya telah dibaca.
      */
@@ -101,11 +84,6 @@ class NotifikasiUserController extends Controller
         $this->feedService->dismiss(Auth::user(), $id);
 
         return back()->with('success', 'Pemberitahuan telah ditandai.');
-    }
-
-    public function dismiss(Request $request, int $id): RedirectResponse
-    {
-        return $this->dismissNotificationWeb($request, $id);
     }
 
     /**

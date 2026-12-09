@@ -152,13 +152,13 @@
                             <div class="rounded-xl border border-slate-100 p-4 bg-slate-50/50 space-y-2">
                                 <div class="flex items-center justify-between">
                                     <span class="text-xs font-bold text-slate-700 uppercase">
-                                        {{ str_replace('_', ' ', $vp->role_verifikator ?? $vp->peran_verifikator) }}
+                                        {{ str_replace('_', ' ', $vp->role_verifikator) }}
                                     </span>
-                                    <x-status-badge :status="$vp->status_keputusan ?? $vp->status_verifikasi" size="sm" />
+                                    <x-status-badge :status="$vp->status_keputusan" size="sm" />
                                 </div>
                                 <div class="text-[11px] text-slate-500">{{ $vp->user->nama ?? '-' }}</div>
                                 <p class="text-xs text-slate-700 bg-white p-2.5 rounded-lg border border-slate-100 leading-relaxed">
-                                    {{ $vp->catatan_alasan ?? $vp->catatan ?? 'Tidak ada catatan tertulis.' }}
+                                    {{ $vp->catatan_alasan ?: 'Tidak ada catatan tertulis.' }}
                                 </p>
                                 @if(!empty($vp->nomor_memo) || !empty($vp->file_memo))
                                     <div class="text-xs text-slate-600 bg-blue-50/60 p-2 rounded-lg border border-blue-100 flex items-center justify-between">
@@ -172,7 +172,7 @@
                                     </div>
                                 @endif
                                 <div class="text-[10px] text-slate-400 text-right">
-                                    {{ $vp->tanggal_keputusan ? date('d/m/Y H:i', strtotime($vp->tanggal_keputusan)) : ($vp->tanggal_verifikasi ? $vp->tanggal_verifikasi->format('d/m/Y H:i') : '-') }}
+                                    {{ $vp->tanggal_keputusan ? $vp->tanggal_keputusan->format('d/m/Y H:i') : '-' }}
                                 </div>
                             </div>
                         @endforeach

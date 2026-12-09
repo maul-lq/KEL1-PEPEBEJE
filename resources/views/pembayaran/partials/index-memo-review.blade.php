@@ -37,7 +37,7 @@
                         @php
                             $memoPay = $memo->pembayaran;
                             $memoPkt = $memoPay?->paket;
-                            $perikatanFile = $memoPkt?->kontrakSpk?->file_spk ?: $memoPay?->file_dokumen_perikatan;
+                            $perikatanFile = $memoPkt?->kontrakSpk?->file_spk;
                             $bastFile = $memoPkt?->penerimaanBarang?->sortByDesc('id_penerimaan')?->first()?->file_bast_signed;
                         @endphp
                         <div class="space-y-1">
@@ -83,8 +83,6 @@
 
                         <form action="{{ route('pembayaran.memo.approve') }}" method="POST" enctype="multipart/form-data" class="flex flex-col sm:flex-row flex-wrap items-end sm:items-center gap-2 shrink-0">
                             @csrf
-                            {{-- mempertahankan id_memo dan id_memo_bayar sekaligus demi kompatibilitas validasi backend yang sudah ada. --}}
-                            <input type="hidden" name="id_memo" value="{{ $memo->id }}">
                             <input type="hidden" name="id_memo_bayar" value="{{ $memo->id }}">
 
                             <div class="flex flex-col gap-1">
@@ -102,7 +100,7 @@
                                        class="h-9 rounded-lg border border-slate-200 bg-white px-2 py-1 text-[11px] text-slate-600 w-48 file:mr-1 file:py-0.5 file:px-2 file:rounded file:border-0 file:text-[10px] file:bg-blue-100 file:text-[#0969da] cursor-pointer">
                             </div>
 
-                            <input type="text" name="catatan" placeholder="Catatan persetujuan..." class="h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-700 w-44">
+                            <input type="text" name="catatan_memo" placeholder="Catatan persetujuan..." class="h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-700 w-44">
 
                             <div class="flex items-center gap-1.5">
                                 <button type="submit" name="status_memo" value="disetujui" class="h-9 px-3.5 rounded-lg bg-emerald-600 text-xs font-bold text-white hover:bg-emerald-700 transition cursor-pointer">

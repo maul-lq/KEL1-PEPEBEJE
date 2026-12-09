@@ -53,7 +53,7 @@ final class BuildAuditRiwayatList
     {
         $user->loadMissing(['unit', 'roleEntity.permissions']);
 
-        $auditQuery = AuditLog::with('user')->latest('waktu_log');
+        $auditQuery = AuditLog::query()->latest('waktu_log');
         $hasGlobalAudit = $user->hasPermission('audit_log.view');
 
         // Jika pengguna bukan auditor global, batasi kueri audit pada entitas miliknya dan modul izin aktifnya.
@@ -139,8 +139,8 @@ final class BuildAuditRiwayatList
         }
 
         $auditLogsRaw = $auditQuery->take(80)->get();
-        $permohonanLookup = PermohonanPengadaan::with('unit')->get()->keyBy('nomor_surat');
-        $paketLookup = PaketPengadaan::with('permohonan.unit')->get()->keyBy('nomor_paket');
+        $permohonanLookup = PermohonanPengadaan::all()->keyBy('nomor_surat');
+        $paketLookup = PaketPengadaan::with('permohonan')->get()->keyBy('nomor_paket');
 
         $riwayatList = [];
         foreach ($auditLogsRaw as $log) {
@@ -237,16 +237,12 @@ final class BuildAuditRiwayatList
         $revisiStr = ($permohonan && ! empty($permohonan->id_surat_asal_revisi)) ? 'Revisi ke-1' : 'Revisi ke-0';
 
         $statusText = 'Dalam Proses';
-        $statusColor = 'blue';
         if (stripos($log->jenis_aksi, 'ACC') !== false || stripos($log->alasan ?? '', 'disetujui') !== false) {
             $statusText = 'Disetujui';
-            $statusColor = 'emerald';
         } elseif (stripos($log->jenis_aksi, 'TOLAK') !== false || stripos($log->alasan ?? '', 'ditolak') !== false) {
             $statusText = 'Ditolak';
-            $statusColor = 'rose';
         } elseif ($permohonan && in_array($permohonan->status_permohonan, ['disetujui', 'selesai'], true)) {
             $statusText = 'Disetujui';
-            $statusColor = 'emerald';
         }
 
         $waktuCarbon = $log->waktu_log ?? now();
@@ -255,8 +251,6 @@ final class BuildAuditRiwayatList
             'id' => 'log_'.$log->id_log,
             'waktu' => $waktuCarbon->translatedFormat('d M Y, H:i'),
             'waktu_raw' => $waktuCarbon->toIso8601String(),
-            'tahun' => (int) $waktuCarbon->format('Y'),
-            'bulan' => (int) $waktuCarbon->format('m'),
             'nama_pengadaan' => $namaPengadaan,
             'nomor_surat' => $nomorSurat ?? '',
             'kode_unit' => $kodeUnitLog ?: ($permohonan?->kode_unit ?? ''),
@@ -264,7 +258,6 @@ final class BuildAuditRiwayatList
             'aktivitas' => $log->alasan ?: ($log->jenis_aksi.' pada '.$log->nama_entitas),
             'jenis_aktivitas' => LaporanRowFormatter::resolveJenisAktivitas($log->jenis_aksi),
             'status' => $statusText,
-            'status_color' => $statusColor,
             'link' => $link,
         ];
     }

@@ -15,13 +15,11 @@ namespace App\Http\Controllers;
 use App\Models\AnggaranMAK;
 use App\Models\AuditLog;
 use App\Models\PermohonanPengadaan;
-use App\Models\Unit;
 use App\Models\User;
 use App\Rules\DokumenUploadRule;
 use App\Services\Permohonan\QueryFilteredPermohonan;
 use App\Services\Permohonan\RevisePermohonanUsulan;
 use App\Services\Permohonan\StorePermohonanUsulan;
-use App\Services\Permohonan\SyncParalelApprovalPermohonan;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -45,13 +43,11 @@ class PermohonanPengadaanController extends Controller
      *
      * @param  StorePermohonanUsulan  $storeUsulan  Layanan penciptaan usulan baru dan inisialisasi verifikasi.
      * @param  RevisePermohonanUsulan  $reviseUsulan  Layanan pembaruan revisi dan penyesuaian saldo MAK.
-     * @param  SyncParalelApprovalPermohonan  $syncApproval  Layanan sinkronisasi kelulusan paralel menuju PPBJ.
      * @return void
      */
     public function __construct(
         protected StorePermohonanUsulan $storeUsulan,
         protected RevisePermohonanUsulan $reviseUsulan,
-        protected SyncParalelApprovalPermohonan $syncApproval,
     ) {}
 
     /**
@@ -77,11 +73,13 @@ class PermohonanPengadaanController extends Controller
             ->latest('tanggal_pengajuan')
             ->paginate(15)
             ->withQueryString();
-        $units = Unit::all();
-        $makList = AnggaranMAK::orderBy('kode_mak')->get();
-        $ppkUsers = User::eligibleForPpk()->get();
 
-        return view('permohonan.index', compact('permohonanList', 'user', 'units', 'makList', 'ppkUsers'));
+        // memuat daftar MAK dan akun PPK hanya bagi pemegang izin alokasi MAK agar user non-Perencanaan tidak mengeksekusi query mubazir.
+        $canAlokasiMak = $user->hasPermission('anggaran.mak_alokasi');
+        $makList = $canAlokasiMak ? AnggaranMAK::orderBy('kode_mak')->get() : collect();
+        $ppkUsers = $canAlokasiMak ? User::eligibleForPpk()->get() : collect();
+
+        return view('permohonan.index', compact('permohonanList', 'makList', 'ppkUsers'));
     }
 
     /**
@@ -106,13 +104,11 @@ class PermohonanPengadaanController extends Controller
         $permohonan = PermohonanPengadaan::with([
             'unit',
             'user',
-            'indukSplit',
             'anakSplit',
             'alokasiMak',
             'verifikasiParalel.user',
             'paketPengadaan.penerimaanBarang.fotoDokumentasi',
             'paketPengadaan.pembayaran.transaksiPencairan',
-            'paket.kontrak.penerimaan',
         ])->whereIn('nomor_surat', $candidateIds)
             ->firstOrFail();
 
@@ -121,19 +117,21 @@ class PermohonanPengadaanController extends Controller
             abort(403, 'Akses Ditolak: Anda hanya dapat melihat detail permohonan yang Anda ajukan sendiri.');
         }
 
-        $makList = AnggaranMAK::orderBy('kode_mak')->get();
-        $ppkUsers = User::eligibleForPpk()->get();
+        // memuat daftar MAK dan akun PPK hanya bagi pemegang izin alokasi MAK agar halaman detail tetap ringan bagi pemohon biasa.
+        $canAlokasiMak = $user->hasPermission('anggaran.mak_alokasi');
+        $makList = $canAlokasiMak ? AnggaranMAK::orderBy('kode_mak')->get() : collect();
+        $ppkUsers = $canAlokasiMak ? User::eligibleForPpk()->get() : collect();
 
         return view('permohonan.show', compact('permohonan', 'makList', 'ppkUsers'));
     }
 
     /**
-     * Memvalidasi izin pembuatan permohonan dan menyiapkan daftar unit kerja pada formulir.
+     * Memvalidasi izin pembuatan permohonan sebelum menampilkan formulir mandiri pengajuan baru.
      *
      * Tujuan: menolak akses dengan 403 bila pengguna tidak memiliki izin `permohonan.create`
      * agar hanya pengusul berwenang yang dapat membuka formulir pengajuan.
      *
-     * @return View Halaman `permohonan.create` dengan variabel `$units`.
+     * @return View Halaman `permohonan.create`.
      *
      * Contoh pemanggilan:
      * `$view = $this->permohonanCreate();`
@@ -144,9 +142,7 @@ class PermohonanPengadaanController extends Controller
             abort(403, 'Akses Ditolak: Peran Anda tidak memiliki izin untuk membuat usulan permohonan.');
         }
 
-        $units = Unit::all();
-
-        return view('permohonan.create', compact('units'));
+        return view('permohonan.create');
     }
 
     /**
@@ -220,7 +216,6 @@ class PermohonanPengadaanController extends Controller
             'tujuan_pengadaan_ringkas' => ['nullable', 'string', 'max:500'],
             'anggaran_diajukan' => ['required', 'numeric', 'min:1'],
             'keterangan_revisi' => ['nullable', 'string'],
-            'file_kak' => ['nullable', DokumenUploadRule::pdfOnly()],
             'dokumen_lampiran' => ['nullable', 'array', 'max:5'],
             'dokumen_lampiran.*' => ['nullable', 'file', 'max:15360', 'mimes:pdf,doc,docx,xls,xlsx,png,jpg,jpeg'],
         ]);
@@ -289,21 +284,5 @@ class PermohonanPengadaanController extends Controller
         }
 
         return redirect()->route('permohonan.index')->with('success', $successMessage);
-    }
-
-    /**
-     * Melakukan sinkronisasi otomatis status usulan yang telah lolos seluruh syarat verifikasi paralel.
-     *
-     * Tujuan: mengevaluasi pola AND-join (MAK Perencanaan tersedia + ACC Wadir 2 + ACC PPK)
-     * agar usulan yang sudah memenuhi tiga syarat tersebut langsung naik ke status `disetujui`.
-     *
-     * @return void
-     *
-     * Contoh pemanggilan:
-     * `app(PermohonanPengadaanController::class)->syncAllPermohonanDisetujuiParalel();`
-     */
-    public function syncAllPermohonanDisetujuiParalel(): void
-    {
-        $this->syncApproval->syncAll();
     }
 }

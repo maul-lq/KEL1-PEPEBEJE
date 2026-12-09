@@ -198,19 +198,14 @@ class ProcessPembayaranFlowService
         $pembayaran = Pembayaran::with(['paket', 'memoBayar'])->where('nomor_pembayaran', $nomorPembayaran)->firstOrFail();
 
         $validated = $request->validate([
-            'nomor_surat_pesanan' => ['nullable', 'string', 'max:100'],
             'nomor_kwitansi' => ['nullable', 'string', 'max:100'],
             'nomor_invoice' => ['nullable', 'string', 'max:100'],
-            'file_dokumen_perikatan' => ['nullable', DokumenUploadRule::pdfOrImage()],
             'file_kwitansi' => ['nullable', DokumenUploadRule::pdfOrImage()],
             'file_invoice' => ['nullable', DokumenUploadRule::pdfOrImage()],
             'file_dokumen_penunjang' => ['nullable', DokumenUploadRule::pdfOrImage()],
             'catatan_perbaikan_ppbj' => ['nullable', 'string'],
         ]);
 
-        if ($request->hasFile('file_dokumen_perikatan')) {
-            $pembayaran->file_dokumen_perikatan = $request->file('file_dokumen_perikatan')->store('dokumen_perikatan', 'public');
-        }
         if ($request->hasFile('file_kwitansi')) {
             $pembayaran->file_kwitansi = $request->file('file_kwitansi')->store('kwitansi_pembayaran', 'public');
         }
@@ -221,9 +216,6 @@ class ProcessPembayaranFlowService
             $pembayaran->file_dokumen_penunjang = $request->file('file_dokumen_penunjang')->store('penunjang', 'public');
         }
 
-        if ($request->filled('nomor_surat_pesanan')) {
-            $pembayaran->nomor_surat_pesanan = $validated['nomor_surat_pesanan'];
-        }
         if ($request->filled('nomor_kwitansi')) {
             $pembayaran->nomor_kwitansi = $validated['nomor_kwitansi'];
         }
@@ -277,13 +269,6 @@ class ProcessPembayaranFlowService
      */
     public function approveMemoBayar(Request $request, User $user): RedirectResponse
     {
-        if ($request->has('id_memo') && ! $request->has('id_memo_bayar')) {
-            $request->merge(['id_memo_bayar' => $request->id_memo]);
-        }
-        if ($request->has('catatan') && ! $request->has('catatan_memo')) {
-            $request->merge(['catatan_memo' => $request->catatan]);
-        }
-
         $validated = $request->validate([
             'id_memo_bayar' => ['required', 'exists:memo_bayar,id'],
             'status_memo' => ['required', 'in:disetujui,ditolak'],

@@ -203,7 +203,8 @@ class ProcessReviuDokumenService
             'catatan_alasan.required_if' => 'Catatan alasan penolakan wajib diisi saat mengembalikan dokumen pengadaan ke Unit Pengadaan.',
         ]);
 
-        $paket = PaketPengadaan::with(['permohonan', 'reviuDokumen'])->where('nomor_paket', $validated['nomor_paket'])->firstOrFail();
+        // hanya memuat relasi permohonan yang dibutuhkan notifikasi pengembalian dokumen tanpa menarik koleksi reviuDokumen.
+        $paket = PaketPengadaan::with(['permohonan'])->where('nomor_paket', $validated['nomor_paket'])->firstOrFail();
 
         if (! $user->hasPermission('paket.view_all') && (int) $paket->id_user_ppk !== (int) $user->id_user) {
             abort(403, 'Akses Ditolak: Anda tidak berhak memproses paket yang ditugaskan ke akun PPK lain.');

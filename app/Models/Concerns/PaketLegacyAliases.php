@@ -5,7 +5,7 @@
  *
  * Penulis   : Rizlrad Fz
  * Lisensi   : GNU General Public License v3.0 (GPL-3.0)
- * Ringkasan : Trait accessor/mutator kompatibilitas atribut lama (`kode_paket`, `ppbj_user_id`, `metode_pengadaan`, `kode_mak`) pada model PaketPengadaan.
+ * Ringkasan : Trait accessor/mutator kompatibilitas atribut lama (`kode_paket`, `metode_pengadaan`) pada model PaketPengadaan.
  */
 
 namespace App\Models\Concerns;
@@ -54,20 +54,6 @@ trait PaketLegacyAliases
     }
 
     /**
-     * Menyediakan mutator alias `ppbj_user_id` untuk memetakan input lama langsung ke kolom `id_user_ppbj`.
-     *
-     * @param  int|null  $value  ID user PPBJ penanggung jawab.
-     * @return void Tidak mengembalikan nilai.
-     *
-     * Contoh pemanggilan:
-     * `$paket->ppbj_user_id = 5;`
-     */
-    public function setPpbjUserIdAttribute(?int $value): void
-    {
-        $this->attributes['id_user_ppbj'] = $value;
-    }
-
-    /**
      * Menyediakan accessor `metode_pengadaan` yang membaca kolom basis data `mekanisme_pengadaan`.
      *
      * @return string|null Metode pengadaan paket atau null.
@@ -94,19 +80,5 @@ trait PaketLegacyAliases
         if ($value !== null) {
             $this->attributes['mekanisme_pengadaan'] = $value;
         }
-    }
-
-    /**
-     * Menyediakan mutator no-op untuk `kode_mak` agar mass assignment lama yang mengirim kunci `kode_mak` tidak melempar exception.
-     *
-     * @param  string|null  $value  Diabaikan karena MAK kini disimpan di tabel permohonan dan alokasi_mak.
-     * @return void Tidak mengembalikan nilai.
-     *
-     * Contoh pemanggilan:
-     * `PaketPengadaan::create(['nomor_paket' => '...', 'kode_mak' => '521211']);`
-     */
-    public function setKodeMakAttribute(?string $value): void
-    {
-        // biarkan kosong demi kompatibilitas ke belakang tanpa menyimpan kolom duplikat di paket_pengadaan.
     }
 }

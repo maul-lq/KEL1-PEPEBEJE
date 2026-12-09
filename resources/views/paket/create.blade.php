@@ -29,28 +29,20 @@
         $makObj = $p->anggaranMak ?? ($p->alokasiMak?->first()?->anggaranMak ?? null);
         $verifWadir = $p->verifikasiParalel ? $p->verifikasiParalel->where('role_verifikator', 'wadir_2')->first() : null;
         $verifPpk = $p->verifikasiParalel ? $p->verifikasiParalel->where('role_verifikator', 'ppk')->first() : null;
-        $verifPerencanaan = $p->verifikasiParalel ? $p->verifikasiParalel->where('role_verifikator', 'perencanaan')->first() : null;
 
         return [$p->nomor_surat => [
             'nomorSurat' => $p->nomor_surat,
             'pagu' => $paguVal,
             'paguFormatted' => 'Rp ' . number_format($paguVal, 0, ',', '.'),
             'perihal' => $p->perihal ?? $p->judul_pengadaan ?? '',
-            'tujuan' => $p->tujuan_pengadaan_ringkas ?? 'Pengadaan fasilitas operasional sesuai Kerangka Acuan Kerja.',
             'unit' => $p->unit->nama_unit ?? $p->kode_unit ?? 'Unit Pengusul',
             'tanggalPengajuan' => $p->tanggal_pengajuan ? date('d M Y', strtotime($p->tanggal_pengajuan)) : '-',
-            'filePermohonan' => $p->file_surat_permohonan ? asset('storage/' . $p->file_surat_permohonan) : route('dokumen.pdf', ['jenis' => 'permohonan', 'id' => $p->nomor_surat]),
-            'fileKak' => $p->file_kak ? asset('storage/' . $p->file_kak) : null,
-            'fileSpek' => $p->file_spesifikasi_teknis ? asset('storage/' . $p->file_spesifikasi_teknis) : null,
             'dokumenLampiran' => $p->dokumen_lampiran_list,
             'kodeMak' => $p->kode_mak ?? ($makObj?->kode_mak ?? '-'),
-            'namaMak' => $makObj?->nama_mak ?? 'Pos Anggaran Kampus',
-            'paguMak' => 'Rp ' . number_format($makObj?->pagu_mak ?? 0, 0, ',', '.'),
+            'namaMak' => $makObj?->uraian_mak ?? 'Pos Anggaran Kampus',
+            'paguMak' => 'Rp ' . number_format($makObj?->pagu_anggaran ?? 0, 0, ',', '.'),
             'sisaMak' => (float) ($makObj?->sisa_pagu_mak ?? 0),
             'sisaMakFormatted' => 'Rp ' . number_format($makObj?->sisa_pagu_mak ?? 0, 0, ',', '.'),
-            'sumberDana' => $makObj?->sumber_dana ?? 'Anggaran PNJ 2026',
-            'nomorMemoMak' => $p->nomor_memo_ketersediaan_mak ?? ($p->nomor_memo_cek_mak ?? 'MEMO-MAK/' . date('Y') . '/' . substr(md5($p->nomor_surat), 0, 6)),
-            'catatanMemoMak' => $p->catatan_memo_ketersediaan_mak ?? ($verifPerencanaan?->catatan_alasan ?? 'Ketersediaan pos anggaran telah diverifikasi Subbagian Perencanaan.'),
             'wadirStatus' => $verifWadir ? ucwords($verifWadir->status_keputusan) : 'Disetujui',
             'wadirCatatan' => $verifWadir?->catatan_alasan ?? 'Usulan pengadaan disetujui untuk dibentuk paket oleh Unit Pengadaan.',
             'wadirTanggal' => $verifWadir?->tanggal_keputusan ? date('d M Y H:i', strtotime($verifWadir->tanggal_keputusan)) : date('d M Y'),
@@ -67,7 +59,6 @@
             },
             'ppkStatus' => $verifPpk ? ucwords($verifPpk->status_keputusan) : 'Disetujui',
             'ppkCatatan' => $verifPpk?->catatan_alasan ?? 'Usulan pengadaan disetujui untuk registrasi paket & penentuan metode belanja.',
-            'ppkTanggal' => $verifPpk?->tanggal_keputusan ? date('d M Y H:i', strtotime($verifPpk->tanggal_keputusan)) : date('d M Y'),
             'ppkNomorMemo' => $verifPpk?->nomor_memo ?? $p->nomor_memo_cek_mak ?? ('MEMO-PPK/' . date('Y') . '/' . substr(md5($p->nomor_surat), 0, 6)),
             'ppkFileMemo' => $verifPpk?->file_memo ? asset('storage/' . $verifPpk->file_memo) : ($p->file_memo_cek_mak ? asset('storage/' . $p->file_memo_cek_mak) : null),
         ]];

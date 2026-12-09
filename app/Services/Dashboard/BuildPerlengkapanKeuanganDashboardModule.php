@@ -239,7 +239,7 @@ class BuildPerlengkapanKeuanganDashboardModule
             'total_dana_cair' => $totalDanaCair,
             'total_dana_cair_compact' => $this->rupiahFormatter->format($totalDanaCair),
         ]);
-        $data['antrean_tagihan'] = Pembayaran::with(['paket.kontrakSpk.vendor', 'paket.kontrak.vendor', 'paket.vendor', 'pengaju.unit', 'memoBayar'])
+        $data['antrean_tagihan'] = Pembayaran::with(['paket.kontrakSpk.vendor', 'paket.vendor'])
             ->whereIn('status_pembayaran', ['perintah_bayar', 'spp_terbit'])
             ->latest('tanggal_perintah_bayar')
             ->take(5)

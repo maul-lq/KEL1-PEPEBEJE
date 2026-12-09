@@ -46,8 +46,7 @@
                     <label class="{{ $label }}">Pos Anggaran <span class="text-rose-500">*</span></label>
                     <select name="kode_mak" required class="{{ $field }}">
                         <option value="">-- Pilih Pos Anggaran --</option>
-                        @php $listMakGlobal = \App\Models\AnggaranMAK::orderBy('kode_mak')->get(); @endphp
-                        @foreach($listMakGlobal as $makItem)
+                        @foreach(($makList ?? collect()) as $makItem)
                             <option value="{{ $makItem->kode_mak }}" {{ $makItem->is_locked ? 'disabled' : '' }}>
                                 [{{ $makItem->kode_mak }}] {{ $makItem->uraian_mak }} (Sisa: Rp {{ number_format($makItem->sisa_pagu_mak, 0, ',', '.') }})
                             </option>
@@ -72,10 +71,9 @@
                 <label class="{{ $label }}">Pilih PPK Penanggung Jawab</label>
                 <select name="id_user_ppk_awal" class="{{ $field }}">
                     <option value="">-- Pilih Akun PPK --</option>
-                    @php $ppkList = \App\Models\User::eligibleForPpk()->get(); @endphp
-                    @foreach($ppkList as $ppkOpt)
-                        <option value="{{ $ppkOpt->id_user }}">{{ $ppkOpt->nama }} ({{ $ppkOpt->jabatan ?? 'PPK' }})</option>
-                    @endforeach
+                        @foreach(($ppkUsers ?? collect()) as $ppkOpt)
+                            <option value="{{ $ppkOpt->id_user }}">{{ $ppkOpt->nama }} ({{ $ppkOpt->jabatan ?? 'PPK' }})</option>
+                        @endforeach
                 </select>
             </div>
 
@@ -112,8 +110,7 @@
                     <label class="{{ $label }}">Pos Anggaran <span class="text-rose-500">*</span></label>
                     <select name="kode_mak" required class="{{ $field }}">
                         <option value="">-- Pilih Pos Anggaran --</option>
-                        @php $listMakGlobal = \App\Models\AnggaranMAK::orderBy('kode_mak')->get(); @endphp
-                        @foreach($listMakGlobal as $makItem)
+                        @foreach(($makList ?? collect()) as $makItem)
                             <option value="{{ $makItem->kode_mak }}" {{ $makItem->is_locked ? 'disabled' : '' }}>
                                 [{{ $makItem->kode_mak }}] {{ $makItem->uraian_mak }} (Sisa: Rp {{ number_format($makItem->sisa_pagu_mak, 0, ',', '.') }})
                             </option>
@@ -138,10 +135,9 @@
                 <label class="{{ $label }}">Pilih PPK Penanggung Jawab</label>
                 <select name="id_user_ppk_awal" class="{{ $field }}">
                     <option value="">-- Pilih Akun PPK --</option>
-                    @php $ppkList = \App\Models\User::eligibleForPpk()->get(); @endphp
-                    @foreach($ppkList as $ppkOpt)
-                        <option value="{{ $ppkOpt->id_user }}">{{ $ppkOpt->nama }} ({{ $ppkOpt->jabatan ?? 'PPK' }})</option>
-                    @endforeach
+                        @foreach(($ppkUsers ?? collect()) as $ppkOpt)
+                            <option value="{{ $ppkOpt->id_user }}">{{ $ppkOpt->nama }} ({{ $ppkOpt->jabatan ?? 'PPK' }})</option>
+                        @endforeach
                 </select>
             </div>
 

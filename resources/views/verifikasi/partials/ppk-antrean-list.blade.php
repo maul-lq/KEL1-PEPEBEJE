@@ -31,7 +31,6 @@
             @foreach($permohonanAntrean as $p)
                 @php
                     $vpWadir = $p->verifikasiParalel->where('role_verifikator', 'wadir_2')->first();
-                    $vpPerencanaan = $p->verifikasiParalel->where('role_verifikator', 'perencanaan')->first();
                     $vpPpk = $p->verifikasiParalel->where('role_verifikator', 'ppk')->where('id_user', Auth::id())->first();
                 @endphp
 
@@ -42,7 +41,7 @@
                         <div>
                             <div class="flex flex-wrap items-center gap-2">
                                 <span class="font-mono text-sm font-bold text-[#087F79]">{{ $p->nomor_surat }}</span>
-                                <x-status-badge :status="$p->status_permohonan ?? $p->status" size="sm" />
+                                <x-status-badge :status="$p->status_permohonan" size="sm" />
                                 @if($p->isSplit())
                                     <span class="rounded-full bg-indigo-50 text-indigo-800 border border-indigo-200 px-2 py-0.5 text-[10px] font-bold">
                                         Berkas Pecahan dari {{ $p->nomor_surat_induk_split }}
@@ -57,14 +56,14 @@
                         <div class="text-right">
                             <span class="text-[11px] text-slate-400 block">Tanggal Usulan: {{ $p->tanggal_pengajuan ? date('d/m/Y', strtotime($p->tanggal_pengajuan)) : '-' }}</span>
                             <div class="text-base font-extrabold text-[#087F79] font-mono">
-                                Rp {{ number_format($p->anggaran_diajukan ?? $p->estimasi_total_pagu, 0, ',', '.') }}
+                                Rp {{ number_format($p->estimasi_total_pagu ?? 0, 0, ',', '.') }}
                             </div>
                         </div>
                     </div>
 
                     <!-- Judul & Uraian -->
                     <div class="space-y-2">
-                        <h2 class="text-lg font-bold text-[#213153] leading-snug">{{ $p->perihal ?? $p->judul_pengadaan }}</h2>
+                        <h2 class="text-lg font-bold text-[#213153] leading-snug">{{ $p->judul_pengadaan }}</h2>
                         <p class="text-xs text-slate-600 leading-relaxed bg-slate-50/70 p-3 rounded-xl border border-slate-100">
                             {{ $p->tujuan_pengadaan_ringkas ?? 'Pengadaan barang/jasa untuk kebutuhan operasional dan peningkatan mutu institusi PNJ.' }}
                         </p>

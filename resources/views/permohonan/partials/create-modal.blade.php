@@ -19,8 +19,8 @@
 
             <!-- No Srikandi (Frame 135) -->
             <div class="space-y-1">
-                <label class="block text-xs font-bold text-slate-700">No Srikandi <span class="text-rose-500">*</span></label>
-                <input type="text" name="nomor_surat" required placeholder="Masukkan nomor Srikandi" 
+                <label class="block text-xs font-bold text-slate-700">No Surat <span class="text-rose-500">*</span></label>
+                <input type="text" name="nomor_surat" required placeholder="Masukkan nomor Surat" 
                        class="w-full h-10 px-3 rounded-lg border border-slate-300 text-sm focus:ring-2 focus:ring-[#3b82f6]/20 focus:border-[#3b82f6] outline-none">
             </div>
 

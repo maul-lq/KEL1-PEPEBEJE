@@ -271,13 +271,12 @@ class GoogleAuthController extends Controller
     /**
      * memutus tautan akun Google dari profil pengguna aktif sehingga login hanya bisa memakai kredensial lokal.
      *
-     * @param  Request  $request  menerima permintaan POST dari tombol putus tautan di halaman profil.
      * @return RedirectResponse mengarahkan kembali ke halaman profil dengan pesan sukses atau error bila belum tertaut.
      *
      * Contoh pemanggilan:
      * `POST /profile/google/unlink`
      */
-    public function unlinkGoogle(Request $request): RedirectResponse
+    public function unlinkGoogle(): RedirectResponse
     {
         /** @var User $currentUser */
         $currentUser = Auth::user();

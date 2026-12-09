@@ -24,7 +24,7 @@ use Illuminate\Support\Facades\DB;
  * Layanan Kueri & Persiapan Data Paket Pengadaan
  *
  * Menyediakan data untuk indeks paket, formulir pembuatan/perbaikan paket, detail paket, halaman split jenis,
- * halaman alih tugas PPK, serta penyelarasan status permohonan yang sudah lengkap persetujuan paralelnya.
+ * serta penyelarasan status permohonan yang sudah lengkap persetujuan paralelnya.
  *
  * Parameter konstruktor: Tidak ada.
  * Nilai kembali         : Peta variabel view siap render untuk `PaketPengadaanController`.
@@ -56,7 +56,7 @@ class QueryPaketPengadaanService
             'routing_ppk' => (clone $baseScopeQuery)->where('jalur_routing', PaketPengadaan::ROUTING_PPK)->count(),
         ];
 
-        $query = PaketPengadaan::with(['permohonan.unit', 'ppkUser', 'ppUser', 'vendor', 'pelaksanaBelanja'])
+        $query = PaketPengadaan::with(['permohonan.unit', 'ppkUser', 'ppUser', 'vendor'])
             ->forUser($user);
 
         if ($request->filled('q') || $request->filled('search')) {
@@ -99,7 +99,6 @@ class QueryPaketPengadaanService
             ? PermohonanPengadaan::with([
                 'unit',
                 'ppkAwal',
-                'indukSplit',
                 'anggaranMak',
                 'alokasiMak.anggaranMak',
                 'verifikasiParalel.user',
@@ -119,9 +118,6 @@ class QueryPaketPengadaanService
 
         $paketPerluPerbaikan = PaketPengadaan::with([
             'permohonan.unit',
-            'ppkUser',
-            'ppUser',
-            'vendor',
             'reviuDokumen.user',
         ])
             ->forUser($user)
@@ -133,9 +129,9 @@ class QueryPaketPengadaanService
     }
 
     /**
-     * Menyiapkan data permohonan disetujui, kandidat PPK/PP, dan daftar vendor untuk formulir registrasi paket.
+     * Menyiapkan data permohonan disetujui serta kandidat PPK dan PP untuk formulir registrasi paket.
      *
-     * @return array<string, mixed> Array `permohonanDisetujui`, `ppkUsers`, `ppUsers`, dan `vendors`.
+     * @return array<string, mixed> Array `permohonanDisetujui`, `ppkUsers`, dan `ppUsers`.
      *
      * Contoh pemanggilan:
      * `$data = $queryService->createViewData();`
@@ -147,7 +143,6 @@ class QueryPaketPengadaanService
         $permohonanDisetujui = PermohonanPengadaan::with([
             'unit',
             'ppkAwal',
-            'indukSplit',
             'anggaranMak',
             'alokasiMak.anggaranMak',
             'verifikasiParalel.user',
@@ -163,9 +158,8 @@ class QueryPaketPengadaanService
 
         $ppkUsers = User::eligibleForPpk()->get();
         $ppUsers = User::eligibleForPermissions(['reviu.pp'], User::ROLE_PP)->get();
-        $vendors = Vendor::orderBy('nama_vendor')->get();
 
-        return compact('permohonanDisetujui', 'ppkUsers', 'ppUsers', 'vendors');
+        return compact('permohonanDisetujui', 'ppkUsers', 'ppUsers');
     }
 
     /**
@@ -182,10 +176,7 @@ class QueryPaketPengadaanService
         $paket = PaketPengadaan::with([
             'permohonan.unit',
             'permohonan.anggaranMak',
-            'permohonan.verifikasiParalel.user',
             'reviuDokumen.user',
-            'ppkUser',
-            'ppUser',
             'vendor',
         ])->where('nomor_paket', $nomorPaket)->firstOrFail();
 
@@ -201,7 +192,7 @@ class QueryPaketPengadaanService
      *
      * @param  string  $nomorPaket  Nomor paket pengadaan target.
      * @param  User|null  $user  Pengguna aktif yang diperiksa izin lihatnya.
-     * @return array<string, mixed> Array berisi `paket` dan `ppkUsers`.
+     * @return array<string, mixed> Array berisi `paket`.
      *
      * Contoh pemanggilan:
      * `$data = $queryService->showViewData($nomorPaket, Auth::user());`
@@ -221,7 +212,7 @@ class QueryPaketPengadaanService
             'riwayatPpk.user',
             'kontrakSpk',
             'penerimaanBarang',
-            'pembayaran.memoBayar.user',
+            'pembayaran',
             'reviuDokumen.user',
         ])->where('nomor_paket', $nomorPaket)->firstOrFail();
 
@@ -229,26 +220,7 @@ class QueryPaketPengadaanService
             abort(403, 'Akses Ditolak: Paket pengadaan ini ditugaskan kepada PPK lain.');
         }
 
-        $ppkUsers = User::eligibleForPpk()->get();
-
-        return compact('paket', 'ppkUsers');
-    }
-
-    /**
-     * Memuat daftar paket terotorisasi dan daftar kandidat PPK untuk halaman alih tugas PPK.
-     *
-     * @param  User  $user  Pengguna aktif pemegang izin `paket.reassign_ppk`.
-     * @return array<string, mixed> Array `paketList` dan `ppkUsers`.
-     *
-     * Contoh pemanggilan:
-     * `$data = $queryService->reassignViewData(Auth::user());`
-     */
-    public function reassignViewData(User $user): array
-    {
-        $paketList = PaketPengadaan::with(['ppkUser'])->forUser($user)->get();
-        $ppkUsers = User::eligibleForPpk()->get();
-
-        return compact('paketList', 'ppkUsers');
+        return compact('paket');
     }
 
     /**
@@ -263,8 +235,7 @@ class QueryPaketPengadaanService
     {
         $this->syncAllPermohonanDisetujuiParalel();
 
-        $permohonanDisetujui = PermohonanPengadaan::with(['unit', 'anggaranMak'])
-            ->withoutArchived()
+        $permohonanDisetujui = PermohonanPengadaan::withoutArchived()
             ->whereIn('status_permohonan', [
                 PermohonanPengadaan::STATUS_DISETUJUI,
                 PermohonanPengadaan::STATUS_DIPROSES_PPBJ,

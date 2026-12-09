@@ -11,10 +11,8 @@
 import Alpine from 'alpinejs';
 import { browserNotificationControl, desktopNotificationManager } from './modules/notifikasi/app.js';
 import {
-    permohonanCreateModalUpload,
     permohonanCreatePage,
     permohonanQuickModal,
-    rupiahField,
     trackingManager,
 } from './modules/permohonan/app.js';
 import {
@@ -94,8 +92,6 @@ const alpineComponents = {
     profilePasswordForm,
     profileDeleteForm,
     permohonanCreatePage,
-    permohonanCreateModalUpload,
-    rupiahField,
     permohonanQuickModal,
     verifikasiMakForm,
     verifikasiKeputusanPpk,

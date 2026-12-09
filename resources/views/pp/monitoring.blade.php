@@ -163,6 +163,7 @@
                     <option value="reviu_dokumen" {{ request('status') === 'reviu_dokumen' ? 'selected' : '' }}>Sedang Direviu</option>
                     <option value="perlu_perbaikan" {{ request('status') === 'perlu_perbaikan' ? 'selected' : '' }}>Perlu Perbaikan</option>
                     <option value="menunggu_approval_ppk" {{ request('status') === 'menunggu_approval_ppk' ? 'selected' : '' }}>Menunggu Persetujuan PPK</option>
+                    <option value="siap_upload_dokumen_ppbj" {{ request('status') === 'siap_upload_dokumen_ppbj' ? 'selected' : '' }}>Disetujui PPK (Siap Kontrak)</option>
                     <option value="disetujui_ppk_siap_belanja_pp" {{ request('status') === 'disetujui_ppk_siap_belanja_pp' ? 'selected' : '' }}>Disetujui PPK (Siap Belanja)</option>
                     <option value="spk_terbit" {{ request('status') === 'spk_terbit' ? 'selected' : '' }}>Kontrak Terbit</option>
                     <option value="penerimaan_selesai" {{ request('status') === 'penerimaan_selesai' ? 'selected' : '' }}>Barang Diterima</option>
@@ -307,6 +308,10 @@
                                     @elseif($paket->status_paket === 'menunggu_approval_ppk')
                                         <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
                                             Menunggu Persetujuan PPK
+                                        </span>
+                                    @elseif($paket->status_paket === 'siap_upload_dokumen_ppbj')
+                                        <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-teal-50 text-teal-700 border border-teal-200">
+                                            Disetujui PPK (Siap Kontrak)
                                         </span>
                                     @elseif($paket->status_paket === 'disetujui_ppk_siap_belanja_pp')
                                         <span class="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-teal-50 text-teal-700 border border-teal-200">

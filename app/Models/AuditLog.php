@@ -62,42 +62,6 @@ class AuditLog extends Model
     ];
 
     /**
-     * Atribut tambahan yang otomatis disertakan dalam serialisasi model (JSON/Array).
-     *
-     * @var array<int, string>
-     */
-    protected $appends = [
-        'aksi',
-        'keterangan',
-    ];
-
-    /**
-     * menyediakan accessor `aksi` sebagai alias kompatibilitas dari kolom `jenis_aksi` untuk consumer/view terdahulu.
-     *
-     * @return string|null mengembalikan kode jenis aksi atau null bila belum disetel.
-     *
-     * Contoh pemanggilan:
-     * `$kodeAksi = $auditLog->aksi;`
-     */
-    public function getAksiAttribute(): ?string
-    {
-        return $this->attributes['jenis_aksi'] ?? null;
-    }
-
-    /**
-     * menyediakan accessor `keterangan` sebagai alias kompatibilitas dari kolom `alasan`.
-     *
-     * @return string|null mengembalikan teks alasan/catatan mutasi atau null bila kosong.
-     *
-     * Contoh pemanggilan:
-     * `$ket = $auditLog->keterangan;`
-     */
-    public function getKeteranganAttribute(): ?string
-    {
-        return $this->attributes['alasan'] ?? null;
-    }
-
-    /**
      * mengonversi kolom `waktu_log` ke instance Carbon agar pemformatan waktu lokal pada laporan konsisten.
      *
      * @return array<string, string> mengembalikan peta tipe cast atribut model.
