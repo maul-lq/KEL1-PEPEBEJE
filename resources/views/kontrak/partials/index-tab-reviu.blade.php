@@ -70,23 +70,7 @@
                                     id="nomor_paket_reviu"
                                     name="nomor_paket"
                                     required
-                                    @change="
-                                        let sel = $event.target.options[$event.target.selectedIndex];
-                                        selectedPaket = {
-                                            unit: sel.getAttribute('data-unit') || '',
-                                            hps: sel.getAttribute('data-hps') || 0,
-                                            status: sel.getAttribute('data-status') || '',
-                                            surat: sel.getAttribute('data-surat') || '',
-                                            fileDokumen: sel.getAttribute('data-file-dokumen') || '',
-                                            fileKak: sel.getAttribute('data-file-kak') || '',
-                                            fileSpek: sel.getAttribute('data-file-spek') || ''
-                                        };
-                                        if (['terdaftar', 'reviu_dokumen'].includes(selectedPaket.status) && {{ $canReviuPp ? 'true' : 'false' }}) {
-                                            selectedStatusReviu = 'terverifikasi_pp';
-                                        } else if (selectedPaket.status === 'menunggu_approval_ppk' && {{ $canReviuPpk ? 'true' : 'false' }}) {
-                                            selectedStatusReviu = 'disetujui';
-                                        }
-                                    "
+                                    @change="onSelectReviuPaket($event, {{ $canReviuPp ? 'true' : 'false' }}, {{ $canReviuPpk ? 'true' : 'false' }})"
                                     class="w-full h-11 rounded-xl border border-slate-200 bg-white px-3 text-xs text-slate-800 focus:border-[#0969da] focus:ring-2 focus:ring-[#0969da]/20"
                                 >
                                     <option value="">-- Pilih Paket Pengadaan --</option>
@@ -98,8 +82,7 @@
                                             data-status="{{ $pktR->status_paket }}"
                                             data-surat="{{ $pktR->nomor_surat ?? '-' }}"
                                             data-file-dokumen="{{ $pktR->file_dokumen_pengadaan ? asset('storage/' . $pktR->file_dokumen_pengadaan) : '' }}"
-                                            data-file-kak="{{ $pktR->permohonan && $pktR->permohonan->file_kak ? asset('storage/' . $pktR->permohonan->file_kak) : '' }}"
-                                            data-file-spek="{{ $pktR->permohonan && $pktR->permohonan->file_spesifikasi_teknis ? asset('storage/' . $pktR->permohonan->file_spesifikasi_teknis) : '' }}"
+                                            data-dokumen-lampiran="{{ json_encode($pktR->permohonan?->dokumen_lampiran_list ?? [], JSON_UNESCAPED_SLASHES) }}"
                                         >
                                             [{{ $pktR->nomor_paket }}] {{ $pktR->nama_paket }} &bull; Perkiraan: Rp {{ number_format($pktR->nilai_hps, 0, ',', '.') }} &bull; {{ strtoupper(str_replace('_', ' ', $pktR->jalur_routing)) }}
                                         </option>
@@ -175,20 +158,17 @@
                                                 <span>Dokumen Unit Pengadaan</span>
                                             </a>
                                         </template>
-                                        <template x-if="selectedPaket.fileKak">
-                                            <a :href="selectedPaket.fileKak" target="_blank" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-amber-300 text-amber-900 font-medium hover:bg-amber-100/50 shadow-xs">
-                                                <svg class="size-3.5 text-amber-700" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-                                                <span>Kerangka Acuan Kerja</span>
+                                        <template x-for="(doc, idx) in (selectedPaket.dokumenLampiran || [])" :key="doc.path || idx">
+                                            <a :href="doc.url" target="_blank" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-amber-300 text-amber-900 font-medium hover:bg-amber-100/50 shadow-xs">
+                                                <svg class="size-3.5 text-amber-700 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                                                <span class="max-w-[200px] truncate" :title="doc.name" x-text="doc.name"></span>
                                             </a>
                                         </template>
-                                        <template x-if="selectedPaket.fileSpek">
-                                            <a :href="selectedPaket.fileSpek" target="_blank" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white border border-amber-300 text-amber-900 font-medium hover:bg-amber-100/50 shadow-xs">
-                                                <svg class="size-3.5 text-amber-700" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
-                                                <span>Spesifikasi Teknis</span>
-                                            </a>
-                                        </template>
-                                        <template x-if="!selectedPaket.fileDokumen && !selectedPaket.fileKak && !selectedPaket.fileSpek">
+                                        <template x-if="!selectedPaket.surat">
                                             <span class="text-amber-800 text-[11px] italic">Pilih paket untuk melihat tautan berkas telaah.</span>
+                                        </template>
+                                        <template x-if="selectedPaket.surat && !selectedPaket.fileDokumen && (!selectedPaket.dokumenLampiran || selectedPaket.dokumenLampiran.length === 0)">
+                                            <span class="text-amber-800 text-[11px] italic">Belum ada berkas lampiran yang diunggah pada paket ini.</span>
                                         </template>
                                     </div>
                                 </div>

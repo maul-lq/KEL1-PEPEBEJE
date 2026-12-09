@@ -20,7 +20,7 @@ import { buildPdfUrl, formatFileSize } from './trackingStepAndTimeline.js';
 export function dispatchItemPdfPreview(target) {
     if (!target) return;
     const url = buildPdfUrl(target);
-    const title = target.fileName || (target.file_surat_permohonan ? String(target.file_surat_permohonan).split('/').pop() : 'Surat_Permohonan.pdf');
+    const title = target.fileName || (Array.isArray(target.dokumenList) && target.dokumenList[0]?.name ? target.dokumenList[0].name : 'Surat_Permohonan.pdf');
     window.dispatchEvent(new CustomEvent('open-preview-doc', {
         detail: {
             title: title,
@@ -154,24 +154,6 @@ export function openRevisiPermohonanModal(state, target) {
                     isExisting: true,
                 });
             });
-        } else {
-            const fn = state.revisiTarget.fileName || 'Surat Permohonan Pengadaan.pdf';
-            state.revisiExistingFiles.push({
-                id: 'existing_1',
-                name: fn,
-                formattedSize: '245 KB',
-                pageCount: 2,
-                isExisting: true,
-            });
-            if (state.revisiTarget.file_kak) {
-                state.revisiExistingFiles.push({
-                    id: 'existing_kak',
-                    name: String(state.revisiTarget.file_kak).split('/').pop(),
-                    formattedSize: '410 KB',
-                    pageCount: 3,
-                    isExisting: true,
-                });
-            }
         }
         state.revisiNominal = state.revisiTarget.anggaran_diajukan || state.revisiTarget.estimasi_total_pagu || '';
     }

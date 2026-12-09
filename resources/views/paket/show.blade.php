@@ -57,7 +57,7 @@
             'selesai' => 8,
         ];
         $currentStep = $stepMap[$paket->status_paket] ?? 3;
-        $isBelanjaLangsung = $paket->jalur_routing === 'langsung_sd_50jt' || (float)($paket->nilai_hps ?: $paket->alokasi_pagu_paket) <= 50000000;
+        $isBelanjaLangsung = $paket->jalur_routing === 'langsung_sd_50jt' || (float) $paket->nilai_hps <= 50000000;
     @endphp
 
     {{-- 1. Stepper 8 Siklus --}}
@@ -180,11 +180,11 @@
                             Rp {{ number_format($paket->nilai_hps, 0, ',', '.') }}
                         </dd>
                     </div>
-                    @if($paket->nilai_hasil_negosiasi)
+                    @if($paket->nominal_harga_akhir)
                         <div>
-                            <dt class="text-slate-400">Hasil Negosiasi:</dt>
+                            <dt class="text-slate-400">Nominal Harga Akhir:</dt>
                             <dd class="text-sm font-bold font-mono text-[#0969da]">
-                                Rp {{ number_format($paket->nilai_hasil_negosiasi, 0, ',', '.') }}
+                                Rp {{ number_format($paket->nominal_harga_akhir, 0, ',', '.') }}
                             </dd>
                         </div>
                     @endif

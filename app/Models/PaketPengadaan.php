@@ -115,8 +115,6 @@ class PaketPengadaan extends Model
         'metode_pengadaan',
         'jalur_routing',
         'nilai_hps',
-        'nominal_harga_perkiraan',
-        'alokasi_pagu_paket',
         'file_dokumen_pengadaan',
         'status_paket',
         'nomor_surat',
@@ -126,7 +124,6 @@ class PaketPengadaan extends Model
         'id_user_ppk',
         'alasan_pengalihan_ppk',
         'id_user_pp',
-        'nilai_hasil_negosiasi',
         'nominal_harga_akhir',
         'catatan_verifikasi_pp',
         'id_vendor',
@@ -137,7 +134,7 @@ class PaketPengadaan extends Model
     ];
 
     /**
-     * Mengonversi kolom nominal HPS/pagu/negosiasi ke desimal 2 digit serta tanggal registrasi dan belanja ke Carbon.
+     * Mengonversi kolom nominal HPS dan harga akhir ke desimal 2 digit serta tanggal registrasi dan belanja ke Carbon.
      *
      * @return array<string, string> Peta tipe cast atribut model.
      *
@@ -148,9 +145,6 @@ class PaketPengadaan extends Model
     {
         return [
             'nilai_hps' => 'decimal:2',
-            'nominal_harga_perkiraan' => 'decimal:2',
-            'alokasi_pagu_paket' => 'decimal:2',
-            'nilai_hasil_negosiasi' => 'decimal:2',
             'nominal_harga_akhir' => 'decimal:2',
             'tanggal_registrasi_paket' => 'datetime',
             'tanggal_eksekusi_belanja' => 'datetime',
@@ -158,7 +152,7 @@ class PaketPengadaan extends Model
     }
 
     /**
-     * Menyinkronkan kolom kembar (HPS vs harga perkiraan, harga akhir vs negosiasi), pewarisan PPK awal, dan aturan bebas memo PPBJ pada >200jt.
+     * Melengkapi nilai default platform/mekanisme, pewarisan PPK awal, dan aturan bebas memo PPBJ pada jalur >200jt.
      *
      * @return void Tidak mengembalikan nilai.
      *
@@ -168,22 +162,6 @@ class PaketPengadaan extends Model
     protected static function booted(): void
     {
         static::creating(function (PaketPengadaan $model) {
-            // menjaga sinkronisasi dua pasang kolom nominal agar modul lama maupun notulensi terbaru selalu membaca angka yang sama.
-            if (empty($model->nilai_hps) && ! empty($model->nominal_harga_perkiraan)) {
-                $model->nilai_hps = $model->nominal_harga_perkiraan;
-            }
-            if (empty($model->nominal_harga_perkiraan) && ! empty($model->nilai_hps)) {
-                $model->nominal_harga_perkiraan = $model->nilai_hps;
-            }
-            if (empty($model->nilai_hasil_negosiasi) && ! empty($model->nominal_harga_akhir)) {
-                $model->nilai_hasil_negosiasi = $model->nominal_harga_akhir;
-            }
-            if (empty($model->nominal_harga_akhir) && ! empty($model->nilai_hasil_negosiasi)) {
-                $model->nominal_harga_akhir = $model->nilai_hasil_negosiasi;
-            }
-            if (empty($model->alokasi_pagu_paket)) {
-                $model->alokasi_pagu_paket = $model->nilai_hps ?? 0;
-            }
             if (empty($model->platform_pengadaan)) {
                 $model->platform_pengadaan = 'SPSE';
             }
@@ -224,12 +202,6 @@ class PaketPengadaan extends Model
         });
 
         static::saving(function (PaketPengadaan $model) {
-            if ($model->isDirty('nominal_harga_akhir') && ! $model->isDirty('nilai_hasil_negosiasi') && $model->nominal_harga_akhir !== null) {
-                $model->nilai_hasil_negosiasi = $model->nominal_harga_akhir;
-            } elseif ($model->isDirty('nilai_hasil_negosiasi') && ! $model->isDirty('nominal_harga_akhir') && $model->nilai_hasil_negosiasi !== null) {
-                $model->nominal_harga_akhir = $model->nilai_hasil_negosiasi;
-            }
-
             if ($model->jalur_routing === self::ROUTING_PPK || (float) ($model->nilai_hps ?? 0) > 200000000) {
                 $model->nomor_memo_ppbj = null;
             }

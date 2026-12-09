@@ -230,7 +230,7 @@
                             @php
                                 $lastReviu = $paket->reviuDokumen->last();
                                 $hps = (float) $paket->nilai_hps;
-                                $nego = $paket->nilai_hasil_negosiasi ?? $paket->nominal_harga_akhir;
+                                $nego = $paket->nominal_harga_akhir;
                                 $selisih = $nego ? ($hps - (float) $nego) : null;
                             @endphp
                             <tr class="hover:bg-blue-50/30 transition-colors">

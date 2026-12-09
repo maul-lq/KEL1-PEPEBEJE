@@ -116,7 +116,7 @@
                                             $vpWadir = $p->verifikasiParalel->firstWhere('role_verifikator', 'wadir_2');
                                             $vpPpk = $p->verifikasiParalel->firstWhere('role_verifikator', 'ppk');
                                             $fileWadir = $vpWadir?->file_memo ?? $p->file_memo_ketersediaan_mak;
-                                            $filePpk = $vpPpk?->file_memo ?? $p->file_memo_cek_mak;
+                                            $filePpk = $vpPpk?->file_memo;
                                         @endphp
                                         <div class="space-y-1.5">
                                             {{-- Memo Wadir 2 --}}
@@ -134,7 +134,7 @@
                                             {{-- Memo PPK --}}
                                             <div class="text-[11px] text-slate-700">
                                                 <span class="text-slate-400 font-bold text-[10px]">PPK:</span>
-                                                <strong class="font-mono text-blue-800">{{ $vpPpk?->nomor_memo ?? $p->nomor_memo_cek_mak ?? 'Terbit Resmi' }}</strong>
+                                                <strong class="font-mono text-blue-800">{{ $vpPpk?->nomor_memo ?? 'Terbit Resmi' }}</strong>
                                                 @if($filePpk)
                                                     <a href="{{ asset('storage/' . $filePpk) }}" target="_blank" class="inline-flex items-center gap-0.5 text-[10px] font-bold text-[#0969da] hover:underline ml-1">
                                                         <svg class="size-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>

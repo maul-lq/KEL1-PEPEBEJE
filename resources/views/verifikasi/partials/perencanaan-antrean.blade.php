@@ -51,9 +51,6 @@
                             <div class="text-xs text-slate-500 mt-0.5">
                                 Unit: <strong class="text-slate-800">{{ $p->unit->nama_unit ?? $p->kode_unit }}</strong> &bull;
                                 Diajukan: {{ $p->tanggal_pengajuan ? date('d/m/Y', strtotime($p->tanggal_pengajuan)) : '-' }}
-                                @if(!empty($p->nomor_memo_cek_mak))
-                                    &bull; Memo B2: <strong class="text-indigo-700 font-mono">{{ $p->nomor_memo_cek_mak }}</strong>
-                                @endif
                             </div>
                             <div class="flex flex-wrap items-center gap-2 mt-2">
                                 @if(Auth::user()?->hasPermission('permohonan.view_all') || (Auth::user()?->hasPermission('permohonan.view_own') && (int) $p->id_user === (int) Auth::id()))

@@ -79,7 +79,7 @@ final class BuildPenugasanPpReport
         $csvRows = [];
         $no = 1;
         foreach ($pakets as $p) {
-            $hargaAkhir = (float) ($p->kontrakSpk?->nilai_kontrak ?? $p->nominal_harga_akhir ?? $p->nilai_hasil_negosiasi ?? 0);
+            $hargaAkhir = (float) ($p->kontrakSpk?->nilai_kontrak ?? $p->nominal_harga_akhir ?? 0);
             $row = [
                 'no' => $no,
                 'col1' => $p->nomor_paket,

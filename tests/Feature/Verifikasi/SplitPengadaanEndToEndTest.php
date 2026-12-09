@@ -54,16 +54,16 @@ it('runs split pengadaan pasca-revisi from perencanaan through wadir, ppk, paket
         'is_locked' => false,
     ]);
 
-    // 1. Pemohon mengajukan usulan awal Rp 23 juta lengkap dengan KAK dan lampiran.
+    // 1. Pemohon mengajukan usulan awal Rp 23 juta lengkap dengan dua berkas lampiran.
     $this->actingAs($pemohon)->post(route('permohonan.store'), [
         'nomor_surat' => '24/2093/2302-UJI',
         'perihal' => 'Persediaan Konsumsi Mahasiswa',
         'tujuan_pengadaan_ringkas' => 'Konsumsi kegiatan kemahasiswaan jurusan.',
         'anggaran_diajukan' => 23000000,
         'kode_unit' => $pemohon->kode_unit ?? 'TIK',
-        'file_kak' => UploadedFile::fake()->create('kak_konsumsi.pdf', 120, 'application/pdf'),
         'dokumen_lampiran' => [
             UploadedFile::fake()->create('surat_pengajuan.pdf', 100, 'application/pdf'),
+            UploadedFile::fake()->create('kak_konsumsi.pdf', 120, 'application/pdf'),
         ],
     ])->assertRedirect(route('permohonan.index'));
 
@@ -148,8 +148,8 @@ it('runs split pengadaan pasca-revisi from perencanaan through wadir, ppk, paket
         ->and(AlokasiMAK::where('nomor_surat', $induk->nomor_surat)->count())->toBe(0)
         ->and($anak1->status_permohonan)->toBe(PermohonanPengadaan::STATUS_CEK_MAK_PERENCANAAN)
         ->and($anak2->status_permohonan)->toBe(PermohonanPengadaan::STATUS_CEK_MAK_PERENCANAAN)
-        ->and($anak1->file_kak)->not->toBeNull()
-        ->and($anak2->dokumen_lampiran)->not->toBeEmpty();
+        ->and($anak1->dokumen_lampiran)->toHaveCount(2)
+        ->and($anak2->dokumen_lampiran)->toHaveCount(2);
 
     // Di halaman Perencanaan, .1 dan .2 muncul di Antrean Pemilihan Pos Anggaran.
     $this->actingAs($perencanaan)
@@ -371,10 +371,9 @@ it('keeps split jenis parent archived across syncs and preserves shared attachme
         'id_user' => $ppbj->id_user,
         'id_user_ppk_awal' => $ppk->id_user,
         'kode_mak' => $mak->kode_mak,
-        'file_permohonan' => $sharedSuratPath,
-        'file_kak' => $sharedKakPath,
         'dokumen_lampiran' => [
             ['name' => 'surat_bersama.pdf', 'path' => $sharedSuratPath, 'type' => 'PDF', 'size' => '90 KB'],
+            ['name' => 'kak_bersama.pdf', 'path' => $sharedKakPath, 'type' => 'PDF', 'size' => '90 KB'],
         ],
     ]);
 
@@ -491,7 +490,6 @@ it('enforces distinct rbac triggers across penerimaan.view, penerimaan.bast_crea
         'platform_pengadaan' => 'Belanja Langsung',
         'jalur_routing' => PaketPengadaan::ROUTING_LANGSUNG,
         'nilai_hps' => 15000000,
-        'alokasi_pagu_paket' => 15000000,
         'nomor_kwitansi_belanja' => 'KW-BMN-099',
         'status_paket' => PaketPengadaan::STATUS_BELANJA_LANGSUNG_SELESAI,
     ]);

@@ -50,7 +50,6 @@ class PengadaanRoutingService
         }
 
         $paket->nilai_hps = $nilaiRealisasi;
-        $paket->alokasi_pagu_paket = $nilaiRealisasi;
 
         $permohonan = $paket->permohonan;
         if ($permohonan) {

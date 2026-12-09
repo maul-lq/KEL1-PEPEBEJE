@@ -5,8 +5,8 @@
  *
  * Penulis   : Rizlrad Fz
  * Lisensi   : GNU General Public License v3.0 (GPL-3.0)
- * Ringkasan : Menyimpan usulan surat permohonan pengadaan baru beserta unggahan KAK/lampiran,
- *             inisialisasi antrean verifikasi awal, catatan audit, dan pengiriman notifikasi siklus.
+ * Ringkasan : Menyimpan usulan surat permohonan pengadaan baru beserta unggahan multi-berkas
+ *             `dokumen_lampiran`, inisialisasi antrean verifikasi awal, catatan audit, dan notifikasi siklus.
  */
 
 namespace App\Services\Permohonan;
@@ -21,7 +21,7 @@ use Illuminate\Http\Request;
 /**
  * Menangani penciptaan record permohonan baru dari formulir pengusul.
  *
- * Tujuan: mengisolasi penyimpanan multi-berkas, pemetaan fallback lampiran ke kolom tunggal,
+ * Tujuan: mengisolasi penyimpanan multi-berkas pada kolom JSON tunggal `dokumen_lampiran`
  * serta inisialisasi baris tunggu Perencanaan dan Wadir II agar controller tetap ramping.
  *
  * Contoh pemanggilan:
@@ -49,65 +49,8 @@ final class StorePermohonanUsulan
      */
     public function execute(Request $request, User $user, array $validated): PermohonanPengadaan
     {
-        // 1. Simpan berkas dari input multiple dokumen_lampiran[] (maksimal 5 berkas)
+        // menyimpan seluruh berkas dari input multiple dokumen_lampiran[] (maksimal 5 berkas) sebagai sumber tunggal lampiran permohonan.
         $dokumenLampiranList = NormalizePermohonanMediaLists::storeUploadedLampiran($request);
-
-        // 2. Simpan berkas dari input spesifik individual (jika ada)
-        $filePermohonanPath = $request->hasFile('file_surat_permohonan')
-            ? $request->file('file_surat_permohonan')->store('permohonan', 'public')
-            : null;
-
-        $fileKakPath = $request->hasFile('file_kak')
-            ? $request->file('file_kak')->store('kak', 'public')
-            : null;
-
-        $fileSpekPath = $request->hasFile('file_spesifikasi_teknis')
-            ? $request->file('file_spesifikasi_teknis')->store('spek', 'public')
-            : null;
-
-        if (empty($dokumenLampiranList)) {
-            if ($filePermohonanPath) {
-                $dokumenLampiranList[] = [
-                    'name' => $request->file('file_surat_permohonan')->getClientOriginalName(),
-                    'path' => $filePermohonanPath,
-                    'url' => asset('storage/'.$filePermohonanPath),
-                    'type' => 'PDF',
-                    'size' => 'Surat Pengantar',
-                    'label' => 'Surat Pengantar Srikandi',
-                ];
-            }
-            if ($fileKakPath) {
-                $dokumenLampiranList[] = [
-                    'name' => $request->file('file_kak')->getClientOriginalName(),
-                    'path' => $fileKakPath,
-                    'url' => asset('storage/'.$fileKakPath),
-                    'type' => 'PDF',
-                    'size' => 'Kerangka Acuan',
-                    'label' => 'Kerangka Acuan',
-                ];
-            }
-            if ($fileSpekPath) {
-                $dokumenLampiranList[] = [
-                    'name' => $request->file('file_spesifikasi_teknis')->getClientOriginalName(),
-                    'path' => $fileSpekPath,
-                    'url' => asset('storage/'.$fileSpekPath),
-                    'type' => 'PDF',
-                    'size' => 'Spesifikasi & Rincian Biaya',
-                    'label' => 'Spesifikasi & Rincian Biaya',
-                ];
-            }
-        } else {
-            // Petakan 3 file pertama ke kolom individual untuk kompatibilitas ke modul lanjutan
-            if (! $filePermohonanPath && isset($dokumenLampiranList[0])) {
-                $filePermohonanPath = $dokumenLampiranList[0]['path'];
-            }
-            if (! $fileKakPath && isset($dokumenLampiranList[1])) {
-                $fileKakPath = $dokumenLampiranList[1]['path'];
-            }
-            if (! $fileSpekPath && isset($dokumenLampiranList[2])) {
-                $fileSpekPath = $dokumenLampiranList[2]['path'];
-            }
-        }
 
         $kodeUnit = $user->kode_unit ?? $validated['kode_unit'] ?? 'TIK';
 
@@ -120,9 +63,6 @@ final class StorePermohonanUsulan
             'kode_unit' => $kodeUnit,
             'id_user' => $user->id_user,
             'tanggal_pengajuan' => $validated['tanggal_pengajuan'] ?? now()->toDateString(),
-            'file_permohonan' => $filePermohonanPath ?? 'permohonan/dummy.pdf',
-            'file_kak' => $fileKakPath,
-            'file_spesifikasi_teknis' => $fileSpekPath,
             'dokumen_lampiran' => $dokumenLampiranList,
             'status_permohonan' => PermohonanPengadaan::STATUS_DIAJUKAN,
             'status_anggaran' => 'pending',

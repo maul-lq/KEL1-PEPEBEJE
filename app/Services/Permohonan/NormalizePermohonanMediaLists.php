@@ -26,7 +26,7 @@ use Illuminate\Http\Request;
 final class NormalizePermohonanMediaLists
 {
     /**
-     * menormalkan daftar dokumen lampiran (baik dari kolom JSON `dokumen_lampiran` maupun 3 kolom file lawas) menjadi format seragam untuk modal pratinjau.
+     * menormalkan daftar dokumen lampiran dari kolom JSON `dokumen_lampiran` menjadi format seragam untuk pratinjau UI di seluruh modul.
      *
      * @param  PermohonanPengadaan  $permohonan  Entitas permohonan target.
      * @return array<int, array{name: string, path: string, url: string, type: string, colorClass: string, size: string, label: string}> mengembalikan array daftar lampiran lengkap dengan kelas warna badge tipe berkas.
@@ -36,72 +36,47 @@ final class NormalizePermohonanMediaLists
      */
     public static function dokumenLampiran(PermohonanPengadaan $permohonan): array
     {
-        if (! empty($permohonan->dokumen_lampiran) && is_array($permohonan->dokumen_lampiran)) {
-            return array_map(function ($doc) {
-                $ext = strtoupper($doc['type'] ?? pathinfo($doc['path'] ?? '', PATHINFO_EXTENSION) ?: 'PDF');
-                $badgeColor = 'bg-[#0969da]';
-                if ($ext === 'PDF') {
-                    $badgeColor = 'bg-rose-600';
-                } elseif (in_array($ext, ['XLS', 'XLSX', 'CSV'], true)) {
-                    $badgeColor = 'bg-emerald-600';
-                } elseif (in_array($ext, ['PNG', 'JPG', 'JPEG', 'WEBP'], true)) {
-                    $badgeColor = 'bg-sky-500';
-                }
-
-                $fileName = $doc['name'] ?? basename($doc['path'] ?? 'Dokumen.pdf');
-
-                return [
-                    'name' => $fileName,
-                    'path' => $doc['path'] ?? '',
-                    'url' => ! empty($doc['url']) ? $doc['url'] : asset('storage/'.($doc['path'] ?? '')),
-                    'type' => $ext,
-                    'colorClass' => $badgeColor,
-                    'size' => $doc['size'] ?? 'Berkas',
-                    'label' => $fileName,
-                ];
-            }, $permohonan->dokumen_lampiran);
+        if (empty($permohonan->dokumen_lampiran) || ! is_array($permohonan->dokumen_lampiran)) {
+            return [];
         }
 
-        // menyediakan fallback ke kolom file tunggal terdahulu supaya data lama sebelum kolom JSON dokumen_lampiran tetap tampil di UI.
-        $list = [];
-        if (! empty($permohonan->file_surat_permohonan)) {
-            $name = basename($permohonan->file_surat_permohonan);
-            $list[] = [
-                'name' => $name,
-                'path' => $permohonan->file_surat_permohonan,
-                'url' => asset('storage/'.$permohonan->file_surat_permohonan),
-                'type' => 'PDF',
-                'colorClass' => 'bg-rose-600',
-                'size' => 'Berkas',
-                'label' => $name,
-            ];
-        }
-        if (! empty($permohonan->file_kak)) {
-            $name = basename($permohonan->file_kak);
-            $list[] = [
-                'name' => $name,
-                'path' => $permohonan->file_kak,
-                'url' => asset('storage/'.$permohonan->file_kak),
-                'type' => 'PDF',
-                'colorClass' => 'bg-rose-600',
-                'size' => 'Berkas',
-                'label' => $name,
-            ];
-        }
-        if (! empty($permohonan->file_spesifikasi_teknis)) {
-            $name = basename($permohonan->file_spesifikasi_teknis);
-            $list[] = [
-                'name' => $name,
-                'path' => $permohonan->file_spesifikasi_teknis,
-                'url' => asset('storage/'.$permohonan->file_spesifikasi_teknis),
-                'type' => 'PDF',
-                'colorClass' => 'bg-rose-600',
-                'size' => 'Berkas',
-                'label' => $name,
+        $normalized = [];
+
+        foreach ($permohonan->dokumen_lampiran as $doc) {
+            if (! is_array($doc)) {
+                continue;
+            }
+
+            $path = trim((string) ($doc['path'] ?? ''));
+            // menyaring entri tanpa path berkas nyata supaya tautan pratinjau tidak mengarah ke alamat kosong.
+            if ($path === '') {
+                continue;
+            }
+
+            $ext = strtoupper($doc['type'] ?? pathinfo($path, PATHINFO_EXTENSION) ?: 'PDF');
+            $badgeColor = 'bg-[#0969da]';
+            if ($ext === 'PDF') {
+                $badgeColor = 'bg-rose-600';
+            } elseif (in_array($ext, ['XLS', 'XLSX', 'CSV'], true)) {
+                $badgeColor = 'bg-emerald-600';
+            } elseif (in_array($ext, ['PNG', 'JPG', 'JPEG', 'WEBP'], true)) {
+                $badgeColor = 'bg-sky-500';
+            }
+
+            $fileName = $doc['name'] ?? basename($path);
+
+            $normalized[] = [
+                'name' => $fileName,
+                'path' => $path,
+                'url' => ! empty($doc['url']) ? $doc['url'] : asset('storage/'.$path),
+                'type' => $ext,
+                'colorClass' => $badgeColor,
+                'size' => $doc['size'] ?? 'Berkas',
+                'label' => $fileName,
             ];
         }
 
-        return $list;
+        return $normalized;
     }
 
     /**

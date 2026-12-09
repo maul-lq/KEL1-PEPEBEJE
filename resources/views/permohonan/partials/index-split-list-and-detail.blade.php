@@ -48,6 +48,8 @@
                             [$displayStatusLabel, $displayStatusBadgeClass] = $badgeMeta[strtolower($displayStatusRaw)]
                                 ?? [ucwords(str_replace('_', ' ', $displayStatusRaw)), 'bg-blue-100 text-[#0969da]'];
 
+                            $dokumenList = $item->dokumen_lampiran_list;
+
                             $normalizedItem = [
                                 'id' => $item->nomor_surat,
                                 'nomor' => $item->nomor_surat,
@@ -78,8 +80,8 @@
                                 'tujuan_pengadaan_ringkas' => $item->tujuan_pengadaan_ringkas ?? null,
                                 'currentTahap' => (int) ($item->current_tahap ?? $item->hitungTahapSiklus()),
                                 'current_tahap' => (int) ($item->current_tahap ?? $item->hitungTahapSiklus()),
-                                'fileName' => $item->file_surat_permohonan ? basename($item->file_surat_permohonan) : 'Surat_Permohonan.pdf',
-                                'dokumenList' => $item->dokumen_lampiran_list,
+                                'fileName' => $dokumenList[0]['name'] ?? 'Surat_Permohonan.pdf',
+                                'dokumenList' => $dokumenList,
                                 'fotoDokumentasiBarang' => $item->foto_dokumentasi_barang_list,
                                 'buktiPembayaran' => $item->bukti_pembayaran_list,
                                 'id_user' => $item->id_user ?? null,

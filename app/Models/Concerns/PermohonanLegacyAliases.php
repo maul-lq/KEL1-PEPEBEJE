@@ -80,33 +80,6 @@ trait PermohonanLegacyAliases
     }
 
     /**
-     * menyediakan accessor `file_surat_permohonan` yang membaca kolom `file_permohonan`.
-     *
-     * @return string|null mengembalikan path berkas surat permohonan di storage atau null.
-     *
-     * Contoh pemanggilan:
-     * `$path = $permohonan->file_surat_permohonan;`
-     */
-    public function getFileSuratPermohonanAttribute(): ?string
-    {
-        return $this->attributes['file_permohonan'] ?? null;
-    }
-
-    /**
-     * menyelaraskan penulisan `file_surat_permohonan` ke kolom basis data `file_permohonan`.
-     *
-     * @param  string|null  $value  menerima path relatif berkas surat usulan pada disk public.
-     * @return void Tidak mengembalikan nilai.
-     *
-     * Contoh pemanggilan:
-     * `$permohonan->file_surat_permohonan = 'permohonan/surat-001.pdf';`
-     */
-    public function setFileSuratPermohonanAttribute(?string $value): void
-    {
-        $this->attributes['file_permohonan'] = $value;
-    }
-
-    /**
      * menyediakan accessor `anggaran_diajukan` sebagai alias numerik dari kolom `estimasi_total_pagu`.
      *
      * @return mixed mengembalikan nilai estimasi pagu atau 0 jika belum terisi.

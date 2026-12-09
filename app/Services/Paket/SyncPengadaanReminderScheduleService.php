@@ -45,7 +45,7 @@ class SyncPengadaanReminderScheduleService
      */
     public function generateBelanjaLangsungReminder(PaketPengadaan $paket, ?string $jadwalPengiriman = null): void
     {
-        $nominal = (float) ($paket->nominal_harga_akhir ?: $paket->nilai_hps ?: $paket->alokasi_pagu_paket);
+        $nominal = (float) ($paket->nominal_harga_akhir ?: $paket->nilai_hps);
 
         // memakai firstOrCreate pada master reminder agar pemanggilan ulang tidak membanjiri pengguna dengan alert kwitansi ganda.
         $reminderBelanja = Reminder::firstOrCreate(

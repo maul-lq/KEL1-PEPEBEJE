@@ -85,8 +85,6 @@ it('keeps permohonan at stage 2 while waiting wadir and ppk approval even after 
         'nama_paket' => 'Paket Komputer Lab',
         'jenis_pengadaan' => 'barang',
         'nilai_hps' => 120000000,
-        'nominal_harga_perkiraan' => 120000000,
-        'alokasi_pagu_paket' => 120000000,
         'status_paket' => 'menunggu_reviu_pp',
         'nomor_surat' => $permohonan->nomor_surat,
         'tanggal_registrasi_paket' => now(),

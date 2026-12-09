@@ -3,9 +3,9 @@
 
   Penulis   : DendyRafi, Rizlrad Fz
   Lisensi   : GNU General Public License v3.0 (GPL-3.0) 
-  Ringkasan : View Blade ini kami susun untuk halaman mandiri formulir pengajuan surat permohonan
-              pengadaan baru berbasis Srikandi beserta unggah seret-dan-lepas KAK/surat dan pratinjau
-              nominal anggaran (`permohonanCreatePage`).
+  Ringkasan : View Blade untuk halaman mandiri formulir pengajuan surat permohonan
+              pengadaan baru berbasis Srikandi beserta unggah seret-dan-lepas multi-berkas
+              `dokumen_lampiran[]` dan pratinjau nominal anggaran (`permohonanCreatePage`).
 --}}
 @extends('layouts.app')
 
@@ -204,97 +204,66 @@
                     <div class="border-b border-slate-100 pb-3 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
                         <div>
                             <h2 class="text-lg font-bold text-[#213153]">Dokumen Lampiran Pengadaan</h2>
-                            <p class="text-xs text-slate-400">Format PDF, maksimal 15 MB per berkas.</p>
+                            <p class="text-xs text-slate-400">Format PDF, Word, Excel, atau gambar (JPG/PNG), maksimal 15 MB per berkas.</p>
                         </div>
-                        <span class="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-semibold bg-blue-50 text-[#0969da] border border-blue-200 w-fit">
-                            Maksimal 5 file &bull; Maksimal 15 MB
+                        <span class="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-semibold bg-blue-50 text-[#0969da] border border-blue-200 w-fit"
+                              x-text="files.length + '/5 File • Maksimal 15 MB'">
+                            0/5 File &bull; Maksimal 15 MB
                         </span>
                     </div>
 
-                    <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-                        
-                        <!-- File 1: Surat Permohonan Srikandi -->
-                        <div class="space-y-2">
-                            <label for="file_surat_permohonan" class="block text-xs font-bold text-[#213153]">
-                                1. Surat Pengantar Srikandi (PDF)
-                            </label>
-                            <div @dragover.prevent="isDraggingSurat = true"
-                                 @dragleave.prevent="isDraggingSurat = false"
-                                 @drop.prevent="isDraggingSurat = false; handleDrop($event, 'file_surat_permohonan')"
-                                 :class="isDraggingSurat ? 'border-[#0969da] bg-blue-50/80 scale-[0.99]' : 'border-slate-300 hover:border-[#0969da] bg-slate-50/50'"
-                                 class="relative border-2 border-dashed rounded-xl p-4 text-center transition-all">
-                                <input type="file" 
-                                       id="file_surat_permohonan" 
-                                       name="file_surat_permohonan" 
-                                       accept=".pdf" 
-                                       @change="fileNameSurat = $event.target.files[0] ? $event.target.files[0].name : ''"
-                                       class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10">
-                                <svg class="size-8 mx-auto text-slate-400 mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/>
-                                </svg>
-                                <span class="text-xs font-semibold text-[#0969da] block" x-text="fileNameSurat ? fileNameSurat : 'Tarik & taruh atau Pilih Surat Pengantar (PDF)'"></span>
-                                <span class="text-[10px] text-slate-400 block mt-1">Format PDF &bull; Maksimal 15 MB</span>
-                            </div>
-                            @error('file_surat_permohonan') 
-                                <span class="text-xs text-rose-600 font-medium">{{ $message }}</span> 
-                            @enderror
-                        </div>
+                    <div x-show="fileError" x-text="fileError" class="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium"></div>
 
-                        <!-- File 2: Kerangka Acuan Kerja -->
-                        <div class="space-y-2">
-                            <label for="file_kak" class="block text-xs font-bold text-[#213153]">
-                                2. Kerangka Acuan Kerja (PDF)
-                            </label>
-                            <div @dragover.prevent="isDraggingKak = true"
-                                 @dragleave.prevent="isDraggingKak = false"
-                                 @drop.prevent="isDraggingKak = false; handleDrop($event, 'file_kak')"
-                                 :class="isDraggingKak ? 'border-[#0969da] bg-blue-50/80 scale-[0.99]' : 'border-slate-300 hover:border-[#0969da] bg-slate-50/50'"
-                                 class="relative border-2 border-dashed rounded-xl p-4 text-center transition-all">
-                                <input type="file" 
-                                       id="file_kak" 
-                                       name="file_kak" 
-                                       accept=".pdf" 
-                                       @change="fileNameKak = $event.target.files[0] ? $event.target.files[0].name : ''"
-                                       class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10">
-                                <svg class="size-8 mx-auto text-slate-400 mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/>
-                                </svg>
-                                <span class="text-xs font-semibold text-[#0969da] block" x-text="fileNameKak ? fileNameKak : 'Tarik & taruh atau Pilih Kerangka Acuan (PDF)'"></span>
-                                <span class="text-[10px] text-slate-400 block mt-1">Format PDF &bull; Maksimal 15 MB</span>
-                            </div>
-                            @error('file_kak') 
-                                <span class="text-xs text-rose-600 font-medium">{{ $message }}</span> 
-                            @enderror
+                    <template x-if="files.length > 0">
+                        <div class="space-y-2.5">
+                            <template x-for="(f, idx) in files" :key="f.id">
+                                <div class="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-slate-50 border border-slate-200">
+                                    <div class="flex items-center gap-3 min-w-0">
+                                        <div class="size-9 rounded-lg bg-blue-50 border border-blue-200 text-[#0969da] flex items-center justify-center shrink-0 font-bold text-[10px]" x-text="f.type"></div>
+                                        <div class="min-w-0">
+                                            <span class="block text-xs font-bold text-[#213153] truncate" x-text="f.name"></span>
+                                            <span class="block text-[11px] text-slate-500" x-text="f.type + ' • ' + f.formattedSize"></span>
+                                        </div>
+                                    </div>
+                                    <button type="button"
+                                            @click="removeFile(idx)"
+                                            class="size-8 flex items-center justify-center text-slate-400 hover:text-rose-600 rounded-lg hover:bg-rose-50 transition-colors cursor-pointer shrink-0"
+                                            title="Hapus Berkas">
+                                        <svg class="size-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                            <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/>
+                                        </svg>
+                                    </button>
+                                </div>
+                            </template>
                         </div>
+                    </template>
 
-                        <!-- File 3: Spesifikasi Teknis & Rincian Biaya -->
-                        <div class="space-y-2">
-                            <label for="file_spesifikasi_teknis" class="block text-xs font-bold text-[#213153]">
-                                3. Spesifikasi Teknis &amp; Rincian Biaya (PDF)
-                            </label>
-                            <div @dragover.prevent="isDraggingSpek = true"
-                                 @dragleave.prevent="isDraggingSpek = false"
-                                 @drop.prevent="isDraggingSpek = false; handleDrop($event, 'file_spesifikasi_teknis')"
-                                 :class="isDraggingSpek ? 'border-[#0969da] bg-blue-50/80 scale-[0.99]' : 'border-slate-300 hover:border-[#0969da] bg-slate-50/50'"
-                                 class="relative border-2 border-dashed rounded-xl p-4 text-center transition-all">
-                                <input type="file" 
-                                       id="file_spesifikasi_teknis" 
-                                       name="file_spesifikasi_teknis" 
-                                       accept=".pdf" 
-                                       @change="fileNameSpek = $event.target.files[0] ? $event.target.files[0].name : ''"
-                                       class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10">
-                                <svg class="size-8 mx-auto text-slate-400 mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/>
-                                </svg>
-                                <span class="text-xs font-semibold text-[#0969da] block" x-text="fileNameSpek ? fileNameSpek : 'Tarik & taruh atau Pilih Spesifikasi Teknis (PDF)'"></span>
-                                <span class="text-[10px] text-slate-400 block mt-1">Format PDF &bull; Maksimal 15 MB</span>
-                            </div>
-                            @error('file_spesifikasi_teknis') 
-                                <span class="text-xs text-rose-600 font-medium">{{ $message }}</span> 
-                            @enderror
-                        </div>
-
+                    <div @dragover.prevent="isDragging = true"
+                         @dragleave.prevent="isDragging = false"
+                         @drop.prevent="handleDrop($event)"
+                         @click="document.getElementById('dokumen_lampiran').click()"
+                         :class="isDragging ? 'border-[#0969da] bg-blue-50/80 scale-[0.99]' : 'border-slate-300 hover:border-[#0969da] bg-slate-50/50'"
+                         class="border-2 border-dashed rounded-xl p-6 text-center cursor-pointer transition-all select-none">
+                        <input type="file"
+                               id="dokumen_lampiran"
+                               name="dokumen_lampiran[]"
+                               accept=".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg"
+                               multiple
+                               @change="onFilesChange($event)"
+                               class="hidden">
+                        <svg class="size-9 mx-auto text-[#0969da] mb-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"/>
+                        </svg>
+                        <span class="text-sm font-bold text-[#213153] block">Taruh berkas di sini atau klik untuk memilih</span>
+                        <span class="text-xs text-slate-500 block mt-1">PDF, DOC/DOCX, XLS/XLSX, JPG/PNG &bull; Maksimal 5 file, 15 MB per file</span>
                     </div>
+
+                    @error('dokumen_lampiran')
+                        <span class="text-xs text-rose-600 font-medium block">{{ $message }}</span>
+                    @enderror
+                    @error('dokumen_lampiran.*')
+                        <span class="text-xs text-rose-600 font-medium block">{{ $message }}</span>
+                    @enderror
                 </div>
 
                 <!-- ACTION BUTTONS -->

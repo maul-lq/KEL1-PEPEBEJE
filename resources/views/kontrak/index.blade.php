@@ -66,8 +66,8 @@
     $paketSiapSpkList = $paketSiapSpk;
     $paketSiapSpkMap = $paketSiapSpkList->mapWithKeys(fn ($pkt) => [
         $pkt->nomor_paket => [
-            'hps' => (float) ($pkt->nilai_hps ?: $pkt->alokasi_pagu_paket),
-            'nilai_default' => (float) ($pkt->nominal_harga_akhir ?: ($pkt->nilai_hps ?: $pkt->alokasi_pagu_paket)),
+            'hps' => (float) $pkt->nilai_hps,
+            'nilai_default' => (float) ($pkt->nominal_harga_akhir ?: $pkt->nilai_hps),
             'vendor' => $pkt->vendor?->nama_vendor ?? '',
         ],
     ])->all();

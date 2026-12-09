@@ -134,7 +134,7 @@ export function normalizePermohonanItem(item) {
         tanggal: item.tanggal || (item.tanggal_pengajuan ? String(item.tanggal_pengajuan).substring(0, 10) : '-'),
         currentTahap: determinedTahap,
         current_tahap: determinedTahap,
-        fileName: item.fileName || (item.file_surat_permohonan ? String(item.file_surat_permohonan).split('/').pop() : 'Surat_Permohonan_Pengadaan.pdf'),
+        fileName: item.fileName || (Array.isArray(item.dokumenList) && item.dokumenList[0]?.name ? item.dokumenList[0].name : 'Surat_Permohonan_Pengadaan.pdf'),
         id_user_ppk_awal: item.id_user_ppk_awal ?? null,
         revisi_ke: item.revisi_ke || 0,
         alasan_revisi: item.alasan_revisi || '',

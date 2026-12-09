@@ -43,7 +43,6 @@ it('shows only real uploaded documents without generated surat srikandi pdf on p
         'tanggal_pengajuan' => now(),
         'kode_unit' => $pengaju->kode_unit,
         'id_user' => $pengaju->id_user,
-        'file_permohonan' => 'lampiran_permohonan/asli-surat.pdf',
         'dokumen_lampiran' => [
             [
                 'name' => 'Rab_Lab_Asli.pdf',
@@ -61,8 +60,6 @@ it('shows only real uploaded documents without generated surat srikandi pdf on p
         'nama_paket' => 'Paket Lab Real Docs',
         'jenis_pengadaan' => 'barang',
         'nilai_hps' => 430000000,
-        'nominal_harga_perkiraan' => 430000000,
-        'alokasi_pagu_paket' => 430000000,
         'jalur_routing' => PaketPengadaan::ROUTING_PPK,
         'status_paket' => PaketPengadaan::STATUS_MENUNGGU_APPROVAL_PPK,
         'nomor_surat' => $permohonanWithFiles->nomor_surat,
@@ -96,7 +93,7 @@ it('shows only real uploaded documents without generated surat srikandi pdf on p
         'tanggal_pengajuan' => now(),
         'kode_unit' => $pengaju->kode_unit,
         'id_user' => $pengaju->id_user,
-        'file_permohonan' => 'permohonan/dummy.pdf',
+        'dokumen_lampiran' => [],
     ]);
 
     $paketNoFiles = PaketPengadaan::create([
@@ -104,8 +101,6 @@ it('shows only real uploaded documents without generated surat srikandi pdf on p
         'nama_paket' => 'Paket Tanpa Upload',
         'jenis_pengadaan' => 'barang',
         'nilai_hps' => 300000000,
-        'nominal_harga_perkiraan' => 300000000,
-        'alokasi_pagu_paket' => 300000000,
         'jalur_routing' => PaketPengadaan::ROUTING_PPK,
         'status_paket' => PaketPengadaan::STATUS_MENUNGGU_APPROVAL_PPK,
         'nomor_surat' => $permohonanNoFiles->nomor_surat,
@@ -174,8 +169,6 @@ it('refunds efficiency savings to mak when belanja langsung realized price is be
         'nama_paket' => 'Paket Belanja ATK Jurusan',
         'jenis_pengadaan' => 'barang',
         'nilai_hps' => 30000000,
-        'nominal_harga_perkiraan' => 30000000,
-        'alokasi_pagu_paket' => 30000000,
         'jalur_routing' => PaketPengadaan::ROUTING_LANGSUNG,
         'status_paket' => PaketPengadaan::STATUS_SIAP_UPLOAD_DOKUMEN_PPBJ,
         'nomor_surat' => $permohonan->nomor_surat,
@@ -213,4 +206,67 @@ it('refunds efficiency savings to mak when belanja langsung realized price is be
         ->and((float) $paket->fresh()->nilai_hps)->toBe(22000000.0)
         ->and((float) $paket->fresh()->nominal_harga_akhir)->toBe(22000000.0)
         ->and($paket->fresh()->status_paket)->toBe(PaketPengadaan::STATUS_BELANJA_LANGSUNG_SELESAI);
+});
+
+/**
+ * Memastikan Tab Reviu Pejabat Pengadaan di `/kontrak-spk` menampilkan seluruh lampiran dari
+ * kolom tunggal `dokumen_lampiran` (termasuk setelah revisi berkas) tanpa bergantung kolom lawas.
+ */
+it('exposes all uploaded dokumen_lampiran files to pp review tab on kontrak index', function (): void {
+    $pengaju = User::where('username', 'user_pengaju')->firstOrFail();
+    $ppbj = User::where('username', 'ppbj')->firstOrFail();
+    $pp = User::where('username', 'pp_user')->firstOrFail();
+    $ppk = User::where('username', 'ppk_1')->firstOrFail();
+
+    $permohonan = PermohonanPengadaan::create([
+        'nomor_surat' => 'DOC-REVIU-PP-001',
+        'judul_pengadaan' => 'Pengadaan Perangkat Jaringan Kampus',
+        'estimasi_total_pagu' => 125000000,
+        'status_permohonan' => PermohonanPengadaan::STATUS_DIPROSES_PPBJ,
+        'status_anggaran' => 'tersedia',
+        'tanggal_pengajuan' => now(),
+        'kode_unit' => $pengaju->kode_unit,
+        'id_user' => $pengaju->id_user,
+        'dokumen_lampiran' => [
+            [
+                'name' => 'Surat_Usulan_Srikandi.pdf',
+                'path' => 'lampiran_permohonan/reviu-pp-1.pdf',
+                'url' => asset('storage/lampiran_permohonan/reviu-pp-1.pdf'),
+                'type' => 'PDF',
+                'size' => '310 KB',
+                'label' => 'Surat_Usulan_Srikandi.pdf',
+            ],
+            [
+                'name' => 'RAB_Perangkat_Jaringan.xlsx',
+                'path' => 'lampiran_permohonan/reviu-pp-2.xlsx',
+                'url' => asset('storage/lampiran_permohonan/reviu-pp-2.xlsx'),
+                'type' => 'XLSX',
+                'size' => '84 KB',
+                'label' => 'RAB_Perangkat_Jaringan.xlsx',
+            ],
+        ],
+    ]);
+
+    PaketPengadaan::create([
+        'nomor_paket' => 'PKT-REVIU-PP-001',
+        'nama_paket' => 'Paket Jaringan 125 Juta',
+        'jenis_pengadaan' => 'barang',
+        'nilai_hps' => 125000000,
+        'jalur_routing' => PaketPengadaan::ROUTING_PP,
+        'status_paket' => 'reviu_dokumen',
+        'nomor_surat' => $permohonan->nomor_surat,
+        'tanggal_registrasi_paket' => now(),
+        'id_user_ppbj' => $ppbj->id_user,
+        'id_user_pp' => $pp->id_user,
+        'id_user_ppk' => $ppk->id_user,
+    ]);
+
+    $this->actingAs($pp)
+        ->get(route('kontrak.index'))
+        ->assertOk()
+        ->assertSee('data-dokumen-lampiran', false)
+        ->assertSee('Surat_Usulan_Srikandi.pdf')
+        ->assertSee('RAB_Perangkat_Jaringan.xlsx')
+        ->assertDontSee('data-file-kak', false)
+        ->assertDontSee('data-file-spek', false);
 });

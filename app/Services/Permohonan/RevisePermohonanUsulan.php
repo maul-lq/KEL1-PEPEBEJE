@@ -84,21 +84,10 @@ final class RevisePermohonanUsulan
         $uploadedLampiran = NormalizePermohonanMediaLists::storeUploadedLampiran($request);
         $hasNewLampiran = count($uploadedLampiran) > 0;
 
-        $fileKakPath = $hasNewLampiran
-            ? null
-            : $induk->file_kak;
-
+        // mempertahankan daftar lampiran lama bila pengaju tidak mengunggah berkas revisi baru.
         $finalDokumenLampiran = $hasNewLampiran
             ? $uploadedLampiran
             : $induk->dokumen_lampiran;
-
-        $finalFilePermohonan = $hasNewLampiran
-            ? $uploadedLampiran[0]['path']
-            : ($induk->file_permohonan ?? 'permohonan/dummy.pdf');
-
-        $finalFileSpesifikasiTeknis = $hasNewLampiran
-            ? null
-            : $induk->file_spesifikasi_teknis;
 
         $nominalBaru = (float) $validated['anggaran_diajukan'];
         $nominalLama = (float) ($induk->anggaran_diajukan ?? $induk->estimasi_total_pagu ?? 0);
@@ -145,9 +134,6 @@ final class RevisePermohonanUsulan
             $validated,
             $nominalBaru,
             $selisih,
-            $fileKakPath,
-            $finalFilePermohonan,
-            $finalFileSpesifikasiTeknis,
             $finalDokumenLampiran,
             $revisiKe,
             $user,
@@ -178,9 +164,6 @@ final class RevisePermohonanUsulan
                     'judul_pengadaan' => $validated['perihal'],
                     'tujuan_pengadaan_ringkas' => $validated['tujuan_pengadaan_ringkas'] ?? $induk->tujuan_pengadaan_ringkas ?? $validated['perihal'],
                     'estimasi_total_pagu' => $nominalBaru,
-                    'file_permohonan' => $finalFilePermohonan,
-                    'file_kak' => $fileKakPath,
-                    'file_spesifikasi_teknis' => $finalFileSpesifikasiTeknis,
                     'dokumen_lampiran' => $finalDokumenLampiran,
                     'status_permohonan' => $targetStatus,
                     'revisi_ke' => $revisiKe,
@@ -198,9 +181,6 @@ final class RevisePermohonanUsulan
                     'kode_unit' => $induk->kode_unit,
                     'id_user' => $user->id_user,
                     'tanggal_pengajuan' => now(),
-                    'file_permohonan' => $finalFilePermohonan,
-                    'file_kak' => $fileKakPath,
-                    'file_spesifikasi_teknis' => $finalFileSpesifikasiTeknis,
                     'dokumen_lampiran' => $finalDokumenLampiran,
                     'status_permohonan' => $targetStatus,
                     'revisi_ke' => $revisiKe,
@@ -211,9 +191,6 @@ final class RevisePermohonanUsulan
                     'status_anggaran' => $induk->status_anggaran ?? 'pending',
                     'id_user_ppk_awal' => $induk->id_user_ppk_awal,
                     'jenis_pengadaan_split' => $induk->jenis_pengadaan_split,
-                    'nomor_memo_cek_mak' => $induk->nomor_memo_cek_mak,
-                    'catatan_memo_cek_mak' => $induk->catatan_memo_cek_mak,
-                    'file_memo_cek_mak' => $induk->file_memo_cek_mak,
                     'nomor_memo_ketersediaan_mak' => $induk->nomor_memo_ketersediaan_mak,
                     'catatan_memo_ketersediaan_mak' => $induk->catatan_memo_ketersediaan_mak,
                     'file_memo_ketersediaan_mak' => $induk->file_memo_ketersediaan_mak,

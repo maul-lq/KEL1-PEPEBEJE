@@ -16,7 +16,6 @@ use App\Models\AnggaranMAK;
 use App\Models\AuditLog;
 use App\Models\PermohonanPengadaan;
 use App\Models\User;
-use App\Rules\DokumenUploadRule;
 use App\Services\Permohonan\QueryFilteredPermohonan;
 use App\Services\Permohonan\RevisePermohonanUsulan;
 use App\Services\Permohonan\StorePermohonanUsulan;
@@ -146,7 +145,7 @@ class PermohonanPengadaanController extends Controller
     }
 
     /**
-     * Memvalidasi dan menyimpan usulan permohonan pengadaan baru beserta berkas KAK dan lampiran.
+     * Memvalidasi dan menyimpan usulan permohonan pengadaan baru beserta berkas dokumen lampiran.
      *
      * Tujuan: mewajibkan izin `permohonan.create`, memastikan nomor surat unik, lalu mendelegasikan
      * penyimpanan file, inisialisasi verifikasi, dan pengiriman notifikasi ke `StorePermohonanUsulan`.
@@ -173,9 +172,6 @@ class PermohonanPengadaanController extends Controller
             'tanggal_pengajuan' => ['nullable', 'date'],
             'dokumen_lampiran' => ['nullable', 'array', 'max:5'],
             'dokumen_lampiran.*' => ['nullable', 'file', 'max:15360', 'mimes:pdf,doc,docx,xls,xlsx,png,jpg,jpeg'],
-            'file_surat_permohonan' => ['nullable', DokumenUploadRule::pdfOnly()],
-            'file_kak' => ['nullable', DokumenUploadRule::pdfOnly()],
-            'file_spesifikasi_teknis' => ['nullable', DokumenUploadRule::pdfOnly()],
         ]);
 
         $permohonan = $this->storeUsulan->execute($request, $user, $validated);

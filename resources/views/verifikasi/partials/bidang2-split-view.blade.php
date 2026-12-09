@@ -245,8 +245,8 @@
             </div>
 
             <div class="space-y-1 md:col-span-2">
-                <label class="text-xs font-bold text-slate-700">Lampiran Tambahan (PDF, Maks. 10 MB)</label>
-                <input type="file" name="file_surat_permohonan" accept=".pdf"
+                <label class="text-xs font-bold text-slate-700">Dokumen Lampiran (Maks. 5 berkas, 15 MB per berkas)</label>
+                <input type="file" name="dokumen_lampiran[]" accept=".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg" multiple
                        class="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3 py-2 text-xs text-slate-600 focus:outline-none">
             </div>
         </div>

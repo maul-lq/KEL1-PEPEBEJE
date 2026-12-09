@@ -147,7 +147,7 @@
                                         @endif
 
                                         {{-- membedakan tombol eksekusi belanja langsung <=50jt (kwitansi) dari jalur kontrak >50jt agar tidak memicu form SPK pada belanja langsung. --}}
-                                        @if($pkt->jalur_routing === 'langsung_sd_50jt' || (float)($pkt->nilai_hps ?: $pkt->alokasi_pagu_paket) <= 50000000)
+                                        @if($pkt->jalur_routing === 'langsung_sd_50jt' || (float) $pkt->nilai_hps <= 50000000)
                                             @if(Auth::user() && Auth::user()->hasPermission('paket.create'))
                                                 @if(in_array($pkt->status_paket, [\App\Models\PaketPengadaan::STATUS_SIAP_UPLOAD_DOKUMEN_PPBJ, 'disetujui']))
                                                     <button

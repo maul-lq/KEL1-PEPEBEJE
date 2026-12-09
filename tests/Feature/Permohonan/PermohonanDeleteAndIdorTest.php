@@ -144,7 +144,7 @@ it('blocks idor and mid-process delete by regular user while allowing owner dele
     expect(PermohonanPengadaan::where('nomor_surat', 'B/PA-10/99')->exists())->toBeFalse();
 
     Storage::disk('public')->put('permohonan/surat-own.pdf', 'pdf');
-    Storage::disk('public')->put('memo/cek-mak.pdf', 'pdf');
+    Storage::disk('public')->put('memo/ketersediaan-mak.pdf', 'pdf');
     Storage::disk('public')->put('memo/vp-wadir.pdf', 'pdf');
     Storage::disk('public')->put('paket/dokumen-pengadaan.pdf', 'pdf');
     Storage::disk('public')->put('spk/kontrak-own.pdf', 'pdf');
@@ -177,8 +177,17 @@ it('blocks idor and mid-process delete by regular user while allowing owner dele
         'kode_unit' => $userA->kode_unit,
         'id_user' => $userA->id_user,
         'kode_mak' => 'MAK-CASCADE-01',
-        'file_permohonan' => 'permohonan/surat-own.pdf',
-        'file_memo_cek_mak' => 'memo/cek-mak.pdf',
+        'dokumen_lampiran' => [
+            [
+                'name' => 'surat-own.pdf',
+                'path' => 'permohonan/surat-own.pdf',
+                'url' => asset('storage/permohonan/surat-own.pdf'),
+                'type' => 'PDF',
+                'size' => '12 KB',
+                'label' => 'surat-own.pdf',
+            ],
+        ],
+        'file_memo_ketersediaan_mak' => 'memo/ketersediaan-mak.pdf',
     ]);
 
     $anakRevisi = PermohonanPengadaan::create([
@@ -238,8 +247,6 @@ it('blocks idor and mid-process delete by regular user while allowing owner dele
         'jenis_pengadaan' => 'barang',
         'jalur_routing' => PaketPengadaan::ROUTING_PP,
         'nilai_hps' => 150000000,
-        'nominal_harga_perkiraan' => 150000000,
-        'alokasi_pagu_paket' => 150000000,
         'status_paket' => 'kontrak_aktif',
         'nomor_surat' => $milikSendiri->nomor_surat,
         'tanggal_registrasi_paket' => now(),
@@ -360,7 +367,7 @@ it('blocks idor and mid-process delete by regular user while allowing owner dele
 
     foreach ([
         'permohonan/surat-own.pdf',
-        'memo/cek-mak.pdf',
+        'memo/ketersediaan-mak.pdf',
         'memo/vp-wadir.pdf',
         'paket/dokumen-pengadaan.pdf',
         'spk/kontrak-own.pdf',

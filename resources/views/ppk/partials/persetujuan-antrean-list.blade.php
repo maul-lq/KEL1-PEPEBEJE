@@ -128,10 +128,7 @@
                                 <div class="space-y-2">
                                     <span class="text-xs font-bold text-slate-700 block">Berkas &amp; Dokumen Pengadaan:</span>
                                     @php
-                                        $lampiranList = collect($pkt->permohonan?->dokumen_lampiran_list ?? [])
-                                            ->filter(fn ($doc) => ! empty($doc['path']) && $doc['path'] !== 'permohonan/dummy.pdf')
-                                            ->values()
-                                            ->all();
+                                        $lampiranList = $pkt->permohonan?->dokumen_lampiran_list ?? [];
                                     @endphp
                                     <div class="flex flex-wrap items-center gap-2.5">
                                         @if($pkt->file_dokumen_pengadaan)

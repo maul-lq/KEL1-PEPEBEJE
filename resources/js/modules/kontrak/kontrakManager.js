@@ -44,8 +44,7 @@ export function kontrakManager() {
             status: '',
             surat: '',
             fileDokumen: '',
-            fileKak: '',
-            fileSpek: '',
+            dokumenLampiran: [],
         },
         spkSelectedPaket: '',
         spkPaketMap: {},
@@ -79,6 +78,56 @@ export function kontrakManager() {
             if (this.spkSelectedPaket && this.spkPaketMap[this.spkSelectedPaket]) {
                 // lewatkan overrideNilai=false pada load awal agar input lama hasil old() tetap dipertahankan.
                 this.onSelectSpkPaket(false);
+            }
+        },
+
+        /**
+         * Memperbarui detail paket terpilih pada Tab Reviu Dokumen beserta seluruh lampiran permohonan dari `dokumen_lampiran`.
+         *
+         * Tujuan: menggantikan pemetaan kolom lawas KAK/Spek agar Pejabat Pengadaan melihat seluruh berkas unggahan
+         * nyata dari kolom tunggal `dokumen_lampiran` secara akurat tanpa salah label.
+         * Parameter: `{Event} event` - Event `change` dropdown paket; `{boolean} canReviuPp`; `{boolean} canReviuPpk`.
+         * Nilai kembali: Tidak mengembalikan nilai.
+         * Contoh pemanggilan: `@change="onSelectReviuPaket($event, true, false)"`
+         */
+        onSelectReviuPaket(event, canReviuPp = false, canReviuPpk = false) {
+            const sel = event.target?.options?.[event.target.selectedIndex];
+            if (!sel || !sel.value) {
+                this.selectedPaket = {
+                    unit: '',
+                    hps: 0,
+                    status: '',
+                    surat: '',
+                    fileDokumen: '',
+                    dokumenLampiran: [],
+                };
+                return;
+            }
+
+            let dokumenLampiran = [];
+            try {
+                const raw = sel.getAttribute('data-dokumen-lampiran');
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    dokumenLampiran = Array.isArray(parsed) ? parsed : [];
+                }
+            } catch {
+                dokumenLampiran = [];
+            }
+
+            this.selectedPaket = {
+                unit: sel.getAttribute('data-unit') || '',
+                hps: sel.getAttribute('data-hps') || 0,
+                status: sel.getAttribute('data-status') || '',
+                surat: sel.getAttribute('data-surat') || '',
+                fileDokumen: sel.getAttribute('data-file-dokumen') || '',
+                dokumenLampiran,
+            };
+
+            if (['terdaftar', 'reviu_dokumen'].includes(this.selectedPaket.status) && canReviuPp) {
+                this.selectedStatusReviu = 'terverifikasi_pp';
+            } else if (this.selectedPaket.status === 'menunggu_approval_ppk' && canReviuPpk) {
+                this.selectedStatusReviu = 'disetujui';
             }
         },
 

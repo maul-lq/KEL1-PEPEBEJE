@@ -94,7 +94,6 @@ function buatPaketBr5SiapKontrak(
         'mekanisme_pengadaan' => 'Non-Tender Inaproc',
         'jalur_routing' => $nilaiHps > 200000000 ? PaketPengadaan::ROUTING_PPK : PaketPengadaan::ROUTING_PP,
         'nilai_hps' => $nilaiHps,
-        'alokasi_pagu_paket' => $nilaiHps,
         'status_paket' => PaketPengadaan::STATUS_SIAP_UPLOAD_DOKUMEN_PPBJ,
         'nomor_surat' => $nomorSurat,
         'tanggal_registrasi_paket' => now(),

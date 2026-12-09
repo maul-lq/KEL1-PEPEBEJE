@@ -87,7 +87,6 @@ function siapkanPaketSiapKontrak(string $nomorSurat, string $nomorPaket, float $
         'mekanisme_pengadaan' => 'spk',
         'jalur_routing' => PaketPengadaan::ROUTING_PP,
         'nilai_hps' => $nilaiHps,
-        'alokasi_pagu_paket' => $nilaiHps,
         'status_paket' => PaketPengadaan::STATUS_SIAP_UPLOAD_DOKUMEN_PPBJ,
         'nomor_surat' => $nomorSurat,
         'tanggal_registrasi_paket' => now(),

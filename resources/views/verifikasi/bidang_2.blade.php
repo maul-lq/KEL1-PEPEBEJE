@@ -30,6 +30,7 @@
         $status = $p->status_permohonan ?? 'diajukan';
         $judul = $p->judul_pengadaan ?? 'Pengadaan Barang/Jasa';
         $pagu = (float) ($p->estimasi_total_pagu ?? 0);
+        $dokumenList = $p->dokumen_lampiran_list;
 
         return [
             'id' => $p->nomor_surat,
@@ -48,8 +49,8 @@
             'anggaran_formatted' => 'Rp ' . number_format($pagu, 0, ',', '.'),
             'tanggal' => $p->tanggal_pengajuan ? date('d M Y', strtotime($p->tanggal_pengajuan)) : date('d M Y'),
             'tanggal_pengajuan' => $p->tanggal_pengajuan ?? '',
-            'fileName' => $p->file_permohonan ? basename($p->file_permohonan) : 'Surat_Permohonan.pdf',
-            'dokumenList' => $p->dokumen_lampiran_list,
+            'fileName' => $dokumenList[0]['name'] ?? 'Surat_Permohonan.pdf',
+            'dokumenList' => $dokumenList,
             'alasan_revisi' => $p->alasan_revisi ?? null,
         ];
     })->values();

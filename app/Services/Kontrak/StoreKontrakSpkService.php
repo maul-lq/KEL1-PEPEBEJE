@@ -98,7 +98,7 @@ class StoreKontrakSpkService
         $paket = PaketPengadaan::with('permohonan')->where('nomor_paket', $validated['kode_paket'])->firstOrFail();
 
         // menolak penerbitan Kontrak/SPK pada paket <= Rp50 juta karena jalur Belanja Langsung cukup memakai Kwitansi tanpa kontrak.
-        $hpsLama = (float) ($paket->nilai_hps ?: $paket->alokasi_pagu_paket);
+        $hpsLama = (float) $paket->nilai_hps;
         if ($paket->jalur_routing === PaketPengadaan::ROUTING_LANGSUNG || $hpsLama <= 50000000) {
             return back()->withErrors([
                 'kode_paket' => 'Paket hingga Rp 50.000.000 termasuk Belanja Langsung (cukup menggunakan Kwitansi tanpa kontrak).',
@@ -219,7 +219,6 @@ class StoreKontrakSpkService
 
             $paket->id_vendor = $vendor->id;
             $paket->nominal_harga_akhir = $nilaiKontrak;
-            $paket->nilai_hasil_negosiasi = $nilaiKontrak;
             $paket->status_paket = 'spk_terbit';
 
             PengadaanRoutingService::terapkanEfisiensiAnggaranAkhir($paket, $hpsLama, $nilaiKontrak);

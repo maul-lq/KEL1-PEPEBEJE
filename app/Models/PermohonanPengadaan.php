@@ -125,10 +125,6 @@ class PermohonanPengadaan extends Model
         'perihal',
         'judul_pengadaan',
         'tujuan_pengadaan_ringkas',
-        'file_permohonan',
-        'file_surat_permohonan',
-        'file_kak',
-        'file_spesifikasi_teknis',
         'dokumen_lampiran',
         'anggaran_diajukan',
         'estimasi_total_pagu',
@@ -146,9 +142,6 @@ class PermohonanPengadaan extends Model
         'tanggal_revisi',
         'alasan_revisi',
         'kode_mak',
-        'nomor_memo_cek_mak',
-        'catatan_memo_cek_mak',
-        'file_memo_cek_mak',
         'nomor_memo_ketersediaan_mak',
         'catatan_memo_ketersediaan_mak',
         'file_memo_ketersediaan_mak',
@@ -189,9 +182,6 @@ class PermohonanPengadaan extends Model
         static::creating(function (PermohonanPengadaan $model) {
             if (empty($model->tujuan_pengadaan_ringkas)) {
                 $model->tujuan_pengadaan_ringkas = $model->judul_pengadaan ?? $model->perihal ?? 'Pengadaan barang jasa institusi';
-            }
-            if (empty($model->file_permohonan)) {
-                $model->file_permohonan = 'permohonan/dummy.pdf';
             }
             if (empty($model->status_permohonan)) {
                 $model->status_permohonan = self::STATUS_DIAJUKAN;
@@ -511,7 +501,7 @@ class PermohonanPengadaan extends Model
     }
 
     /**
-     * menormalkan daftar dokumen lampiran (baik dari kolom JSON `dokumen_lampiran` maupun 3 kolom file lawas) menjadi format seragam untuk modal pratinjau.
+     * menormalkan daftar dokumen lampiran dari kolom JSON `dokumen_lampiran` menjadi format seragam untuk modal pratinjau.
      *
      * @return array<int, array{name: string, path: string, url: string, type: string, colorClass: string, size: string, label: string}> mengembalikan array daftar lampiran lengkap dengan kelas warna badge tipe berkas.
      */

@@ -59,8 +59,8 @@
             },
             'ppkStatus' => $verifPpk ? ucwords($verifPpk->status_keputusan) : 'Disetujui',
             'ppkCatatan' => $verifPpk?->catatan_alasan ?? 'Usulan pengadaan disetujui untuk registrasi paket & penentuan metode belanja.',
-            'ppkNomorMemo' => $verifPpk?->nomor_memo ?? $p->nomor_memo_cek_mak ?? ('MEMO-PPK/' . date('Y') . '/' . substr(md5($p->nomor_surat), 0, 6)),
-            'ppkFileMemo' => $verifPpk?->file_memo ? asset('storage/' . $verifPpk->file_memo) : ($p->file_memo_cek_mak ? asset('storage/' . $p->file_memo_cek_mak) : null),
+            'ppkNomorMemo' => $verifPpk?->nomor_memo ?? ('MEMO-PPK/' . date('Y') . '/' . substr(md5($p->nomor_surat), 0, 6)),
+            'ppkFileMemo' => $verifPpk?->file_memo ? asset('storage/' . $verifPpk->file_memo) : null,
         ]];
     })->all();
 

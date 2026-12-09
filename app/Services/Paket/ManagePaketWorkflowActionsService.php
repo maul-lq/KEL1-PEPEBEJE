@@ -147,7 +147,7 @@ class ManagePaketWorkflowActionsService
             ])->withInput();
         }
 
-        $hpsLama = (float) ($paket->nilai_hps ?: $paket->alokasi_pagu_paket);
+        $hpsLama = (float) $paket->nilai_hps;
         $hargaAkhir = isset($validated['nominal_harga_akhir'])
             ? (float) $validated['nominal_harga_akhir']
             : (float) ($paket->nominal_harga_akhir ?: $hpsLama);
@@ -194,7 +194,6 @@ class ManagePaketWorkflowActionsService
             $paket->nomor_kwitansi_belanja = $validated['nomor_kwitansi_belanja'];
             $paket->file_kwitansi_belanja = $kwitansiPath;
             $paket->nominal_harga_akhir = $hargaAkhir;
-            $paket->nilai_hasil_negosiasi = $hargaAkhir;
             $paket->dieksekusi_belanja_oleh = $user->id_user;
             $paket->tanggal_eksekusi_belanja = now();
             $paket->status_paket = PaketPengadaan::STATUS_BELANJA_LANGSUNG_SELESAI;

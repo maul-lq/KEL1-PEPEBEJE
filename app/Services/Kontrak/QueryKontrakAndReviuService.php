@@ -66,7 +66,7 @@ class QueryKontrakAndReviuService
         $this->applyKontrakScope($paketSiapSpkQuery, $user);
 
         $paketSiapSpk = $paketSiapSpkQuery->get()
-            ->filter(fn (PaketPengadaan $pkt) => (float) ($pkt->nilai_hps ?: $pkt->alokasi_pagu_paket) > 50000000)
+            ->filter(fn (PaketPengadaan $pkt) => (float) $pkt->nilai_hps > 50000000)
             ->values();
 
         $vendors = $canCreateSpk ? Vendor::orderBy('nama_vendor')->get() : collect();
@@ -206,7 +206,7 @@ class QueryKontrakAndReviuService
                 'selesai',
             ])->count();
         $totalPaguPp = (float) PaketPengadaan::where('jalur_routing', PaketPengadaan::ROUTING_PP)->sum('nilai_hps');
-        $totalNegosiasiPp = (float) PaketPengadaan::where('jalur_routing', PaketPengadaan::ROUTING_PP)->whereNotNull('nilai_hasil_negosiasi')->sum('nilai_hasil_negosiasi');
+        $totalNegosiasiPp = (float) PaketPengadaan::where('jalur_routing', PaketPengadaan::ROUTING_PP)->whereNotNull('nominal_harga_akhir')->sum('nominal_harga_akhir');
 
         return compact(
             'paketPpList',

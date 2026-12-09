@@ -75,7 +75,6 @@ class StoreAndUpdatePaketService
             'jenis_pengadaan' => ['required', 'string'],
             'metode_pengadaan' => ['required', 'string'],
             'nilai_hps' => ['required', 'numeric', 'min:1'],
-            'nominal_harga_perkiraan' => ['nullable', 'numeric', 'min:0'],
             'nominal_harga_akhir' => ['nullable', 'numeric', 'min:0'],
             'nama_vendor' => ['nullable', 'string', 'max:255'],
             'id_vendor' => ['nullable'],
@@ -148,7 +147,6 @@ class StoreAndUpdatePaketService
         }
 
         $platform = $this->resolvePlatform($metodePengadaan);
-        $hargaPerkiraan = isset($validated['nominal_harga_perkiraan']) ? (float) $validated['nominal_harga_perkiraan'] : $hps;
         $hargaAkhir = isset($validated['nominal_harga_akhir']) ? (float) $validated['nominal_harga_akhir'] : null;
 
         $idVendor = $validated['id_vendor'] ?? null;
@@ -174,10 +172,7 @@ class StoreAndUpdatePaketService
             'mekanisme_pengadaan' => $metodePengadaan,
             'metode_pengadaan' => $metodePengadaan,
             'nilai_hps' => $hps,
-            'alokasi_pagu_paket' => $hps,
-            'nominal_harga_perkiraan' => $hargaPerkiraan,
             'nominal_harga_akhir' => $hargaAkhir,
-            'nilai_hasil_negosiasi' => $hargaAkhir,
             'file_dokumen_pengadaan' => $dokumenPengadaanPath,
             'id_vendor' => $idVendor,
             'jalur_routing' => $jalur,
@@ -234,7 +229,6 @@ class StoreAndUpdatePaketService
             'jenis_pengadaan' => ['required', 'string'],
             'metode_pengadaan' => ['required', 'string'],
             'nilai_hps' => ['required', 'numeric', 'min:1'],
-            'nominal_harga_perkiraan' => ['nullable', 'numeric', 'min:0'],
             'nominal_harga_akhir' => ['nullable', 'numeric', 'min:0'],
             'nama_vendor' => ['nullable', 'string', 'max:255'],
             'id_vendor' => ['nullable'],
@@ -305,8 +299,6 @@ class StoreAndUpdatePaketService
             'mekanisme_pengadaan' => $validated['metode_pengadaan'],
             'metode_pengadaan' => $validated['metode_pengadaan'],
             'nilai_hps' => $hps,
-            'alokasi_pagu_paket' => $hps,
-            'nominal_harga_perkiraan' => $validated['nominal_harga_perkiraan'] ?? $hps,
             'nominal_harga_akhir' => $validated['nominal_harga_akhir'] ?? null,
             'file_dokumen_pengadaan' => $dokumenPengadaanBaru ?? $paket->file_dokumen_pengadaan,
             'id_vendor' => $idVendor,

@@ -105,9 +105,6 @@ final class CascadeDeletePermohonan
                 if (! empty($penerimaan->file_bast_signed) && Storage::disk('public')->exists($penerimaan->file_bast_signed)) {
                     Storage::disk('public')->delete($penerimaan->file_bast_signed);
                 }
-                if (! empty($penerimaan->file_penerimaan_pihak3) && Storage::disk('public')->exists($penerimaan->file_penerimaan_pihak3)) {
-                    Storage::disk('public')->delete($penerimaan->file_penerimaan_pihak3);
-                }
 
                 $penerimaan->delete();
             }
@@ -169,10 +166,6 @@ final class CascadeDeletePermohonan
         }
 
         $permohonanFiles = [
-            $permohonan->file_permohonan,
-            $permohonan->file_kak,
-            $permohonan->file_spesifikasi_teknis,
-            $permohonan->file_memo_cek_mak,
             $permohonan->file_memo_ketersediaan_mak,
         ];
 
@@ -222,13 +215,7 @@ final class CascadeDeletePermohonan
     private static function isPermohonanFileShared(string $filePath, string $deletingNomorSurat): bool
     {
         $usedInColumns = PermohonanPengadaan::where('nomor_surat', '!=', $deletingNomorSurat)
-            ->where(function ($q) use ($filePath) {
-                $q->where('file_permohonan', $filePath)
-                    ->orWhere('file_kak', $filePath)
-                    ->orWhere('file_spesifikasi_teknis', $filePath)
-                    ->orWhere('file_memo_cek_mak', $filePath)
-                    ->orWhere('file_memo_ketersediaan_mak', $filePath);
-            })
+            ->where('file_memo_ketersediaan_mak', $filePath)
             ->exists();
 
         if ($usedInColumns) {

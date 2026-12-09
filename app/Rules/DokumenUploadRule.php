@@ -141,7 +141,7 @@ class DokumenUploadRule implements ValidationRule
      * @return void Tidak mengembalikan nilai.
      *
      * Contoh pemanggilan:
-     * `$rule->validate('file_permohonan', $request->file('file_permohonan'), $fail);`
+     * `$rule->validate('file_spk', $request->file('file_spk'), $fail);`
      */
     public function validate(string $attribute, mixed $value, Closure $fail): void
     {

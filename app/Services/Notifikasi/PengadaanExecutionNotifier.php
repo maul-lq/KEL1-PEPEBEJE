@@ -122,7 +122,7 @@ class PengadaanExecutionNotifier
             return;
         }
 
-        $hargaAkhir = number_format((float) ($paket->nominal_harga_akhir ?? $paket->nilai_hasil_negosiasi ?? 0), 0, ',', '.');
+        $hargaAkhir = number_format((float) ($paket->nominal_harga_akhir ?? 0), 0, ',', '.');
         $judul = "Permintaan Persetujuan PPK atas Reviu Pejabat Pengadaan: {$paket->nomor_paket}";
         $pesan = "Pejabat Pengadaan telah memverifikasi kelengkapan paket '{$paket->nama_paket}' (Harga Akhir Rp {$hargaAkhir}). Catatan: ".($catatan ?: 'Berkas lengkap, mohon persetujuan PPK').'.';
 

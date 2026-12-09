@@ -306,7 +306,7 @@
                         @forelse($ppMonitoringList as $ppPkt)
                             @php
                                 $kodePp = $ppPkt->nomor_paket;
-                                $nilaiPp = number_format((float) ($ppPkt->nominal_harga_akhir ?: ($ppPkt->nilai_hasil_negosiasi ?: ($ppPkt->nilai_hps ?? 0))), 0, ',', '.');
+                                $nilaiPp = number_format((float) ($ppPkt->nominal_harga_akhir ?: ($ppPkt->nilai_hps ?? 0)), 0, ',', '.');
                                 $namaVendor = $ppPkt->nama_paket . ($ppPkt->vendor?->nama_vendor ? ' • ' . $ppPkt->vendor->nama_vendor : '');
                                 $statusPp = ucwords(str_replace('_', ' ', $ppPkt->status_paket ?? '-'));
                             @endphp
