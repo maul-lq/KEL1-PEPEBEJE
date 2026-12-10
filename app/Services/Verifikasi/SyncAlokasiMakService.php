@@ -182,9 +182,10 @@ class SyncAlokasiMakService
             );
         }
 
-        // menyelaraskan estimasi_total_pagu permohonan dengan nominal alokasi MAK agar seluruh tahap hilir memakai satu patokan nilai.
-        $permohonan->kode_mak = $kodeMakBaru;
+        // menyelaraskan estimasi_total_pagu permohonan dengan nominal alokasi MAK dan membersihkan cache relasi alokasi agar accessor kode_mak langsung akurat.
         $permohonan->estimasi_total_pagu = $nominalBaru;
+        $permohonan->unsetRelation('alokasiMak');
+        $permohonan->unsetRelation('anggaranMak');
 
         return [
             'mak' => $makBaru,
@@ -224,7 +225,13 @@ class SyncAlokasiMakService
         ?string $targetNomorSurat = null
     ): array {
         $nominalBaru = round($nominalBaru, 2);
-        $kodeMak = $permohonan->kode_mak;
+
+        $alokasiRows = AlokasiMAK::where('nomor_surat', $permohonan->nomor_surat)
+            ->orderBy('id')
+            ->lockForUpdate()
+            ->get();
+
+        $kodeMak = $alokasiRows->first()?->kode_mak;
 
         if (empty($kodeMak)) {
             $baseline = round((float) ($permohonan->estimasi_total_pagu ?? 0), 2);
@@ -240,10 +247,7 @@ class SyncAlokasiMakService
             ];
         }
 
-        $alokasiRows = AlokasiMAK::where('nomor_surat', $permohonan->nomor_surat)
-            ->where('kode_mak', $kodeMak)
-            ->lockForUpdate()
-            ->get();
+        $alokasiRows = $alokasiRows->where('kode_mak', $kodeMak)->values();
 
         $mak = AnggaranMAK::where('kode_mak', $kodeMak)->lockForUpdate()->first();
         if (! $mak) {
@@ -369,16 +373,22 @@ class SyncAlokasiMakService
         string $keterangan
     ): float {
         $nominalEfisiensi = round($nominalEfisiensi, 2);
-        if ($nominalEfisiensi < self::EPSILON || empty($permohonan->kode_mak)) {
+        if ($nominalEfisiensi < self::EPSILON) {
             return 0.0;
         }
 
         $alokasiRows = AlokasiMAK::where('nomor_surat', $permohonan->nomor_surat)
-            ->where('kode_mak', $permohonan->kode_mak)
+            ->orderBy('id')
             ->lockForUpdate()
             ->get();
 
-        $mak = AnggaranMAK::where('kode_mak', $permohonan->kode_mak)->lockForUpdate()->first();
+        $kodeMak = $alokasiRows->first()?->kode_mak;
+        if (empty($kodeMak)) {
+            return 0.0;
+        }
+
+        $alokasiRows = $alokasiRows->where('kode_mak', $kodeMak)->values();
+        $mak = AnggaranMAK::where('kode_mak', $kodeMak)->lockForUpdate()->first();
         if (! $mak) {
             return 0.0;
         }
@@ -493,6 +503,9 @@ class SyncAlokasiMakService
 
             $alokasi->delete();
         }
+
+        $permohonan->unsetRelation('alokasiMak');
+        $permohonan->unsetRelation('anggaranMak');
 
         return $totalDipulihkan;
     }

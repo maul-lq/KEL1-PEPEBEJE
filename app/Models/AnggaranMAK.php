@@ -14,6 +14,7 @@ use Exception;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
@@ -184,16 +185,23 @@ class AnggaranMAK extends Model
     }
 
     /**
-     * menghubungkan MAK ke seluruh permohonan pengadaan yang menunjuk kode MAK ini sebagai pos utama.
+     * menghubungkan MAK ke seluruh permohonan pengadaan yang dialokasikan melalui tabel `alokasi_mak` (3NF).
      *
-     * @return HasMany mengembalikan relasi HasMany ke model PermohonanPengadaan.
+     * @return BelongsToMany mengembalikan relasi BelongsToMany ke model PermohonanPengadaan lewat `alokasi_mak`.
      *
      * Contoh pemanggilan:
      * `$daftarUsulan = $mak->permohonanPengadaan;`
      */
-    public function permohonanPengadaan(): HasMany
+    public function permohonanPengadaan(): BelongsToMany
     {
-        return $this->hasMany(PermohonanPengadaan::class, 'kode_mak', 'kode_mak');
+        return $this->belongsToMany(
+            PermohonanPengadaan::class,
+            'alokasi_mak',
+            'kode_mak',
+            'nomor_surat',
+            'kode_mak',
+            'nomor_surat'
+        )->withPivot(['nominal_alokasi', 'tanggal_alokasi'])->withTimestamps();
     }
 
     /**

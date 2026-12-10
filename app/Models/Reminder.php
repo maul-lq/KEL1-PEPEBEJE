@@ -14,6 +14,8 @@ use App\Services\Notifikasi\ManageReminderScheduleService;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\BelongsToMany;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 /**
  * Model Jadwal & Master Pengingat (Reminder)
@@ -86,18 +88,17 @@ class Reminder extends Model
         'is_active',
         'last_triggered_at',
         'parent_reminder_id',
-        'target_permissions',
         'judul_alert',
         'pesan_alert',
     ];
 
     /**
-     * mengonversi jadwal pemicu ke Carbon, status berkala/aktif ke boolean, serta target_permissions ke array JSON.
+     * mengonversi jadwal pemicu ke Carbon serta status berkala/aktif ke boolean.
      *
      * @return array<string, string> mengembalikan peta tipe cast atribut model.
      *
      * Contoh pemanggilan:
-     * `// Dipanggil otomatis oleh Eloquent saat mengakses $reminder->waktu_trigger atau $reminder->target_permissions.`
+     * `// Dipanggil otomatis oleh Eloquent saat mengakses $reminder->waktu_trigger atau $reminder->is_active.`
      */
     protected function casts(): array
     {
@@ -107,8 +108,80 @@ class Reminder extends Model
             'interval_bulan' => 'integer',
             'is_recurring' => 'boolean',
             'is_active' => 'boolean',
-            'target_permissions' => 'array',
         ];
+    }
+
+    /**
+     * Menghubungkan jadwal pengingat ke daftar permission penerima melalui tabel pivot 1NF `reminder_target_permissions`.
+     *
+     * @return BelongsToMany Relasi BelongsToMany ke model `Permission`.
+     *
+     * Contoh pemanggilan:
+     * `$permissions = $reminder->targetPermissionEntities;`
+     */
+    public function targetPermissionEntities(): BelongsToMany
+    {
+        return $this->belongsToMany(
+            Permission::class,
+            'reminder_target_permissions',
+            'id_reminder',
+            'id_permission'
+        )->withTimestamps();
+    }
+
+    /**
+     * Mengembalikan daftar slug permission penerima dari pivot `reminder_target_permissions` agar seluruh layanan/UI tetap kompatibel.
+     *
+     * @return array<int, string> Daftar `nama_permission` target penerima pengingat.
+     *
+     * Contoh pemanggilan:
+     * `$slugs = $reminder->target_permissions;`
+     */
+    public function getTargetPermissionsAttribute(): array
+    {
+        if (empty($this->id_reminder)) {
+            return [];
+        }
+
+        if ($this->relationLoaded('targetPermissionEntities')) {
+            return $this->getRelation('targetPermissionEntities')
+                ->pluck('nama_permission')
+                ->values()
+                ->all();
+        }
+
+        return $this->targetPermissionEntities()
+            ->pluck('nama_permission')
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Menyinkronkan daftar slug `nama_permission` target penerima ke tabel pivot `reminder_target_permissions`.
+     *
+     * @param  array<int, string>|null  $permissionNames  Daftar slug izin RBAC target penerima pengingat.
+     * @return void Tidak mengembalikan nilai.
+     *
+     * Contoh pemanggilan:
+     * `$reminder->syncTargetPermissions(['penerimaan.bast_create', 'spk.create']);`
+     */
+    public function syncTargetPermissions(?array $permissionNames): void
+    {
+        $slugs = array_values(array_unique(array_filter(
+            $permissionNames ?? [],
+            fn ($item): bool => is_string($item) && $item !== ''
+        )));
+
+        if (empty($slugs)) {
+            $this->targetPermissionEntities()->detach();
+            $this->unsetRelation('targetPermissionEntities');
+
+            return;
+        }
+
+        $permissionIds = Permission::whereIn('nama_permission', $slugs)->pluck('id')->all();
+        $this->targetPermissionEntities()->sync($permissionIds);
+        $this->unsetRelation('targetPermissionEntities');
     }
 
     /**
@@ -201,5 +274,31 @@ class Reminder extends Model
     public function pembayaran(): BelongsTo
     {
         return $this->belongsTo(Pembayaran::class, 'nomor_pembayaran', 'nomor_pembayaran');
+    }
+
+    /**
+     * Menghubungkan riwayat kemunculan pengingat kembali ke jadwal induknya (relasi rekursif).
+     *
+     * @return BelongsTo Relasi BelongsTo ke jadwal induk `Reminder`.
+     *
+     * Contoh pemanggilan:
+     * `$induk = $occurrence->parentReminder;`
+     */
+    public function parentReminder(): BelongsTo
+    {
+        return $this->belongsTo(self::class, 'parent_reminder_id', 'id_reminder');
+    }
+
+    /**
+     * Mengambil daftar riwayat kemunculan pengingat yang dibangkitkan dari jadwal induk ini.
+     *
+     * @return HasMany Relasi HasMany ke riwayat `Reminder`.
+     *
+     * Contoh pemanggilan:
+     * `$riwayat = $jadwal->occurrences;`
+     */
+    public function occurrences(): HasMany
+    {
+        return $this->hasMany(self::class, 'parent_reminder_id', 'id_reminder');
     }
 }

@@ -106,7 +106,7 @@ class QueryKontrakAndReviuService
         $paketReviuAksi = collect();
 
         if ($canTabReviu) {
-            $reviuQuery = PaketPengadaan::with(['permohonan.unit', 'ppkUser', 'ppUser', 'reviuDokumen'])
+            $reviuQuery = PaketPengadaan::with(['permohonan.unit', 'permohonan.user', 'permohonan.dokumen', 'ppkUser', 'ppUser', 'reviuDokumen'])
                 ->where('jalur_routing', '!=', PaketPengadaan::ROUTING_LANGSUNG);
             $this->applyKontrakScope($reviuQuery, $user);
 
@@ -240,6 +240,7 @@ class QueryKontrakAndReviuService
             ->with([
                 'permohonan.unit',
                 'permohonan.user',
+                'permohonan.dokumen',
                 'ppUser',
                 'ppkUser',
                 'ppbjUser',

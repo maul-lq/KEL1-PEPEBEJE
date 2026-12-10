@@ -261,6 +261,7 @@ class NotifikasiFeedService
         }
 
         $jadwalList = $jadwalQuery
+            ->with('targetPermissionEntities')
             ->orderByDesc('is_active')
             ->orderBy('waktu_trigger')
             ->paginate(10)

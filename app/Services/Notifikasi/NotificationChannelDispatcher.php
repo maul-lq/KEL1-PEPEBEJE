@@ -150,10 +150,10 @@ class NotificationChannelDispatcher
             'is_recurring' => false,
             'is_active' => false,
             'last_triggered_at' => now(),
-            'target_permissions' => $targetPermissions,
             'judul_alert' => $judul,
             'pesan_alert' => $pesan,
         ]);
+        $reminder->syncTargetPermissions($targetPermissions);
 
         $createdNotifs = collect();
 

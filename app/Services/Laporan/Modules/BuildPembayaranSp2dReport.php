@@ -58,11 +58,11 @@ final class BuildPembayaranSp2dReport
         $search = $filters['q'];
         $strictPpk = $this->resolver->isStrictPpkPembayaranScope($user);
 
-        $items = Pembayaran::with(['paket.vendor', 'transaksiPencairan', 'paket.permohonan'])
+        $items = Pembayaran::with(['paket.vendor', 'transaksiPencairan', 'paket.permohonan.user'])
             ->when($strictPpk, fn (Builder $q) => $q->whereHas('paket', fn (Builder $pq) => $pq->where('id_user_ppk', $user->id_user)))
             ->when($tahun, fn (Builder $q) => $q->whereYear('tanggal_pengajuan', $tahun))
             ->when($bulan, fn (Builder $q) => $q->whereMonth('tanggal_pengajuan', $bulan))
-            ->when($kodeUnit !== '', fn (Builder $q) => $q->whereHas('paket.permohonan', fn (Builder $pq) => $pq->where('kode_unit', $kodeUnit)))
+            ->when($kodeUnit !== '', fn (Builder $q) => $q->whereHas('paket.permohonan', fn (Builder $pq) => $pq->forUnit($kodeUnit)))
             ->when($status !== '', fn (Builder $q) => $q->where('status_pembayaran', $status))
             ->latest('tanggal_pengajuan')
             ->get();

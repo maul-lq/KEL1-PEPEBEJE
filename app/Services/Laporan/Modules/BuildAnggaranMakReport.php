@@ -65,8 +65,7 @@ final class BuildAnggaranMakReport
                 'pending_anggaran',
                 PermohonanPengadaan::STATUS_CEK_MAK_PERENCANAAN,
             ])->where(function (Builder $q) {
-                $q->whereNull('kode_mak')
-                    ->orWhere('kode_mak', '')
+                $q->whereDoesntHave('alokasiMak')
                     ->orWhere('status_anggaran', '!=', 'tersedia');
             })->count();
 

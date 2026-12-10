@@ -69,4 +69,22 @@ class Permission extends Model
             'id_role'
         )->withTimestamps();
     }
+
+    /**
+     * Mendefinisikan relasi many-to-many ke jadwal `Reminder` melalui tabel pivot 1NF `reminder_target_permissions`.
+     *
+     * @return BelongsToMany Relasi BelongsToMany ke daftar Reminder yang menargetkan permission ini.
+     *
+     * Contoh pemanggilan:
+     * `$reminders = $permission->reminders;`
+     */
+    public function reminders(): BelongsToMany
+    {
+        return $this->belongsToMany(
+            Reminder::class,
+            'reminder_target_permissions',
+            'id_permission',
+            'id_reminder'
+        )->withTimestamps();
+    }
 }

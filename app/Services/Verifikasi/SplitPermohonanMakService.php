@@ -110,12 +110,14 @@ class SplitPermohonanMakService
                     throw new DomainException("Usulan {$lockedInduk->nomor_surat} sudah ditetapkan pos anggarannya sehingga tidak dapat dipecah kembali.");
                 }
 
+                $dokumenInduk = $lockedInduk->dokumen_lampiran;
                 $this->arsipkanIndukDanPulihkanAlokasi($lockedInduk, $user->id_user, $validated['alasan_pemecahan']);
 
                 $numbers = [];
                 foreach ($validated['items'] as $item) {
                     $anak = $this->createSplitChild(
                         $lockedInduk,
+                        $dokumenInduk,
                         $item['nomor_surat_pecahan'],
                         $item['judul_pengadaan'],
                         $item['kode_mak'],
@@ -162,7 +164,6 @@ class SplitPermohonanMakService
 
         $statusLama = $induk->status_permohonan;
         $induk->estimasi_total_pagu = 0;
-        $induk->kode_mak = null;
         $induk->status_permohonan = PermohonanPengadaan::STATUS_DIPECAH_MAK;
         $induk->status_anggaran = 'dipecah';
         $induk->save();
@@ -200,6 +201,7 @@ class SplitPermohonanMakService
      */
     private function createSplitChild(
         PermohonanPengadaan $induk,
+        array $dokumenInduk,
         string $nomorBaru,
         string $judul,
         string $kodeMak,
@@ -212,20 +214,31 @@ class SplitPermohonanMakService
             'nomor_surat' => $nomorBaru,
             'judul_pengadaan' => $judul,
             'tujuan_pengadaan_ringkas' => $induk->tujuan_pengadaan_ringkas,
-            'dokumen_lampiran' => $induk->dokumen_lampiran,
             'status_permohonan' => PermohonanPengadaan::STATUS_CEK_MAK_PERENCANAAN,
             'status_anggaran' => 'pending',
             'revisi_ke' => 0,
             'estimasi_total_pagu' => $estimasiPagu,
             'tanggal_pengajuan' => $induk->tanggal_pengajuan ?? now(),
-            'kode_unit' => $induk->kode_unit,
             'id_user' => $induk->id_user,
             'nomor_surat_induk_split' => $induk->nomor_surat,
             'tanggal_pemecahan' => now(),
             'alasan_pemecahan' => $alasan,
-            'kode_mak' => $kodeMak,
             'id_user_ppk_awal' => null,
         ]);
+
+        if (! empty($dokumenInduk)) {
+            $anak->syncDokumenLampiran($dokumenInduk);
+        }
+
+        // menyimpan alokasi MAK langsung ke tabel alokasi_mak (sumber tunggal 3NF) agar sisa pagu MAK tervalidasi atomik dan pilihan MAK langsung tersimpan.
+        app(SyncAlokasiMakService::class)->allocateForPermohonan(
+            $anak,
+            $kodeMak,
+            $estimasiPagu,
+            $actorId,
+            'ALOKASI_MAK_SPLIT_PERENCANAAN'
+        );
+        $anak->save();
 
         VerifikasiParalel::create([
             'id_user' => $actorId,

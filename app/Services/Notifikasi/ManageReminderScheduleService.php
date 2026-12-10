@@ -195,9 +195,9 @@ class ManageReminderScheduleService
         $newActive = (bool) $validated['is_active'];
 
         $reminder->waktu_trigger = $newTrigger;
-        $reminder->target_permissions = $newPermissions;
         $reminder->is_active = $newActive;
         $reminder->save();
+        $reminder->syncTargetPermissions($newPermissions);
 
         $newSummary = sprintf(
             'tanggal=%s; aktif=%s; penerima=%s',

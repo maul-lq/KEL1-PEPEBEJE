@@ -103,8 +103,10 @@ class PermohonanPengadaanController extends Controller
         $permohonan = PermohonanPengadaan::with([
             'unit',
             'user',
+            'dokumen',
             'anakSplit',
             'alokasiMak',
+            'anggaranMak',
             'verifikasiParalel.user',
             'paketPengadaan.penerimaanBarang.fotoDokumentasi',
             'paketPengadaan.pembayaran.transaksiPencairan',

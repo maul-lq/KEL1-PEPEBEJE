@@ -437,7 +437,7 @@ class ProcessPenerimaanBastService
 
         if ($isTidakSesuai) {
             // mengaktifkan pengingat tindak lanjut (H+3) sekaligus mengirim notifikasi klaim garansi ke PPBJ dan PPK penanggung jawab.
-            Reminder::updateOrCreate(
+            $reminderTidakSesuai = Reminder::updateOrCreate(
                 [
                     'nomor_paket' => $nomorPaket,
                     'tipe_reminder' => Reminder::TIPE_PENGIRIMAN,
@@ -449,11 +449,11 @@ class ProcessPenerimaanBastService
                     'is_recurring' => false,
                     'is_active' => true,
                     'last_triggered_at' => null,
-                    'target_permissions' => ['penerimaan.bast_create', 'paket.create', 'spk.create', 'reviu.ppk'],
                     'judul_alert' => "Tindak Lanjut Barang Tidak Sesuai: {$namaPaket}",
                     'pesan_alert' => "Paket {$nomorPaket} ({$penerimaan->nomor_bast}, Penyedia: {$namaVendor}) berstatus tidak sesuai. Catatan: {$penerimaan->catatan_pemeriksaan}",
                 ]
             );
+            $reminderTidakSesuai->syncTargetPermissions(['penerimaan.bast_create', 'paket.create', 'spk.create', 'reviu.ppk']);
 
             AuditLog::catat(
                 $user->id_user,
@@ -474,7 +474,7 @@ class ProcessPenerimaanBastService
         }
 
         // status pending hanya mengaktifkan pengingat H+3 untuk Unit Perlengkapan agar uji fungsi/instalasi tetap terpantau tanpa memicu klaim garansi ke PPBJ/PPK.
-        Reminder::updateOrCreate(
+        $reminderPending = Reminder::updateOrCreate(
             [
                 'nomor_paket' => $nomorPaket,
                 'tipe_reminder' => Reminder::TIPE_PENGIRIMAN,
@@ -486,11 +486,11 @@ class ProcessPenerimaanBastService
                 'is_recurring' => false,
                 'is_active' => true,
                 'last_triggered_at' => null,
-                'target_permissions' => ['penerimaan.bast_create'],
                 'judul_alert' => "Tindak Lanjut Pemeriksaan Lanjutan: {$namaPaket}",
                 'pesan_alert' => "Paket {$nomorPaket} ({$penerimaan->nomor_bast}, Penyedia: {$namaVendor}) masih dalam pemeriksaan lanjutan (pending). Catatan: {$penerimaan->catatan_pemeriksaan}",
             ]
         );
+        $reminderPending->syncTargetPermissions(['penerimaan.bast_create']);
 
         AuditLog::catat(
             $user->id_user,

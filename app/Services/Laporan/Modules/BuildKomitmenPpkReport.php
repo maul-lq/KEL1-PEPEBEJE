@@ -54,11 +54,11 @@ final class BuildKomitmenPpkReport
         $status = $filters['status'];
         $search = $filters['q'];
 
-        $pakets = PaketPengadaan::with(['permohonan', 'vendor', 'kontrakSpk', 'pembayaran.transaksiPencairan'])
+        $pakets = PaketPengadaan::with(['permohonan.user', 'vendor', 'kontrakSpk', 'pembayaran.transaksiPencairan'])
             ->where('id_user_ppk', $user->id_user)
             ->when($tahun, fn (Builder $q) => $q->whereYear('created_at', $tahun))
             ->when($bulan, fn (Builder $q) => $q->whereMonth('created_at', $bulan))
-            ->when($kodeUnit !== '', fn (Builder $q) => $q->whereHas('permohonan', fn (Builder $pq) => $pq->where('kode_unit', $kodeUnit)))
+            ->when($kodeUnit !== '', fn (Builder $q) => $q->whereHas('permohonan', fn (Builder $pq) => $pq->forUnit($kodeUnit)))
             ->when($status !== '', fn (Builder $q) => $q->where('status_paket', $status))
             ->latest('created_at')
             ->get();

@@ -49,10 +49,10 @@ final class BuildPenerimaanBmnReport
         $status = $filters['status'];
         $search = $filters['q'];
 
-        $items = PenerimaanBarang::with(['paket.vendor', 'paket.permohonan', 'kontrak'])
+        $items = PenerimaanBarang::with(['paket.vendor', 'paket.permohonan.user', 'kontrak'])
             ->when($tahun, fn (Builder $q) => $q->whereYear('tanggal_penerimaan', $tahun))
             ->when($bulan, fn (Builder $q) => $q->whereMonth('tanggal_penerimaan', $bulan))
-            ->when($kodeUnit !== '', fn (Builder $q) => $q->whereHas('paket.permohonan', fn (Builder $pq) => $pq->where('kode_unit', $kodeUnit)))
+            ->when($kodeUnit !== '', fn (Builder $q) => $q->whereHas('paket.permohonan', fn (Builder $pq) => $pq->forUnit($kodeUnit)))
             ->when($status !== '', function (Builder $q) use ($status) {
                 if (in_array($status, [PenerimaanBarang::KATEGORI_BELANJA_BARANG, PenerimaanBarang::KATEGORI_BELANJA_MODAL], true)) {
                     $q->where('kategori_belanja', $status);

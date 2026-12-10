@@ -56,7 +56,7 @@ class QueryPaketPengadaanService
             'routing_ppk' => (clone $baseScopeQuery)->where('jalur_routing', PaketPengadaan::ROUTING_PPK)->count(),
         ];
 
-        $query = PaketPengadaan::with(['permohonan.unit', 'ppkUser', 'ppUser', 'vendor'])
+        $query = PaketPengadaan::with(['permohonan.unit', 'permohonan.user', 'permohonan.dokumen', 'ppkUser', 'ppUser', 'vendor'])
             ->forUser($user);
 
         if ($request->filled('q') || $request->filled('search')) {
@@ -98,6 +98,8 @@ class QueryPaketPengadaanService
         $permohonanDisetujui = $user->hasAnyPermission(['paket.create', 'paket.view_all', 'permohonan.split_jenis'])
             ? PermohonanPengadaan::with([
                 'unit',
+                'user',
+                'dokumen',
                 'ppkAwal',
                 'anggaranMak',
                 'alokasiMak.anggaranMak',
@@ -142,6 +144,8 @@ class QueryPaketPengadaanService
 
         $permohonanDisetujui = PermohonanPengadaan::with([
             'unit',
+            'user',
+            'dokumen',
             'ppkAwal',
             'anggaranMak',
             'alokasiMak.anggaranMak',
@@ -201,6 +205,10 @@ class QueryPaketPengadaanService
     {
         $paket = PaketPengadaan::with([
             'permohonan.unit',
+            'permohonan.user',
+            'permohonan.dokumen',
+            'permohonan.alokasiMak',
+            'permohonan.anggaranMak',
             'permohonan.ppkAwal',
             'permohonan.verifikasiParalel.user',
             'ppbjUser',
@@ -235,7 +243,8 @@ class QueryPaketPengadaanService
     {
         $this->syncAllPermohonanDisetujuiParalel();
 
-        $permohonanDisetujui = PermohonanPengadaan::withoutArchived()
+        $permohonanDisetujui = PermohonanPengadaan::with(['unit', 'user', 'alokasiMak'])
+            ->withoutArchived()
             ->whereIn('status_permohonan', [
                 PermohonanPengadaan::STATUS_DISETUJUI,
                 PermohonanPengadaan::STATUS_DIPROSES_PPBJ,
@@ -266,8 +275,7 @@ class QueryPaketPengadaanService
                 PermohonanPengadaan::STATUS_REVIU_PARALEL,
             ])
             ->where('estimasi_total_pagu', '>', 0)
-            ->whereNotNull('kode_mak')
-            ->where('kode_mak', '!=', '')
+            ->whereHas('alokasiMak')
             ->get();
 
         foreach ($kandidat as $p) {

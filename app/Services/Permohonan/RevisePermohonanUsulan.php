@@ -140,7 +140,6 @@ final class RevisePermohonanUsulan
                     ->firstOrFail();
 
                 $estimasiSebelumnya = round((float) ($lockedInduk->estimasi_total_pagu ?? 0), 2);
-                $kodeMakInduk = $lockedInduk->kode_mak;
 
                 if ($isSameSurat) {
                     $hasilMak = $this->syncAlokasiMakService->adjustExistingAllocation(
@@ -157,12 +156,12 @@ final class RevisePermohonanUsulan
                         'judul_pengadaan' => $validated['perihal'],
                         'tujuan_pengadaan_ringkas' => $validated['tujuan_pengadaan_ringkas'] ?? $lockedInduk->tujuan_pengadaan_ringkas ?? $validated['perihal'],
                         'estimasi_total_pagu' => $nominalBaru,
-                        'dokumen_lampiran' => $finalDokumenLampiran,
                         'status_permohonan' => $targetStatus,
                         'revisi_ke' => $revisiKe,
                         'tanggal_revisi' => now(),
                         'alasan_revisi' => $validated['keterangan_revisi'] ?? 'Perbaikan dokumen KAK dan spesifikasi',
                     ]);
+                    $lockedInduk->syncDokumenLampiran($finalDokumenLampiran);
 
                     $activePermohonan = $lockedInduk;
                 } else {
@@ -171,23 +170,18 @@ final class RevisePermohonanUsulan
                         'judul_pengadaan' => $validated['perihal'],
                         'tujuan_pengadaan_ringkas' => $validated['tujuan_pengadaan_ringkas'] ?? $lockedInduk->tujuan_pengadaan_ringkas ?? $validated['perihal'],
                         'estimasi_total_pagu' => $nominalBaru,
-                        'kode_unit' => $lockedInduk->kode_unit,
                         'id_user' => $user->id_user,
                         'tanggal_pengajuan' => now(),
-                        'dokumen_lampiran' => $finalDokumenLampiran,
                         'status_permohonan' => $targetStatus,
                         'revisi_ke' => $revisiKe,
                         'nomor_surat_revisi' => $lockedInduk->nomor_surat,
                         'tanggal_revisi' => now(),
                         'alasan_revisi' => $validated['keterangan_revisi'] ?? 'Perbaikan dokumen KAK dan spesifikasi',
-                        'kode_mak' => $kodeMakInduk,
                         'status_anggaran' => $lockedInduk->status_anggaran ?? 'pending',
                         'id_user_ppk_awal' => $lockedInduk->id_user_ppk_awal,
                         'jenis_pengadaan_split' => $lockedInduk->jenis_pengadaan_split,
-                        'nomor_memo_ketersediaan_mak' => $lockedInduk->nomor_memo_ketersediaan_mak,
-                        'catatan_memo_ketersediaan_mak' => $lockedInduk->catatan_memo_ketersediaan_mak,
-                        'file_memo_ketersediaan_mak' => $lockedInduk->file_memo_ketersediaan_mak,
                     ]);
+                    $revisi->syncDokumenLampiran($finalDokumenLampiran);
 
                     // memindahkan alokasi MAK secara atomik ke surat revisi baru setelah baris permohonan baru tercipta agar FK alokasi_mak terpenuhi.
                     $hasilMak = $this->syncAlokasiMakService->adjustExistingAllocation(
@@ -202,7 +196,6 @@ final class RevisePermohonanUsulan
 
                     $lockedInduk->update([
                         'status_permohonan' => 'digantikan_oleh_revisi',
-                        'kode_mak' => null,
                     ]);
 
                     $activePermohonan = $revisi;

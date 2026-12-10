@@ -149,8 +149,7 @@ class BuildVerifikasiDashboardModule
                     PermohonanPengadaan::STATUS_CEK_MAK_PERENCANAAN,
                     'pending_anggaran',
                 ])
-                    ->orWhereNull('kode_mak')
-                    ->orWhere('kode_mak', '');
+                    ->orWhereDoesntHave('alokasiMak');
             })
             ->whereDoesntHave('verifikasiParalel', function ($q) {
                 $q->where('role_verifikator', VerifikasiParalel::ROLE_PERENCANAAN)

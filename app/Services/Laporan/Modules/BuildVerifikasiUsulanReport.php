@@ -48,11 +48,11 @@ final class BuildVerifikasiUsulanReport
         $status = $filters['status'];
         $search = $filters['q'];
 
-        $items = PermohonanPengadaan::with('unit')
+        $items = PermohonanPengadaan::with(['unit', 'user', 'alokasiMak'])
             ->withoutArchived()
             ->when($tahun, fn (Builder $q) => $q->whereYear('tanggal_pengajuan', $tahun))
             ->when($bulan, fn (Builder $q) => $q->whereMonth('tanggal_pengajuan', $bulan))
-            ->when($kodeUnit !== '', fn (Builder $q) => $q->where('kode_unit', $kodeUnit))
+            ->when($kodeUnit !== '', fn (Builder $q) => $q->forUnit($kodeUnit))
             ->when($status !== '', fn (Builder $q) => ResolveActiveReportModules::applyPermohonanStatusFilter($q, $status))
             ->latest('tanggal_pengajuan')
             ->get();

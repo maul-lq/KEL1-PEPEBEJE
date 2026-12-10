@@ -336,19 +336,22 @@ class SyncPengadaanReminderScheduleService
      */
     protected function upsertSchedule(array $attributes, array $values, bool $overwriteTargetPermissions = false): Reminder
     {
+        $targetPermissions = $values['target_permissions'] ?? null;
+        unset($values['target_permissions']);
+
         $existing = Reminder::query()->where($attributes)->first();
 
         if (! $existing) {
-            return Reminder::create(array_merge($attributes, $values));
+            $created = Reminder::create(array_merge($attributes, $values));
+            if (is_array($targetPermissions)) {
+                $created->syncTargetPermissions($targetPermissions);
+            }
+
+            return $created;
         }
 
         $existing->interval_bulan = $values['interval_bulan'] ?? $existing->interval_bulan;
         $existing->is_recurring = $values['is_recurring'] ?? $existing->is_recurring;
-
-        // mempertahankan target_permissions yang sudah dikustomisasi PPBJ kecuali pemanggil secara eksplisit mengirim konfigurasi baru.
-        if ($overwriteTargetPermissions || empty($existing->target_permissions)) {
-            $existing->target_permissions = $values['target_permissions'] ?? $existing->target_permissions;
-        }
 
         // hanya mengizinkan pembaruan waktu_trigger apabila jadwal belum pernah terpicu agar siklus berkala yang sedang berjalan tidak mundur kembali ke tanggal awal kontrak.
         if ($existing->last_triggered_at === null) {
@@ -361,6 +364,11 @@ class SyncPengadaanReminderScheduleService
         }
 
         $existing->save();
+
+        // mempertahankan target_permissions yang sudah dikustomisasi PPBJ kecuali pemanggil secara eksplisit mengirim konfigurasi baru.
+        if (is_array($targetPermissions) && ($overwriteTargetPermissions || empty($existing->target_permissions))) {
+            $existing->syncTargetPermissions($targetPermissions);
+        }
 
         return $existing;
     }

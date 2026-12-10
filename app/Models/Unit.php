@@ -12,6 +12,8 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasManyThrough;
 
 /**
  * Model Unit Kerja / Jurusan (Unit)
@@ -67,4 +69,37 @@ class Unit extends Model
         'nama_unit',
         'jenis_unit',
     ];
+
+    /**
+     * Menghubungkan unit kerja ke seluruh akun pegawai yang bertugas di unit ini.
+     *
+     * @return HasMany Relasi HasMany ke model `User`.
+     *
+     * Contoh pemanggilan:
+     * `$pegawaiUnit = $unit->users;`
+     */
+    public function users(): HasMany
+    {
+        return $this->hasMany(User::class, 'kode_unit', 'kode_unit');
+    }
+
+    /**
+     * Menghubungkan unit kerja ke seluruh surat permohonan pengadaan secara transitif melalui akun `users` (3NF).
+     *
+     * @return HasManyThrough Relasi HasManyThrough ke model `PermohonanPengadaan` lewat `User`.
+     *
+     * Contoh pemanggilan:
+     * `$daftarUsulanUnit = $unit->permohonanPengadaan;`
+     */
+    public function permohonanPengadaan(): HasManyThrough
+    {
+        return $this->hasManyThrough(
+            PermohonanPengadaan::class,
+            User::class,
+            'kode_unit',
+            'id_user',
+            'kode_unit',
+            'id_user'
+        );
+    }
 }

@@ -63,7 +63,14 @@ final class NormalizePermohonanMediaLists
                 $badgeColor = 'bg-sky-500';
             }
 
-            $fileName = $doc['name'] ?? basename($path);
+            $fileName = $doc['original_name'] ?? $doc['name'] ?? basename($path);
+            $sizeVal = $doc['size'] ?? 'Berkas';
+            if (is_numeric($sizeVal)) {
+                $sizeBytes = (int) $sizeVal;
+                $sizeVal = ($sizeBytes > 1048576)
+                    ? number_format($sizeBytes / 1048576, 1).' MB'
+                    : number_format($sizeBytes / 1024, 0).' KB';
+            }
 
             $normalized[] = [
                 'name' => $fileName,
@@ -71,7 +78,7 @@ final class NormalizePermohonanMediaLists
                 'url' => ! empty($doc['url']) ? $doc['url'] : asset('storage/'.$path),
                 'type' => $ext,
                 'colorClass' => $badgeColor,
-                'size' => $doc['size'] ?? 'Berkas',
+                'size' => $sizeVal,
                 'label' => $fileName,
             ];
         }
@@ -225,10 +232,13 @@ final class NormalizePermohonanMediaLists
 
             $entries[] = [
                 'name' => $originalName,
+                'original_name' => $originalName,
                 'path' => $path,
                 'url' => asset('storage/'.$path),
                 'type' => $ext,
+                'mime' => $file->getClientMimeType(),
                 'size' => $sizeFormatted,
+                'size_bytes' => $sizeBytes,
                 'label' => $originalName,
             ];
         }

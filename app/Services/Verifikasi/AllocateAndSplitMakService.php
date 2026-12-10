@@ -158,15 +158,12 @@ class AllocateAndSplitMakService
                 $verifPerencanaan->save();
 
                 $statusLama = $lockedPermohonan->status_permohonan;
-                $lockedPermohonan->kode_mak = $lockedMak->kode_mak;
                 $lockedPermohonan->estimasi_total_pagu = $nominalAlokasi;
                 $lockedPermohonan->status_anggaran = 'tersedia';
                 $lockedPermohonan->id_user_ppk_awal = $idPpkAwal;
-                $lockedPermohonan->nomor_memo_ketersediaan_mak = $nomorMemoMak;
-                if ($fileMemoMakPath) {
-                    $lockedPermohonan->file_memo_ketersediaan_mak = $fileMemoMakPath;
-                }
-                $lockedPermohonan->catatan_memo_ketersediaan_mak = $validated['catatan_anggaran'] ?? 'Pos Anggaran tersedia di anggaran kampus.';
+                $lockedPermohonan->unsetRelation('verifikasiParalel');
+                $lockedPermohonan->unsetRelation('alokasiMak');
+                $lockedPermohonan->unsetRelation('anggaranMak');
 
                 // mereset persetujuan Wadir II & PPK ke menunggu bila Perencanaan mengubah nominal alokasi dari nilai sebelumnya agar nominal baru ikut diverifikasi.
                 $this->ensureParalelSlots($lockedPermohonan, $user->id_user, $idPpkAwal, $nominalBerubah);
@@ -312,7 +309,6 @@ class AllocateAndSplitMakService
             $statusLama = $lockedPermohonan->status_permohonan;
             $lockedPermohonan->status_permohonan = PermohonanPengadaan::STATUS_PENDING_ANGGARAN;
             $lockedPermohonan->status_anggaran = 'hold';
-            $lockedPermohonan->kode_mak = null;
             $lockedPermohonan->save();
 
             AuditLog::catat(

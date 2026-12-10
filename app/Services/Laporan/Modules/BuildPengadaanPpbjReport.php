@@ -48,10 +48,10 @@ final class BuildPengadaanPpbjReport
         $status = $filters['status'];
         $search = $filters['q'];
 
-        $pakets = PaketPengadaan::with(['vendor', 'kontrakSpk', 'permohonan'])
+        $pakets = PaketPengadaan::with(['vendor', 'kontrakSpk', 'permohonan.user'])
             ->when($tahun, fn (Builder $q) => $q->whereYear('created_at', $tahun))
             ->when($bulan, fn (Builder $q) => $q->whereMonth('created_at', $bulan))
-            ->when($kodeUnit !== '', fn (Builder $q) => $q->whereHas('permohonan', fn (Builder $pq) => $pq->where('kode_unit', $kodeUnit)))
+            ->when($kodeUnit !== '', fn (Builder $q) => $q->whereHas('permohonan', fn (Builder $pq) => $pq->forUnit($kodeUnit)))
             ->when($status !== '', fn (Builder $q) => $q->where('status_paket', $status))
             ->latest('created_at')
             ->get();

@@ -163,6 +163,18 @@ class User extends Authenticatable
                 $user->id_role = Role::where('nama_role', self::ROLE_USER)->value('id');
             }
 
+            // memastikan kolom wajib kode_unit (R02 NOT NULL) selalu menunjuk unit valid saat pembuatan akun programatis.
+            if (empty($user->kode_unit)) {
+                $defaultUnit = Unit::orderBy('kode_unit')->value('kode_unit');
+                if (empty($defaultUnit)) {
+                    $defaultUnit = Unit::firstOrCreate(
+                        ['kode_unit' => 'TIK'],
+                        ['nama_unit' => 'Jurusan Teknik Informatika dan Komputer', 'jenis_unit' => 'jurusan']
+                    )->kode_unit;
+                }
+                $user->kode_unit = $defaultUnit;
+            }
+
             if ($user->status_aktif === null) {
                 $user->status_aktif = true;
             }

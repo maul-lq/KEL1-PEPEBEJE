@@ -11,6 +11,7 @@
 namespace App\Models;
 
 use App\Models\Concerns\PermohonanLegacyAliases;
+use App\Models\Concerns\PermohonanNormalizedAccessors;
 use App\Services\Permohonan\CalculatePermohonanSiklusStep;
 use App\Services\Permohonan\CascadeDeletePermohonan;
 use App\Services\Permohonan\CheckPermohonanWorkflowPermissions;
@@ -21,6 +22,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Eloquent\Relations\HasOneThrough;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -39,6 +41,7 @@ class PermohonanPengadaan extends Model
 {
     use HasFactory;
     use PermohonanLegacyAliases;
+    use PermohonanNormalizedAccessors;
 
     /**
      * Nama tabel database.
@@ -125,7 +128,6 @@ class PermohonanPengadaan extends Model
         'perihal',
         'judul_pengadaan',
         'tujuan_pengadaan_ringkas',
-        'dokumen_lampiran',
         'anggaran_diajukan',
         'estimasi_total_pagu',
         'status',
@@ -133,7 +135,6 @@ class PermohonanPengadaan extends Model
         'status_anggaran',
         'revisi_ke',
         'tanggal_pengajuan',
-        'kode_unit',
         'id_user',
         'nomor_surat_induk_split',
         'tanggal_pemecahan',
@@ -141,28 +142,23 @@ class PermohonanPengadaan extends Model
         'nomor_surat_revisi',
         'tanggal_revisi',
         'alasan_revisi',
-        'kode_mak',
-        'nomor_memo_ketersediaan_mak',
-        'catatan_memo_ketersediaan_mak',
-        'file_memo_ketersediaan_mak',
         'id_user_ppk_awal',
         'jenis_pengadaan_split',
     ];
 
     /**
-     * mengonversi kolom pagu ke desimal 2 digit, dokumen_lampiran ke array JSON, dan kolom tanggal ke instance Carbon.
+     * mengonversi kolom pagu ke desimal 2 digit dan kolom tanggal ke instance Carbon.
      *
      * @return array<string, string> mengembalikan peta tipe cast atribut model.
      *
      * Contoh pemanggilan:
-     * `// Dipanggil otomatis oleh Eloquent saat mengakses $permohonan->dokumen_lampiran atau $permohonan->estimasi_total_pagu.`
+     * `// Dipanggil otomatis oleh Eloquent saat mengakses $permohonan->estimasi_total_pagu atau $permohonan->tanggal_pengajuan.`
      */
     protected function casts(): array
     {
         return [
             'revisi_ke' => 'integer',
             'estimasi_total_pagu' => 'decimal:2',
-            'dokumen_lampiran' => 'array',
             'tanggal_pengajuan' => 'datetime',
             'tanggal_pemecahan' => 'datetime',
             'tanggal_revisi' => 'datetime',
@@ -186,14 +182,6 @@ class PermohonanPengadaan extends Model
             if (empty($model->status_permohonan)) {
                 $model->status_permohonan = self::STATUS_DIAJUKAN;
             }
-            // membuat atau mengambil unit TIK default bila seeder/tes membuat permohonan tanpa kode_unit agar FK units tidak gagal.
-            if (empty($model->kode_unit)) {
-                $unit = Unit::firstOrCreate(
-                    ['kode_unit' => 'TIK'],
-                    ['nama_unit' => 'Jurusan Teknik Informatika dan Komputer', 'jenis_unit' => 'jurusan']
-                );
-                $model->kode_unit = $unit->kode_unit;
-            }
         });
 
         static::deleting(function (PermohonanPengadaan $model) {
@@ -203,13 +191,32 @@ class PermohonanPengadaan extends Model
     }
 
     /**
-     * menghubungkan surat permohonan ke unit kerja pengusulnya.
+     * menghubungkan surat permohonan ke unit kerja pengusul secara transitif melalui akun `users` (3NF tanpa kolom `kode_unit` redundan).
      *
-     * @return BelongsTo mengembalikan relasi BelongsTo ke model Unit.
+     * @return HasOneThrough mengembalikan relasi HasOneThrough ke model Unit lewat User.
      */
-    public function unit(): BelongsTo
+    public function unit(): HasOneThrough
     {
-        return $this->belongsTo(Unit::class, 'kode_unit', 'kode_unit');
+        return $this->hasOneThrough(
+            Unit::class,
+            User::class,
+            'id_user',
+            'kode_unit',
+            'id_user',
+            'kode_unit'
+        );
+    }
+
+    /**
+     * menghubungkan surat permohonan ke seluruh berkas lampiran atomik pada tabel 1NF `permohonan_dokumen`.
+     *
+     * @return HasMany mengembalikan relasi HasMany ke model PermohonanDokumen terurut berdasarkan `urutan`.
+     */
+    public function dokumen(): HasMany
+    {
+        return $this->hasMany(PermohonanDokumen::class, 'nomor_surat', 'nomor_surat')
+            ->orderBy('urutan')
+            ->orderBy('id_dokumen');
     }
 
     /**
@@ -273,13 +280,35 @@ class PermohonanPengadaan extends Model
     }
 
     /**
-     * menghubungkan surat permohonan ke rekening MAK utama pembiayanya.
+     * menghubungkan surat permohonan ke rekening MAK aktif melalui tabel `alokasi_mak` (3NF tanpa FK `kode_mak` langsung).
      *
-     * @return BelongsTo mengembalikan relasi BelongsTo ke model AnggaranMAK.
+     * @return HasOneThrough mengembalikan relasi HasOneThrough ke model AnggaranMAK lewat AlokasiMAK.
      */
-    public function anggaranMak(): BelongsTo
+    public function anggaranMak(): HasOneThrough
     {
-        return $this->belongsTo(AnggaranMAK::class, 'kode_mak', 'kode_mak');
+        return $this->hasOneThrough(
+            AnggaranMAK::class,
+            AlokasiMAK::class,
+            'nomor_surat',
+            'kode_mak',
+            'nomor_surat',
+            'kode_mak'
+        );
+    }
+
+    /**
+     * Menyaring permohonan berdasarkan `kode_unit` pengusul melalui relasi `user` (3NF).
+     *
+     * @param  Builder  $query  Query builder PermohonanPengadaan.
+     * @param  string  $kodeUnit  Kode unit target penyaringan.
+     * @return Builder Query builder tersaring menurut unit pengusul.
+     *
+     * Contoh pemanggilan:
+     * `PermohonanPengadaan::forUnit('TIK')->get();`
+     */
+    public function scopeForUnit(Builder $query, string $kodeUnit): Builder
+    {
+        return $query->whereHas('user', fn (Builder $u) => $u->where('kode_unit', $kodeUnit));
     }
 
     /**

@@ -43,6 +43,7 @@ final class QueryFilteredPermohonan
         $query = PermohonanPengadaan::with([
             'unit',
             'user',
+            'dokumen',
             'verifikasiParalel',
             'alokasiMak',
             'paketPengadaan.reviuDokumen',
@@ -80,7 +81,6 @@ final class QueryFilteredPermohonan
                         'draft',
                     ])->orWhere(function ($legacyPreMak) use ($preMakLegacyStatuses) {
                         $legacyPreMak->whereIn('status_permohonan', $preMakLegacyStatuses)
-                            ->where(fn ($noMak) => $noMak->whereNull('kode_mak')->orWhere('kode_mak', ''))
                             ->whereDoesntHave('alokasiMak')
                             ->whereDoesntHave('paketPengadaan')
                             ->whereDoesntHave('verifikasiParalel', fn ($vp) => $vp->whereNotIn('status_keputusan', ['menunggu', '']));
@@ -95,8 +95,7 @@ final class QueryFilteredPermohonan
                     ])->orWhere(function ($postMak) use ($preMakLegacyStatuses) {
                         $postMak->whereIn('status_permohonan', $preMakLegacyStatuses)
                             ->where(function ($hasProgress) {
-                                $hasProgress->where(fn ($makFilled) => $makFilled->whereNotNull('kode_mak')->where('kode_mak', '!=', ''))
-                                    ->orWhereHas('alokasiMak')
+                                $hasProgress->whereHas('alokasiMak')
                                     ->orWhereHas('paketPengadaan')
                                     ->orWhereHas('verifikasiParalel', fn ($vp) => $vp->whereNotIn('status_keputusan', ['menunggu', '']));
                             });

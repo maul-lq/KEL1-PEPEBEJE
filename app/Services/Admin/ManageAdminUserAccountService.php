@@ -70,7 +70,7 @@ class ManageAdminUserAccountService
             'status_aktif' => ['nullable', 'boolean'],
             'status_registrasi' => ['nullable', 'string', 'in:menunggu_persetujuan,disetujui,ditolak'],
             'no_hp' => ['required', 'string', 'max:20'],
-            'kode_unit' => ['nullable', 'string', 'exists:units,kode_unit'],
+            'kode_unit' => ['required', 'string', 'exists:units,kode_unit'],
         ]);
 
         // membaca boolean eksplisit dari input (termasuk hidden '0' saat checkbox dilepas) dan hanya memakai default aktif jika field sama sekali tidak dikirim.
@@ -146,7 +146,7 @@ class ManageAdminUserAccountService
             'status_aktif' => ['nullable', 'boolean'],
             'status_registrasi' => ['nullable', 'string', 'in:menunggu_persetujuan,disetujui,ditolak'],
             'no_hp' => ['required', 'string', 'max:20'],
-            'kode_unit' => ['nullable', 'string', 'exists:units,kode_unit'],
+            'kode_unit' => ['required', 'string', 'exists:units,kode_unit'],
         ]);
 
         $wasActive = (bool) $user->status_aktif;

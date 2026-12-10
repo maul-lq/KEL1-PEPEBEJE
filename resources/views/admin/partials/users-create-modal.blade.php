@@ -76,9 +76,9 @@
                 </div>
 
                 <div>
-                    <label class="block text-xs font-bold text-slate-700 mb-1">Unit Kerja / Jurusan</label>
-                    <select name="kode_unit" class="w-full h-10 rounded-xl border border-slate-200 bg-white px-3 text-xs text-slate-800 focus:border-[#0969da] focus:ring-1 focus:ring-[#0969da]">
-                        <option value="">-- Tidak Terikat Unit / Kantor Pusat --</option>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Unit Kerja / Jurusan <span class="text-rose-500">*</span></label>
+                    <select name="kode_unit" required class="w-full h-10 rounded-xl border border-slate-200 bg-white px-3 text-xs text-slate-800 focus:border-[#0969da] focus:ring-1 focus:ring-[#0969da]">
+                        <option value="">-- Pilih Unit Kerja / Jurusan --</option>
                         @foreach($availableUnits as $u)
                             <option value="{{ $u->kode_unit }}" {{ old('kode_unit') == $u->kode_unit ? 'selected' : '' }}>
                                 {{ $u->nama_unit }} ({{ $u->kode_unit }})

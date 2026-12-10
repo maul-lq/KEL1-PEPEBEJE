@@ -55,11 +55,11 @@ final class BuildRekapitulasiDipaReport
             ->sum('pagu_anggaran');
 
         // kecualikan permohonan arsip revisi maupun berkas induk terpecah agar total usulan tidak terhitung ganda.
-        $permohonans = PermohonanPengadaan::query()
+        $permohonans = PermohonanPengadaan::with('user')
             ->withoutArchived()
             ->when($tahun, fn (Builder $q) => $q->whereYear('tanggal_pengajuan', $tahun))
             ->when($bulan, fn (Builder $q) => $q->whereMonth('tanggal_pengajuan', $bulan))
-            ->when($kodeUnit !== '', fn (Builder $q) => $q->where('kode_unit', $kodeUnit))
+            ->when($kodeUnit !== '', fn (Builder $q) => $q->forUnit($kodeUnit))
             ->get();
 
         $totalUsulan = round((float) $permohonans->sum('estimasi_total_pagu'), 2);
@@ -67,7 +67,7 @@ final class BuildRekapitulasiDipaReport
         $kontrakQuery = KontrakSPK::query()
             ->when($tahun, fn (Builder $q) => $q->whereYear('tanggal_spk', $tahun))
             ->when($bulan, fn (Builder $q) => $q->whereMonth('tanggal_spk', $bulan))
-            ->when($kodeUnit !== '', fn (Builder $q) => $q->whereHas('paket.permohonan', fn (Builder $pq) => $pq->where('kode_unit', $kodeUnit)));
+            ->when($kodeUnit !== '', fn (Builder $q) => $q->whereHas('paket.permohonan', fn (Builder $pq) => $pq->forUnit($kodeUnit)));
         $totalNilaiSpk = round((float) $kontrakQuery->sum('nilai_kontrak'), 2);
 
         // menyertakan realisasi Belanja Langsung (<=50jt tanpa SPK) ke dalam total nilai komitmen pengadaan agar tidak hilang dari rekapitulasi.
@@ -82,7 +82,7 @@ final class BuildRekapitulasiDipaReport
             ])
             ->when($tahun, fn (Builder $q) => $q->whereYear('tanggal_registrasi_paket', $tahun))
             ->when($bulan, fn (Builder $q) => $q->whereMonth('tanggal_registrasi_paket', $bulan))
-            ->when($kodeUnit !== '', fn (Builder $q) => $q->whereHas('permohonan', fn (Builder $pq) => $pq->where('kode_unit', $kodeUnit)));
+            ->when($kodeUnit !== '', fn (Builder $q) => $q->whereHas('permohonan', fn (Builder $pq) => $pq->forUnit($kodeUnit)));
         $totalBelanjaLangsung = round((float) $belanjaLangsungQuery->get()->sum(
             fn (PaketPengadaan $p): float => (float) ($p->nominal_harga_akhir ?: $p->nilai_hps ?: 0)
         ), 2);
@@ -91,7 +91,7 @@ final class BuildRekapitulasiDipaReport
         $cairQuery = TransaksiPencairan::query()
             ->when($tahun, fn (Builder $q) => $q->whereYear('tanggal_transfer', $tahun))
             ->when($bulan, fn (Builder $q) => $q->whereMonth('tanggal_transfer', $bulan))
-            ->when($kodeUnit !== '', fn (Builder $q) => $q->whereHas('pembayaran.paket.permohonan', fn (Builder $pq) => $pq->where('kode_unit', $kodeUnit)));
+            ->when($kodeUnit !== '', fn (Builder $q) => $q->whereHas('pembayaran.paket.permohonan', fn (Builder $pq) => $pq->forUnit($kodeUnit)));
         $totalRealisasi = round((float) $cairQuery->sum('nominal_transfer'), 2);
 
         // menghitung sisa anggaran DIPA institusi memakai realisasi menyeluruh (lintas unit) agar tidak mencampur pagu global dengan realisasi satu unit saja.

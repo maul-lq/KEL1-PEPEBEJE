@@ -49,10 +49,8 @@ final class StorePermohonanUsulan
      */
     public function execute(Request $request, User $user, array $validated): PermohonanPengadaan
     {
-        // menyimpan seluruh berkas dari input multiple dokumen_lampiran[] (maksimal 5 berkas) sebagai sumber tunggal lampiran permohonan.
+        // menyimpan seluruh berkas dari input multiple dokumen_lampiran[] (maksimal 5 berkas) ke tabel 1NF permohonan_dokumen.
         $dokumenLampiranList = NormalizePermohonanMediaLists::storeUploadedLampiran($request);
-
-        $kodeUnit = $user->kode_unit ?? $validated['kode_unit'] ?? 'TIK';
 
         // menetapkan status awal ke 'diajukan' karena Bagian Perencanaan belum mengecek dan menetapkan pos anggaran MAK.
         $permohonan = PermohonanPengadaan::create([
@@ -60,13 +58,15 @@ final class StorePermohonanUsulan
             'judul_pengadaan' => $validated['perihal'],
             'tujuan_pengadaan_ringkas' => $validated['tujuan_pengadaan_ringkas'] ?? $validated['perihal'],
             'estimasi_total_pagu' => $validated['anggaran_diajukan'],
-            'kode_unit' => $kodeUnit,
             'id_user' => $user->id_user,
             'tanggal_pengajuan' => $validated['tanggal_pengajuan'] ?? now()->toDateString(),
-            'dokumen_lampiran' => $dokumenLampiranList,
             'status_permohonan' => PermohonanPengadaan::STATUS_DIAJUKAN,
             'status_anggaran' => 'pending',
         ]);
+
+        if (! empty($dokumenLampiranList)) {
+            $permohonan->syncDokumenLampiran($dokumenLampiranList);
+        }
 
         // menginisialisasi antrean penentuan pos anggaran dan penetapan PPK di Bagian Perencanaan serta rekam tunggu Wadir 2 tanpa verifikasi Staf Bidang 2.
         VerifikasiParalel::create([

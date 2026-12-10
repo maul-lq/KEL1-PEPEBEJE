@@ -166,7 +166,7 @@ class SplitPermohonanJenisService
         try {
             $createdNumbers = DB::transaction(function () use ($validated, $nomorInduk, $totalSplit, $user): array {
                 // mengunci baris induk dan alokasi MAK-nya untuk mencegah pemecahan paralel yang menggandakan baris alokasi anak.
-                $lockedInduk = PermohonanPengadaan::with(['verifikasiParalel'])
+                $lockedInduk = PermohonanPengadaan::with(['verifikasiParalel', 'dokumen', 'alokasiMak'])
                     ->where('nomor_surat', $nomorInduk)
                     ->lockForUpdate()
                     ->firstOrFail();
@@ -182,11 +182,15 @@ class SplitPermohonanJenisService
                     throw new DomainException("Surat induk {$lockedInduk->nomor_surat} sudah memiliki paket pengadaan terdaftar sehingga tidak dapat dipecah.");
                 }
 
-                $lockedAlokasiSum = AlokasiMAK::where('nomor_surat', $lockedInduk->nomor_surat)
+                $lockedAlokasiRows = AlokasiMAK::where('nomor_surat', $lockedInduk->nomor_surat)
+                    ->orderBy('id')
                     ->lockForUpdate()
-                    ->sum('nominal_alokasi');
+                    ->get();
+                $kodeMakInduk = $lockedAlokasiRows->first()?->kode_mak;
+                $dokumenInduk = $lockedInduk->dokumen_lampiran;
+                $lockedAlokasiSum = (float) $lockedAlokasiRows->sum('nominal_alokasi');
                 $paguIndukTerkunci = $lockedAlokasiSum > 0
-                    ? round((float) $lockedAlokasiSum, 2)
+                    ? round($lockedAlokasiSum, 2)
                     : round((float) ($lockedInduk->estimasi_total_pagu ?? 0), 2);
 
                 if (abs(round($totalSplit, 2) - $paguIndukTerkunci) >= 0.005) {
@@ -199,6 +203,8 @@ class SplitPermohonanJenisService
                 foreach ($validated['items'] as $item) {
                     $anak = $this->buatSubBerkas(
                         $lockedInduk,
+                        $kodeMakInduk,
+                        $dokumenInduk,
                         $item['nomor_surat_pecahan'],
                         $item['judul_pengadaan'],
                         $item['jenis_pengadaan_split'],
@@ -262,6 +268,8 @@ class SplitPermohonanJenisService
      */
     private function buatSubBerkas(
         PermohonanPengadaan $induk,
+        ?string $kodeMakInduk,
+        array $dokumenInduk,
         string $nomorBaru,
         string $judul,
         string $jenisSplit,
@@ -273,29 +281,27 @@ class SplitPermohonanJenisService
             'nomor_surat' => $nomorBaru,
             'judul_pengadaan' => $judul,
             'tujuan_pengadaan_ringkas' => $induk->tujuan_pengadaan_ringkas,
-            'dokumen_lampiran' => $induk->dokumen_lampiran,
             'status_permohonan' => PermohonanPengadaan::STATUS_DISETUJUI,
             'status_anggaran' => $induk->status_anggaran ?? 'tersedia',
             'revisi_ke' => 0,
             'estimasi_total_pagu' => $nominalPagu,
-            'kode_unit' => $induk->kode_unit,
             'id_user' => $induk->id_user,
             'id_user_ppk_awal' => $induk->id_user_ppk_awal,
-            'nomor_memo_ketersediaan_mak' => $induk->nomor_memo_ketersediaan_mak,
-            'file_memo_ketersediaan_mak' => $induk->file_memo_ketersediaan_mak,
-            'catatan_memo_ketersediaan_mak' => $induk->catatan_memo_ketersediaan_mak,
             'nomor_surat_induk_split' => $induk->nomor_surat,
             'tanggal_pemecahan' => now(),
             'alasan_pemecahan' => $alasan,
-            'kode_mak' => $induk->kode_mak,
             'jenis_pengadaan_split' => $jenisSplit,
         ]);
 
+        if (! empty($dokumenInduk)) {
+            $anak->syncDokumenLampiran($dokumenInduk);
+        }
+
         // mewariskan alokasi MAK dan jejak persetujuan paralel induk agar dossier saat registrasi paket tetap utuh.
-        if (! empty($induk->kode_mak)) {
+        if (! empty($kodeMakInduk)) {
             AlokasiMAK::create([
                 'nomor_surat' => $anak->nomor_surat,
-                'kode_mak' => $induk->kode_mak,
+                'kode_mak' => $kodeMakInduk,
                 'nominal_alokasi' => $nominalPagu,
                 'tanggal_alokasi' => now(),
             ]);

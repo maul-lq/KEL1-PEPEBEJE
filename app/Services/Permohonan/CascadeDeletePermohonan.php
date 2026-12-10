@@ -18,6 +18,7 @@ use App\Models\NotifikasiUser;
 use App\Models\PaketPengadaan;
 use App\Models\Pembayaran;
 use App\Models\PenerimaanBarang;
+use App\Models\PermohonanDokumen;
 use App\Models\PermohonanPengadaan;
 use App\Models\Reminder;
 use App\Models\ReviuDokumen;
@@ -172,17 +173,10 @@ final class CascadeDeletePermohonan
             $nonRefundableAmount
         );
 
-        $permohonanFiles = [
-            $permohonan->file_memo_ketersediaan_mak,
-        ];
+        $dokumenList = PermohonanDokumen::where('nomor_surat', $nomorSurat)->get();
+        $permohonanFiles = $dokumenList->pluck('file_path')->filter()->values()->all();
 
-        if (! empty($permohonan->dokumen_lampiran) && is_array($permohonan->dokumen_lampiran)) {
-            foreach ($permohonan->dokumen_lampiran as $doc) {
-                if (! empty($doc['path'])) {
-                    $permohonanFiles[] = $doc['path'];
-                }
-            }
-        }
+        PermohonanDokumen::where('nomor_surat', $nomorSurat)->delete();
 
         // menjaga berkas fisik yang masih dirujuk oleh berkas induk atau saudara pecahan agar lampiran mereka tidak ikut hilang.
         foreach (array_unique(array_filter($permohonanFiles)) as $filePath) {
@@ -210,7 +204,7 @@ final class CascadeDeletePermohonan
     }
 
     /**
-     * memeriksa apakah berkas lampiran permohonan masih dipakai oleh baris permohonan lain di luar nomor surat yang dihapus.
+     * memeriksa apakah berkas lampiran permohonan masih dipakai oleh baris `permohonan_dokumen` lain di luar nomor surat yang dihapus.
      *
      * @param  string  $filePath  Path berkas lampiran di disk public.
      * @param  string  $deletingNomorSurat  Nomor surat yang sedang dihapus.
@@ -221,30 +215,8 @@ final class CascadeDeletePermohonan
      */
     private static function isPermohonanFileShared(string $filePath, string $deletingNomorSurat): bool
     {
-        $usedInColumns = PermohonanPengadaan::where('nomor_surat', '!=', $deletingNomorSurat)
-            ->where('file_memo_ketersediaan_mak', $filePath)
+        return PermohonanDokumen::where('nomor_surat', '!=', $deletingNomorSurat)
+            ->where('file_path', $filePath)
             ->exists();
-
-        if ($usedInColumns) {
-            return true;
-        }
-
-        // memeriksa juga isi array JSON dokumen_lampiran pada surat-surat lain yang berkerabat maupun mandiri.
-        return PermohonanPengadaan::where('nomor_surat', '!=', $deletingNomorSurat)
-            ->whereNotNull('dokumen_lampiran')
-            ->get(['dokumen_lampiran'])
-            ->contains(function (PermohonanPengadaan $other) use ($filePath): bool {
-                if (! is_array($other->dokumen_lampiran)) {
-                    return false;
-                }
-
-                foreach ($other->dokumen_lampiran as $doc) {
-                    if (($doc['path'] ?? null) === $filePath) {
-                        return true;
-                    }
-                }
-
-                return false;
-            });
     }
 }

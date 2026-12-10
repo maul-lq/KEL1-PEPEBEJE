@@ -135,7 +135,7 @@ class ReminderSchedulerService
 
             // hanya mengambil jadwal induk (parent_reminder_id IS NULL) agar record riwayat occurrence tidak pernah dianggap jadwal baru.
             $dueSchedules = Reminder::query()
-                ->with(['paket.permohonan', 'paket.kontrakSpk', 'paket.penerimaanBarang', 'pembayaran.transaksiPencairan'])
+                ->with(['targetPermissionEntities', 'paket.permohonan', 'paket.kontrakSpk', 'paket.penerimaanBarang', 'pembayaran.transaksiPencairan'])
                 ->whereNull('parent_reminder_id')
                 ->where('is_active', true)
                 ->whereIn('tipe_reminder', Reminder::SCHEDULED_TYPES)
@@ -167,10 +167,10 @@ class ReminderSchedulerService
                         'is_active' => false,
                         'last_triggered_at' => $now,
                         'parent_reminder_id' => $schedule->id_reminder,
-                        'target_permissions' => $schedule->target_permissions,
                         'judul_alert' => $schedule->judul_alert,
                         'pesan_alert' => $this->buildCycleMessage($schedule),
                     ]);
+                    $occurrence->syncTargetPermissions($schedule->target_permissions);
 
                     foreach ($recipients as $recipient) {
                         NotifikasiUser::create([
