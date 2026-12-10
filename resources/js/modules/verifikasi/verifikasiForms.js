@@ -20,13 +20,15 @@ export function verifikasiMakForm() {
         selectedMak: '',
         paguSisa: 0,
         nominal: 0,
+        existingMak: '',
+        existingAlokasi: 0,
         keputusan: 'setuju',
 
         /**
-         * Menginisialisasi kode MAK terpilih, nominal usulan, dan mode keputusan awal.
+         * Menginisialisasi kode MAK terpilih, sisa saldo rekening awal, alokasi lama, nominal usulan, dan mode keputusan awal.
          *
-         * Tujuan: mengonversi atribut `data-nominal` ke float agar perbandingan kecukupan sisa
-         * pagu rekening bekerja akurat di template Blade.
+         * Tujuan: membaca atribut `data-sisa` dari opsi MAK yang sudah terpilih sejak awal render agar peringatan
+         * kecukupan saldo bekerja segera tanpa menunggu pengguna mengubah dropdown.
          * Parameter: Tidak menerima argumen.
          * Nilai kembali: Tidak mengembalikan nilai.
          * Contoh pemanggilan: Dipanggil otomatis saat komponen form verifikasi MAK dirender.
@@ -34,7 +36,29 @@ export function verifikasiMakForm() {
         init() {
             this.selectedMak = this.$el.dataset.selectedMak || '';
             this.nominal = parseFloat(this.$el.dataset.nominal || '0') || 0;
+            this.existingMak = this.$el.dataset.existingMak || '';
+            this.existingAlokasi = parseFloat(this.$el.dataset.existingAlokasi || '0') || 0;
             this.keputusan = this.$el.dataset.keputusan || 'setuju';
+
+            const selectEl = this.$el.querySelector('select[name="kode_mak"]');
+            if (selectEl) {
+                const selectedOpt = Array.from(selectEl.options).find((opt) => opt.value === this.selectedMak)
+                    || selectEl.selectedOptions[0];
+                this.paguSisa = selectedOpt && selectedOpt.value ? parseFloat(selectedOpt.dataset.sisa || '0') || 0 : 0;
+            }
+        },
+
+        /**
+         * Menghitung total saldo tersedia efektif untuk rekening terpilih (memasukkan kembali alokasi lama jika rekeningnya sama).
+         *
+         * Tujuan: menyamakan pemeriksaan kecukupan pagu di antarmuka dengan rumus net deduction backend saat revisi/alokasi ulang.
+         * Parameter: Tidak menerima argumen.
+         * Nilai kembali: `{number}` Saldo pagu tersedia dalam rupiah.
+         * Contoh pemanggilan: `x-if="selectedMak && Number(nominal) > saldoTersedia"`
+         */
+        get saldoTersedia() {
+            const kreditLama = (this.selectedMak && this.selectedMak === this.existingMak) ? this.existingAlokasi : 0;
+            return Math.round((this.paguSisa + kreditLama) * 100) / 100;
         },
 
         /**
@@ -48,7 +72,7 @@ export function verifikasiMakForm() {
          */
         updateMakInfo(event) {
             const opt = event.target.selectedOptions[0];
-            this.paguSisa = opt ? parseFloat(opt.dataset.sisa || 0) : 0;
+            this.paguSisa = opt && opt.value ? parseFloat(opt.dataset.sisa || '0') || 0 : 0;
         },
     };
 }

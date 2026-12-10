@@ -231,12 +231,16 @@
                             <x-rupiah-input
                                 id="nominal_cair"
                                 name="nominal_cair"
+                                :value="old('nominal_cair')"
                                 min="1"
                                 required
                                 placeholder="Contoh: 150.000.000"
                                 prefix-class="left-3 text-xs"
                                 input-class="w-full h-11 rounded-xl border border-slate-200 bg-white pl-9 pr-3 text-xs font-mono font-bold text-slate-800 focus:border-[#0969da] focus:ring-2 focus:ring-[#0969da]/20"
                             />
+                            <p id="nominal_cair_hint" class="text-[11px] text-slate-500 mt-1">
+                                Maksimal sebesar nominal Perintah Bayar terpilih; bila dicairkan lebih kecil, selisihnya otomatis dikembalikan ke pos anggaran MAK.
+                            </p>
                         </div>
 
                         <div>

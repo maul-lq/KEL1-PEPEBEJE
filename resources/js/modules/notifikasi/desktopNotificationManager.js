@@ -118,7 +118,7 @@ export function desktopNotificationManager() {
         },
 
         /**
-         * Memulai polling periodik 20 detik sekali beserta sinkronisasi saat tab kembali aktif.
+         * Memulai polling periodik 20 detik sekali beserta sinkronisasi multi-tab via BroadcastChannel/storage dan fokus ulang tab.
          */
         startPolling() {
             if (window.__simpbjNotifPollerStartedForUser === this.userId) {
@@ -131,35 +131,113 @@ export function desktopNotificationManager() {
             }
 
             const cursorKey = `simpbj_last_notified_id_${this.userId}`;
+            const broadcastKey = `simpbj_notif_broadcast_${this.userId}`;
+            const channelName = `simpbj-notif-channel-${this.userId}`;
             let lastCheckAt = 0;
 
-            const dispatchItemAlerts = (items) => {
-                items.forEach((item) => {
+            const readCursor = () => {
+                const raw = localStorage.getItem(cursorKey);
+                if (raw === null) {
+                    return { hasCursor: false, lastSeenId: 0 };
+                }
+                const parsed = parseInt(raw, 10);
+                if (Number.isNaN(parsed) || parsed < 0) {
+                    return { hasCursor: false, lastSeenId: 0 };
+                }
+                return { hasCursor: true, lastSeenId: parsed };
+            };
+
+            const advanceCursorMonotonic = (candidateId) => {
+                const nextId = Math.max(0, Number(candidateId) || 0);
+                const { hasCursor, lastSeenId } = readCursor();
+                const finalId = hasCursor ? Math.max(lastSeenId, nextId) : nextId;
+                localStorage.setItem(cursorKey, String(finalId));
+                return finalId;
+            };
+
+            const dispatchItemAlerts = (items, includeNative = true) => {
+                items.forEach((item, index) => {
                     this.pushToast(item);
 
-                    if (isBrowserNotificationSupported() && Notification.permission === 'granted') {
-                        this.showNativeAlert(
-                            item.judul || 'SIM-PBJ: Notifikasi Pengadaan',
-                            item.pesan + (item.referensi ? ` (${item.referensi})` : ''),
-                            item.action_url || '/notifikasi',
-                            item.id
-                        );
+                    if (includeNative && isBrowserNotificationSupported() && Notification.permission === 'granted') {
+                        // memberi jeda 450ms antar notifikasi OS berturut-turut agar Windows/Chrome tidak menumpuk atau membuang notifikasi secara diam-diam.
+                        setTimeout(() => {
+                            this.showNativeAlert(
+                                item.judul || 'SIM-PBJ: Notifikasi Pengadaan',
+                                item.pesan + (item.referensi ? ` (${item.referensi})` : ''),
+                                item.action_url || '/notifikasi',
+                                item.id
+                            );
+                        }, index * 450);
                     }
                 });
             };
 
-            const checkNewAlerts = () => {
+            // menyiarkan notifikasi baru ke seluruh tab terbuka milik akun yang sama supaya tab aktif tetap menerima toast in-app walau tab latar belakang yang memajukan kursor duluan.
+            let bc = null;
+            if (typeof BroadcastChannel !== 'undefined') {
+                try {
+                    bc = new BroadcastChannel(channelName);
+                    bc.onmessage = (event) => {
+                        const msg = event.data;
+                        if (!msg) {
+                            return;
+                        }
+                        if (Array.isArray(msg.items) && msg.items.length > 0) {
+                            dispatchItemAlerts(msg.items, false);
+                        }
+                        if (msg.payload) {
+                            window.dispatchEvent(new CustomEvent('simpbj-notifications-synced', { detail: msg.payload }));
+                        }
+                    };
+                } catch {
+                    bc = null;
+                }
+            }
+
+            window.addEventListener('storage', (event) => {
+                if (event.key !== broadcastKey || !event.newValue) {
+                    return;
+                }
+                try {
+                    const msg = JSON.parse(event.newValue);
+                    if (Array.isArray(msg?.items) && msg.items.length > 0) {
+                        dispatchItemAlerts(msg.items, false);
+                    }
+                    if (msg?.payload) {
+                        window.dispatchEvent(new CustomEvent('simpbj-notifications-synced', { detail: msg.payload }));
+                    }
+                } catch {
+                    // abaikan payload storage lintas-tab yang rusak.
+                }
+            });
+
+            const shareToSiblingTabs = (items, payload) => {
+                const message = { items, payload, ts: Date.now() };
+                if (bc) {
+                    try {
+                        bc.postMessage(message);
+                        return;
+                    } catch {
+                        // jatuh ke localStorage broadcast bila BroadcastChannel gagal.
+                    }
+                }
+                try {
+                    localStorage.setItem(broadcastKey, JSON.stringify(message));
+                } catch {
+                    // abaikan saat quota storage penuh atau mode privat ketat.
+                }
+            };
+
+            const checkNewAlerts = (forceImmediate = false) => {
                 const now = Date.now();
                 // memasang jeda minimum 5 detik supaya trigger berdekatan dari visibilitychange tidak memukul API dua kali.
-                if (now - lastCheckAt < 5000) {
+                if (!forceImmediate && now - lastCheckAt < 5000) {
                     return;
                 }
                 lastCheckAt = now;
 
-                const savedCursorRaw = localStorage.getItem(cursorKey);
-                const hasCursor = savedCursorRaw !== null && !Number.isNaN(parseInt(savedCursorRaw, 10));
-                let lastSeenId = hasCursor ? parseInt(savedCursorRaw, 10) : 0;
-
+                const { hasCursor, lastSeenId } = readCursor();
                 const query = hasCursor ? `?since_id=${lastSeenId}` : '';
 
                 fetch(`/api/notifikasi-terbaru${query}`, {
@@ -171,6 +249,9 @@ export function desktopNotificationManager() {
                         if (res.status === 401) {
                             const expiredPayload = await res.json().catch(() => null);
                             redirectToLoginOnSessionEnd(expiredPayload?.redirect);
+                            return null;
+                        }
+                        if (!res.ok) {
                             return null;
                         }
                         return res.json();
@@ -187,20 +268,22 @@ export function desktopNotificationManager() {
                                 : [];
 
                             if (unreadRecent.length > 0) {
-                                dispatchItemAlerts(unreadRecent);
+                                dispatchItemAlerts(unreadRecent, true);
+                                shareToSiblingTabs(unreadRecent, payload);
                             }
 
-                            const initialCursor = Number(payload.latest_id || 0);
-                            localStorage.setItem(cursorKey, String(initialCursor));
+                            advanceCursorMonotonic(payload.latest_id || 0);
                         } else if (Array.isArray(payload.data) && payload.data.length > 0) {
-                            dispatchItemAlerts(payload.data);
+                            // hanya kirim notifikasi OS dari tab yang benar-benar menemukan item baru melampaui kursor localStorage terkini.
+                            const latestSavedNow = readCursor().lastSeenId;
+                            const genuinelyNew = payload.data.filter((item) => Number(item.id) > latestSavedNow);
 
-                            payload.data.forEach((item) => {
-                                if (item.id > lastSeenId) {
-                                    lastSeenId = item.id;
-                                }
-                            });
-                            localStorage.setItem(cursorKey, String(lastSeenId));
+                            if (genuinelyNew.length > 0) {
+                                const maxNewId = Math.max(...genuinelyNew.map((item) => Number(item.id) || 0));
+                                advanceCursorMonotonic(maxNewId);
+                                dispatchItemAlerts(genuinelyNew, true);
+                                shareToSiblingTabs(genuinelyNew, payload);
+                            }
                         }
 
                         window.dispatchEvent(new CustomEvent('simpbj-notifications-synced', { detail: payload }));
@@ -208,12 +291,13 @@ export function desktopNotificationManager() {
                     .catch(() => {});
             };
 
-            setTimeout(checkNewAlerts, 2000);
-            window.__simpbjNotifPollerTimer = setInterval(checkNewAlerts, 20000);
+            // memulai polling perdana setelah 300ms (bukan 2000ms) agar perpindahan halaman cepat tidak melewatkan notifikasi yang baru masuk.
+            setTimeout(() => checkNewAlerts(true), 300);
+            window.__simpbjNotifPollerTimer = setInterval(() => checkNewAlerts(false), 20000);
 
             document.addEventListener('visibilitychange', () => {
                 if (!document.hidden && Date.now() - lastCheckAt > 5000) {
-                    checkNewAlerts();
+                    checkNewAlerts(false);
                 }
             });
         },

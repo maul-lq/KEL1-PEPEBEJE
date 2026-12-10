@@ -11,8 +11,6 @@
 
 namespace App\Services\Permohonan;
 
-use App\Models\AlokasiMAK;
-use App\Models\AnggaranMAK;
 use App\Models\DokumentasiPenerimaanBarang;
 use App\Models\KontrakSPK;
 use App\Models\MemoBayar;
@@ -25,6 +23,8 @@ use App\Models\Reminder;
 use App\Models\ReviuDokumen;
 use App\Models\TransaksiPencairan;
 use App\Models\VerifikasiParalel;
+use App\Services\Verifikasi\SyncAlokasiMakService;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
 
 /**
@@ -51,6 +51,7 @@ final class CascadeDeletePermohonan
     {
         $nomorSurat = $permohonan->nomor_surat;
         $paketList = PaketPengadaan::where('nomor_surat', $nomorSurat)->get();
+        $totalSp2dCair = 0.0;
 
         foreach ($paketList as $paket) {
             $nomorPaket = $paket->nomor_paket;
@@ -71,6 +72,8 @@ final class CascadeDeletePermohonan
 
                 $pencairan = TransaksiPencairan::where('nomor_pembayaran', $nomorPembayaran)->first();
                 if ($pencairan) {
+                    // mencatat total SP2D yang telah cair ke penyedia agar porsi dana yang sudah terpakai tidak pernah dikembalikan ke saldo MAK.
+                    $totalSp2dCair = round($totalSp2dCair + (float) $pencairan->nominal_transfer, 2);
                     if (! empty($pencairan->file_bukti_transfer) && Storage::disk('public')->exists($pencairan->file_bukti_transfer)) {
                         Storage::disk('public')->delete($pencairan->file_bukti_transfer);
                     }
@@ -155,15 +158,19 @@ final class CascadeDeletePermohonan
             $verifikasi->delete();
         }
 
-        // memulihkan sisa_pagu_mak sebelum menghapus baris alokasi agar pembatalan permohonan tidak meninggalkan saldo MAK menggantung.
-        $alokasiList = AlokasiMAK::where('nomor_surat', $nomorSurat)->get();
-        foreach ($alokasiList as $alokasi) {
-            if ($mak = AnggaranMAK::find($alokasi->kode_mak)) {
-                $mak->sisa_pagu_mak = (float) $mak->sisa_pagu_mak + (float) $alokasi->nominal_alokasi;
-                $mak->save();
-            }
-            $alokasi->delete();
-        }
+        // hanya mengembalikan porsi alokasi MAK yang belum dicairkan SP2D; permohonan selesai atau sudah cair tidak memulihkan dana yang telah terpakai.
+        $isSelesai = strtolower((string) $permohonan->status_permohonan) === PermohonanPengadaan::STATUS_SELESAI;
+        $nonRefundableAmount = $isSelesai
+            ? PHP_FLOAT_MAX
+            : $totalSp2dCair;
+
+        app(SyncAlokasiMakService::class)->releaseAllForPermohonan(
+            $permohonan,
+            (int) (Auth::id() ?? 1),
+            'PULIHKAN_MAK_HAPUS_PERMOHONAN',
+            'Pengembalian alokasi MAK akibat pembatalan/penghapusan permohonan',
+            $nonRefundableAmount
+        );
 
         $permohonanFiles = [
             $permohonan->file_memo_ketersediaan_mak,

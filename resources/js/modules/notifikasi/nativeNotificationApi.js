@@ -18,11 +18,50 @@ export function isBrowserNotificationSupported() {
     return typeof Notification !== 'undefined' && window.isSecureContext !== false;
 }
 
+const NOTIFICATION_ICON_URL = '/images/notification-icon.png';
+const SW_READY_TIMEOUT_MS = 1500;
+
+/**
+ * Mengambil registrasi Service Worker yang aktif tanpa pernah menggantung selamanya apabila SW belum siap.
+ *
+ * Tujuan: menghindari kebuntuan `await navigator.serviceWorker.ready` (yang tidak pernah selesai jika `/sw.js`
+ * gagal registrasi atau tertunda) sehingga fallback `new Notification(...)` langsung mengambil alih.
+ * Parameter: Tidak menerima argumen.
+ * Nilai kembali: `{Promise<ServiceWorkerRegistration|null>}` Registrasi SW aktif atau `null` bila melebihi batas waktu.
+ * Contoh pemanggilan: `const reg = await resolveActiveServiceWorkerRegistration();`
+ */
+async function resolveActiveServiceWorkerRegistration() {
+    if (!('serviceWorker' in navigator)) {
+        return null;
+    }
+
+    try {
+        const existing = await navigator.serviceWorker.getRegistration('/');
+        if (existing && existing.active && typeof existing.showNotification === 'function') {
+            return existing;
+        }
+
+        // memberi batas waktu tunggu 1,5 detik pada serviceWorker.ready agar kegagalan SW tidak membekukan notifikasi browser.
+        const readyReg = await Promise.race([
+            navigator.serviceWorker.ready,
+            new Promise((resolve) => setTimeout(() => resolve(null), SW_READY_TIMEOUT_MS)),
+        ]);
+
+        if (readyReg && readyReg.active && typeof readyReg.showNotification === 'function') {
+            return readyReg;
+        }
+    } catch (swError) {
+        // mengembalikan null supaya pemanggil jatuh aman ke konstruktor Notification standar.
+    }
+
+    return null;
+}
+
 /**
  * Mengirimkan notifikasi sistem operasi melalui Service Worker beserta fallback otomatis ke Notification API standar.
  *
- * Tujuan: mempertahankan pemakaian ikon/badge `favicon.ico` serta tag unik per ID notifikasi sambil
- * menjamin kegagalan `reg.showNotification()` tetap jatuh ke constructor `Notification` standar.
+ * Tujuan: memakai ikon PNG ringan 128px (`/images/notification-icon.png`) agar sistem operasi Windows/Chrome
+ * tidak menolak ikon berukuran besar, serta memastikan kegagalan/hang Service Worker tetap jatuh ke `new Notification`.
  * Parameter: `{string} title`, `{string} body`, `{string} [url='/notifikasi']`, `{string|number} [tagSuffix]`.
  * Nilai kembali: `{Promise<void>}` Promise pengiriman notifikasi OS.
  * Contoh pemanggilan: `await displayNativeBrowserNotification('Judul', 'Isi pesan', '/notifikasi', 15);`
@@ -38,29 +77,27 @@ export async function displayNativeBrowserNotification(title, body, url = '/noti
 
     const swOptions = {
         body,
-        icon: '/favicon.ico',
-        badge: '/favicon.ico',
+        icon: NOTIFICATION_ICON_URL,
+        badge: NOTIFICATION_ICON_URL,
         data: { url: targetUrl },
         tag,
         renotify: true,
     };
 
-    if ('serviceWorker' in navigator) {
+    const registration = await resolveActiveServiceWorkerRegistration();
+    if (registration) {
         try {
-            const registration = (await navigator.serviceWorker.getRegistration('/')) || (await navigator.serviceWorker.ready);
-            if (registration && typeof registration.showNotification === 'function') {
-                await registration.showNotification(title, swOptions);
-                return;
-            }
+            await registration.showNotification(title, swOptions);
+            return;
         } catch (swError) {
-            // melanjutkan ke fallback Notification() langsung bila Service Worker menolak opsi ikon/badge atau belum aktif.
+            // melanjutkan ke fallback Notification() langsung bila Service Worker menolak opsi ikon/badge.
         }
     }
 
     try {
         const notif = new Notification(title, {
             body,
-            icon: '/favicon.ico',
+            icon: NOTIFICATION_ICON_URL,
             data: { url: targetUrl },
             tag,
         });
@@ -70,7 +107,7 @@ export async function displayNativeBrowserNotification(title, body, url = '/noti
         };
     } catch (directError) {
         try {
-            // mencoba ulang tanpa ikon apabila sistem operasi menolak ukuran ikon besar pada konstruktor langsung.
+            // mencoba ulang tanpa ikon apabila sistem operasi menolak pemuatan ikon pada konstruktor langsung.
             const plainNotif = new Notification(title, { body, tag });
             plainNotif.onclick = function () {
                 window.focus();

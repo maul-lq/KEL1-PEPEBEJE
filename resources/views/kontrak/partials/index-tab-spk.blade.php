@@ -149,7 +149,7 @@
                             name="nilai_kontrak"
                             model="spkNilaiKontrak"
                             :value="old('nilai_kontrak')"
-                            min="1"
+                            min="50000001"
                             bind-max="spkHpsMax > 0 ? spkHpsMax : null"
                             required
                             placeholder="Contoh: 140.000.000"
@@ -157,7 +157,7 @@
                             input-class="w-full h-11 rounded-xl border border-slate-200 bg-white pl-10 pr-3 text-xs font-mono font-bold text-slate-800 focus:border-[#0969da] focus:ring-2 focus:ring-[#0969da]/20"
                         />
                         <p x-show="spkHpsMax > 0" x-cloak class="text-[11px] text-slate-400 mt-1">
-                            Maksimal sesuai perkiraan harga: <span class="font-mono font-semibold text-slate-600" x-text="formatRupiah(spkHpsMax)"></span>.
+                            Rentang sah: di atas <span class="font-mono font-semibold text-slate-600">Rp 50.000.000</span> hingga perkiraan harga <span class="font-mono font-semibold text-slate-600" x-text="formatRupiah(spkHpsMax)"></span>.
                         </p>
                     </div>
 

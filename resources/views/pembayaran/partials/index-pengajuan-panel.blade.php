@@ -31,16 +31,23 @@
             </div>
         @else
             @php
-                // menyusun ringkasan BAST dan kwitansi ke JSON agar Alpine langsung mengisi nilai tagihan dan pratinjau dokumen.
+                // menyusun ringkasan BAST, sisa plafon termin, dan kwitansi ke JSON agar Alpine langsung mengisi sisa tagihan dan pratinjau dokumen.
                 $bastJsonData = $bastSiapBayar->mapWithKeys(function($b) {
                     $pkt = $b->paket;
                     $vendorName = $pkt?->vendor?->nama_vendor ?? ($pkt?->kontrakSpk?->vendor?->nama_vendor ?? '-');
+                    $batasTotal = (float) ($b->getAttribute('batas_total_paket') ?? ($pkt?->kontrakSpk?->nilai_kontrak ?: ($pkt?->nominal_harga_akhir ?: ($pkt?->nilai_hps ?: 0))));
+                    $sudahDiajukan = (float) ($b->getAttribute('sudah_diajukan_nominal') ?? 0);
+                    $sisaBatas = (float) ($b->getAttribute('sisa_batas_nominal') ?? max(0.0, round($batasTotal - $sudahDiajukan, 2)));
+                    $nextTermin = (int) ($b->getAttribute('tahap_termin_berikutnya') ?? 1);
                     return [$b->nomor_paket => [
                         'nomor_bast' => $b->nomor_bast,
                         'tanggal_penerimaan' => $b->tanggal_penerimaan ? \Carbon\Carbon::parse($b->tanggal_penerimaan)->format('d/m/Y') : '-',
                         'file_bast_signed' => $b->file_bast_signed ? asset('storage/' . $b->file_bast_signed) : null,
                         'foto_dokumentasi' => $b->fotoDokumentasi->map(fn($f) => asset('storage/' . $f->foto_dokumentasi))->all(),
-                        'nominal' => (float)($pkt?->kontrakSpk?->nilai_kontrak ?: ($pkt?->nominal_harga_akhir ?: ($pkt?->nilai_hps ?: 0))),
+                        'nominal' => $sisaBatas,
+                        'batas_total' => $batasTotal,
+                        'sudah_diajukan' => $sudahDiajukan,
+                        'next_termin' => $nextTermin,
                         'nomor_kwitansi' => $pkt?->nomor_kwitansi_belanja ?: '',
                         'file_kwitansi' => $pkt?->file_kwitansi_belanja ? asset('storage/' . $pkt->file_kwitansi_belanja) : null,
                         'vendor_nama' => $vendorName,
@@ -51,6 +58,7 @@
                     'selectedPaket' => old('nomor_paket', request('nomor_paket', '')),
                     'bastMap' => (object) $bastJsonData,
                     'nominal' => old('nominal_pengajuan', ''),
+                    'tahapTermin' => old('tahap_termin', '1'),
                     'nomorKwitansi' => old('nomor_kwitansi', ''),
                 ];
             @endphp
@@ -64,8 +72,13 @@
                             <select id="nomor_paket_fe" name="nomor_paket" x-model="selectedPaket" @change="onPaketChange()" required class="w-full h-11 rounded-xl border border-slate-200 bg-white px-3 text-xs text-slate-800 focus:border-[#0969da] focus:ring-2 focus:ring-[#0969da]/20">
                                 <option value="">-- Pilih Paket Hasil Penerimaan Barang --</option>
                                 @foreach($bastSiapBayar as $b)
+                                    @php
+                                        $sisaOpt = (float) ($b->getAttribute('sisa_batas_nominal') ?? ($b->paket?->kontrakSpk?->nilai_kontrak ?: ($b->paket?->nominal_harga_akhir ?: ($b->paket?->nilai_hps ?: 0))));
+                                        $sudahOpt = (float) ($b->getAttribute('sudah_diajukan_nominal') ?? 0);
+                                        $terminOpt = (int) ($b->getAttribute('tahap_termin_berikutnya') ?? 1);
+                                    @endphp
                                     <option value="{{ $b->nomor_paket }}">
-                                        [{{ $b->nomor_bast }}] {{ $b->paket?->nama_paket ?? $b->nomor_paket }} &bull; Rp {{ number_format((float)($b->paket?->kontrakSpk?->nilai_kontrak ?: ($b->paket?->nominal_harga_akhir ?: ($b->paket?->nilai_hps ?: 0))), 0, ',', '.') }}
+                                        [{{ $b->nomor_bast }}] {{ $b->paket?->nama_paket ?? $b->nomor_paket }} &bull; {{ $sudahOpt > 0 ? 'Sisa Termin ' . $terminOpt . ': ' : '' }}Rp {{ number_format($sisaOpt, 0, ',', '.') }}
                                     </option>
                                 @endforeach
                             </select>
@@ -122,7 +135,7 @@
                     <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
                         <div>
                             <label for="tahap_termin_fe" class="block text-xs font-bold text-slate-700 mb-1">Tahap Pembayaran / Termin <span class="text-rose-500">*</span></label>
-                            <input type="number" id="tahap_termin_fe" name="tahap_termin" value="1" min="1" max="12" required class="w-full h-11 rounded-xl border border-slate-200 bg-white px-3 text-xs text-slate-800 font-mono focus:border-[#0969da] focus:ring-2 focus:ring-[#0969da]/20">
+                            <input type="number" id="tahap_termin_fe" name="tahap_termin" x-model="tahapTermin" min="1" max="12" required class="w-full h-11 rounded-xl border border-slate-200 bg-white px-3 text-xs text-slate-800 font-mono focus:border-[#0969da] focus:ring-2 focus:ring-[#0969da]/20">
                         </div>
 
                         <div>
@@ -138,6 +151,12 @@
                                 prefix-class="left-3 text-xs"
                                 input-class="w-full h-11 rounded-xl border border-slate-200 bg-white pl-9 pr-3 text-xs font-mono font-bold text-slate-800 focus:border-[#0969da] focus:ring-2 focus:ring-[#0969da]/20"
                             />
+                            <p x-show="maxNominal > 0" x-cloak class="text-[11px] text-slate-500 mt-1">
+                                Maksimal sisa tagihan: <span class="font-mono font-semibold text-slate-700" x-text="'Rp ' + Number(maxNominal).toLocaleString('id-ID')"></span>
+                                <template x-if="sudahDiajukan > 0">
+                                    <span> (sudah diajukan Rp <span class="font-mono" x-text="Number(sudahDiajukan).toLocaleString('id-ID')"></span>)</span>
+                                </template>
+                            </p>
                         </div>
 
                         <div>

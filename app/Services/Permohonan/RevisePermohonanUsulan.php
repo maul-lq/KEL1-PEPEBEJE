@@ -11,13 +11,13 @@
 
 namespace App\Services\Permohonan;
 
-use App\Models\AlokasiMAK;
-use App\Models\AnggaranMAK;
 use App\Models\AuditLog;
 use App\Models\PermohonanPengadaan;
 use App\Models\User;
 use App\Models\VerifikasiParalel;
 use App\Services\PengadaanNotificationService;
+use App\Services\Verifikasi\SyncAlokasiMakService;
+use DomainException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -39,7 +39,12 @@ final class RevisePermohonanUsulan
      *
      * @param  PengadaanNotificationService  $notificationService  Layanan pengirim notifikasi siklus PBJ.
      */
-    public function __construct(private PengadaanNotificationService $notificationService) {}
+    public function __construct(
+        private PengadaanNotificationService $notificationService,
+        private ?SyncAlokasiMakService $syncAlokasiMakService = null
+    ) {
+        $this->syncAlokasiMakService ??= app(SyncAlokasiMakService::class);
+    }
 
     /**
      * Menjalankan alur validasi, penyesuaian saldo MAK, pembaruan revisi atomik, dan pengalihan respons.
@@ -89,9 +94,7 @@ final class RevisePermohonanUsulan
             ? $uploadedLampiran
             : $induk->dokumen_lampiran;
 
-        $nominalBaru = (float) $validated['anggaran_diajukan'];
-        $nominalLama = (float) ($induk->anggaran_diajukan ?? $induk->estimasi_total_pagu ?? 0);
-        $selisih = $nominalBaru - $nominalLama;
+        $nominalBaru = round((float) $validated['anggaran_diajukan'], 2);
         $revisiKe = ($induk->revisi_ke ?? 0) + 1;
 
         $hasMak = ! empty($induk->kode_mak);
@@ -100,7 +103,7 @@ final class RevisePermohonanUsulan
             ? PermohonanPengadaan::STATUS_CEK_MAK_PERENCANAAN
             : PermohonanPengadaan::STATUS_DIAJUKAN;
 
-        // Ambil seluruh riwayat verifikasi paralel sebelum revisi agar id_user verifikator asal dan status ACC aman diwariskan.
+        // Ambil seluruh riwayat verifikasi paralel sebelum revisi agar id_user verifikator asal dan status ACC aman diwariskan ketika nominal tidak berubah.
         $oldVerifPerencanaan = VerifikasiParalel::where('nomor_surat', $oldNomorSurat)
             ->where('role_verifikator', VerifikasiParalel::ROLE_PERENCANAAN)
             ->first();
@@ -111,139 +114,154 @@ final class RevisePermohonanUsulan
             ->where('role_verifikator', VerifikasiParalel::ROLE_PPK)
             ->first();
 
-        // Cek kecukupan saldo MAK lebih awal sebelum transaksi DB mutasi dimulai agar error validasi langsung kembali ke form.
-        $mak = $induk->kode_mak ? AnggaranMAK::find($induk->kode_mak) : null;
-        $alokasiLama = $induk->kode_mak
-            ? AlokasiMAK::where('nomor_surat', $oldNomorSurat)->where('kode_mak', $induk->kode_mak)->first()
-            : null;
-
-        if ($mak && $alokasiLama && $selisih > 0 && (float) $mak->sisa_pagu_mak < $selisih) {
-            return back()->with('error', "Penyesuaian anggaran melebihi sisa pagu pos anggaran {$mak->kode_mak} yang tersedia (tersisa Rp ".number_format($mak->sisa_pagu_mak, 0, ',', '.').').')->withInput();
-        }
-
         $oldLampiranPaths = ($isSameSurat && $hasNewLampiran && is_array($induk->dokumen_lampiran))
             ? collect($induk->dokumen_lampiran)->pluck('path')->filter()->all()
             : [];
 
-        // membungkus penyesuaian saldo MAK, pembaruan/pembuatan surat revisi, pewarisan verifikasi_paralel, dan log audit dalam satu transaksi atomik.
-        $activePermohonan = DB::transaction(function () use (
-            $isSameSurat,
-            $induk,
-            $oldNomorSurat,
-            $targetNomorSurat,
-            $validated,
-            $nominalBaru,
-            $selisih,
-            $finalDokumenLampiran,
-            $revisiKe,
-            $user,
-            $mak,
-            $alokasiLama,
-            $hasMak,
-            $targetStatus,
-            $oldVerifPerencanaan,
-            $oldVerifWadir,
-            $oldVerifPpk
-        ) {
-            if ($mak && $alokasiLama) {
-                if ($selisih > 0) {
-                    $mak->sisa_pagu_mak = max(0, (float) $mak->sisa_pagu_mak - $selisih);
-                    $mak->save();
-                } elseif ($selisih < 0) {
-                    $mak->sisa_pagu_mak = (float) $mak->sisa_pagu_mak + abs($selisih);
-                    $mak->save();
-                }
-            }
-
-            if ($isSameSurat) {
-                if ($alokasiLama) {
-                    $alokasiLama->update(['nominal_alokasi' => $nominalBaru]);
-                }
-
-                $induk->update([
-                    'judul_pengadaan' => $validated['perihal'],
-                    'tujuan_pengadaan_ringkas' => $validated['tujuan_pengadaan_ringkas'] ?? $induk->tujuan_pengadaan_ringkas ?? $validated['perihal'],
-                    'estimasi_total_pagu' => $nominalBaru,
-                    'dokumen_lampiran' => $finalDokumenLampiran,
-                    'status_permohonan' => $targetStatus,
-                    'revisi_ke' => $revisiKe,
-                    'tanggal_revisi' => now(),
-                    'alasan_revisi' => $validated['keterangan_revisi'] ?? 'Perbaikan dokumen KAK dan spesifikasi',
-                ]);
-
-                $activePermohonan = $induk;
-            } else {
-                $revisi = PermohonanPengadaan::create([
-                    'nomor_surat' => $targetNomorSurat,
-                    'judul_pengadaan' => $validated['perihal'],
-                    'tujuan_pengadaan_ringkas' => $validated['tujuan_pengadaan_ringkas'] ?? $induk->tujuan_pengadaan_ringkas ?? $validated['perihal'],
-                    'estimasi_total_pagu' => $nominalBaru,
-                    'kode_unit' => $induk->kode_unit,
-                    'id_user' => $user->id_user,
-                    'tanggal_pengajuan' => now(),
-                    'dokumen_lampiran' => $finalDokumenLampiran,
-                    'status_permohonan' => $targetStatus,
-                    'revisi_ke' => $revisiKe,
-                    'nomor_surat_revisi' => $induk->nomor_surat,
-                    'tanggal_revisi' => now(),
-                    'alasan_revisi' => $validated['keterangan_revisi'] ?? 'Perbaikan dokumen KAK dan spesifikasi',
-                    'kode_mak' => $induk->kode_mak,
-                    'status_anggaran' => $induk->status_anggaran ?? 'pending',
-                    'id_user_ppk_awal' => $induk->id_user_ppk_awal,
-                    'jenis_pengadaan_split' => $induk->jenis_pengadaan_split,
-                    'nomor_memo_ketersediaan_mak' => $induk->nomor_memo_ketersediaan_mak,
-                    'catatan_memo_ketersediaan_mak' => $induk->catatan_memo_ketersediaan_mak,
-                    'file_memo_ketersediaan_mak' => $induk->file_memo_ketersediaan_mak,
-                ]);
-
-                if ($alokasiLama) {
-                    AlokasiMAK::create([
-                        'nomor_surat' => $revisi->nomor_surat,
-                        'kode_mak' => $alokasiLama->kode_mak,
-                        'nominal_alokasi' => $nominalBaru,
-                        'tanggal_alokasi' => now(),
-                    ]);
-                    $alokasiLama->delete();
-                }
-
-                $induk->update([
-                    'status_permohonan' => 'digantikan_oleh_revisi',
-                    'kode_mak' => null,
-                ]);
-
-                $activePermohonan = $revisi;
-            }
-
-            // selalu menyertakan id_user pada updateOrCreate karena kolom verifikasi_paralel.id_user bersifat NOT NULL di PostgreSQL.
-            VerifikasiParalel::updateOrCreate(
-                ['nomor_surat' => $activePermohonan->nomor_surat, 'role_verifikator' => VerifikasiParalel::ROLE_PERENCANAAN],
-                [
-                    'id_user' => $oldVerifPerencanaan?->id_user ?? $user->id_user,
-                    'status_keputusan' => 'menunggu',
-                    'catatan_alasan' => null,
-                    'tanggal_keputusan' => null,
-                ]
-            );
-
-            $this->inheritParalelApprovals($activePermohonan, $user, $hasMak, $oldVerifWadir, $oldVerifPpk);
-
-            $aksiAudit = $hasMak ? 'REVISI_PERMOHONAN_PASCA_MAK' : 'REVISI_PERMOHONAN';
-            $catatanAudit = $hasMak
-                ? "Revisi usulan permohonan ke-{$revisiKe} ({$activePermohonan->nomor_surat}) pasca alokasi MAK diteruskan ke Bagian Perencanaan."
-                : "Revisi usulan permohonan ke-{$revisiKe} ({$activePermohonan->nomor_surat}) oleh {$user->nama}";
-
-            AuditLog::catat(
-                $user->id_user,
-                $aksiAudit,
-                'permohonan_pengadaan',
-                $activePermohonan->nomor_surat,
-                $oldNomorSurat !== $activePermohonan->nomor_surat ? $oldNomorSurat : null,
+        try {
+            // membungkus validasi kunci/saldo MAK dari nominal alokasi aktual, pembaruan surat revisi, reset/pewarisan verifikasi paralel, dan audit dalam satu transaksi atomik.
+            $activePermohonan = DB::transaction(function () use (
+                $isSameSurat,
+                $oldNomorSurat,
+                $targetNomorSurat,
+                $validated,
+                $nominalBaru,
+                $finalDokumenLampiran,
+                $revisiKe,
+                $user,
+                $hasMak,
                 $targetStatus,
-                $catatanAudit
-            );
+                $oldVerifPerencanaan,
+                $oldVerifWadir,
+                $oldVerifPpk
+            ): PermohonanPengadaan {
+                $lockedInduk = PermohonanPengadaan::where('nomor_surat', $oldNomorSurat)
+                    ->lockForUpdate()
+                    ->firstOrFail();
 
-            return $activePermohonan;
-        });
+                $estimasiSebelumnya = round((float) ($lockedInduk->estimasi_total_pagu ?? 0), 2);
+                $kodeMakInduk = $lockedInduk->kode_mak;
+
+                if ($isSameSurat) {
+                    $hasilMak = $this->syncAlokasiMakService->adjustExistingAllocation(
+                        $lockedInduk,
+                        $nominalBaru,
+                        $user->id_user,
+                        'PENYESUAIAN_MAK_REVISI_PERMOHONAN',
+                        "Revisi permohonan ke-{$revisiKe}",
+                        true,
+                        $oldNomorSurat
+                    );
+
+                    $lockedInduk->update([
+                        'judul_pengadaan' => $validated['perihal'],
+                        'tujuan_pengadaan_ringkas' => $validated['tujuan_pengadaan_ringkas'] ?? $lockedInduk->tujuan_pengadaan_ringkas ?? $validated['perihal'],
+                        'estimasi_total_pagu' => $nominalBaru,
+                        'dokumen_lampiran' => $finalDokumenLampiran,
+                        'status_permohonan' => $targetStatus,
+                        'revisi_ke' => $revisiKe,
+                        'tanggal_revisi' => now(),
+                        'alasan_revisi' => $validated['keterangan_revisi'] ?? 'Perbaikan dokumen KAK dan spesifikasi',
+                    ]);
+
+                    $activePermohonan = $lockedInduk;
+                } else {
+                    $revisi = PermohonanPengadaan::create([
+                        'nomor_surat' => $targetNomorSurat,
+                        'judul_pengadaan' => $validated['perihal'],
+                        'tujuan_pengadaan_ringkas' => $validated['tujuan_pengadaan_ringkas'] ?? $lockedInduk->tujuan_pengadaan_ringkas ?? $validated['perihal'],
+                        'estimasi_total_pagu' => $nominalBaru,
+                        'kode_unit' => $lockedInduk->kode_unit,
+                        'id_user' => $user->id_user,
+                        'tanggal_pengajuan' => now(),
+                        'dokumen_lampiran' => $finalDokumenLampiran,
+                        'status_permohonan' => $targetStatus,
+                        'revisi_ke' => $revisiKe,
+                        'nomor_surat_revisi' => $lockedInduk->nomor_surat,
+                        'tanggal_revisi' => now(),
+                        'alasan_revisi' => $validated['keterangan_revisi'] ?? 'Perbaikan dokumen KAK dan spesifikasi',
+                        'kode_mak' => $kodeMakInduk,
+                        'status_anggaran' => $lockedInduk->status_anggaran ?? 'pending',
+                        'id_user_ppk_awal' => $lockedInduk->id_user_ppk_awal,
+                        'jenis_pengadaan_split' => $lockedInduk->jenis_pengadaan_split,
+                        'nomor_memo_ketersediaan_mak' => $lockedInduk->nomor_memo_ketersediaan_mak,
+                        'catatan_memo_ketersediaan_mak' => $lockedInduk->catatan_memo_ketersediaan_mak,
+                        'file_memo_ketersediaan_mak' => $lockedInduk->file_memo_ketersediaan_mak,
+                    ]);
+
+                    // memindahkan alokasi MAK secara atomik ke surat revisi baru setelah baris permohonan baru tercipta agar FK alokasi_mak terpenuhi.
+                    $hasilMak = $this->syncAlokasiMakService->adjustExistingAllocation(
+                        $lockedInduk,
+                        $nominalBaru,
+                        $user->id_user,
+                        'PENYESUAIAN_MAK_REVISI_PERMOHONAN',
+                        "Revisi permohonan ke-{$revisiKe} ({$targetNomorSurat})",
+                        true,
+                        $targetNomorSurat
+                    );
+
+                    $lockedInduk->update([
+                        'status_permohonan' => 'digantikan_oleh_revisi',
+                        'kode_mak' => null,
+                    ]);
+
+                    $activePermohonan = $revisi;
+                }
+
+                // mendeteksi perubahan nominal baik terhadap estimasi sebelumnya maupun alokasi MAK aktual untuk menegakkan reset persetujuan paralel.
+                $nominalBerubah = abs($nominalBaru - $estimasiSebelumnya) >= 0.005
+                    || abs($nominalBaru - (float) $hasilMak['baseline']) >= 0.005;
+
+                // selalu menyertakan id_user pada updateOrCreate karena kolom verifikasi_paralel.id_user bersifat NOT NULL di PostgreSQL.
+                VerifikasiParalel::updateOrCreate(
+                    ['nomor_surat' => $activePermohonan->nomor_surat, 'role_verifikator' => VerifikasiParalel::ROLE_PERENCANAAN],
+                    [
+                        'id_user' => $oldVerifPerencanaan?->id_user ?? $user->id_user,
+                        'status_keputusan' => 'menunggu',
+                        'nomor_memo' => null,
+                        'file_memo' => null,
+                        'catatan_alasan' => null,
+                        'tanggal_keputusan' => null,
+                    ]
+                );
+
+                $this->inheritParalelApprovals(
+                    $activePermohonan,
+                    $user,
+                    $hasMak,
+                    $nominalBerubah,
+                    $oldVerifWadir,
+                    $oldVerifPpk
+                );
+
+                $aksiAudit = $hasMak ? 'REVISI_PERMOHONAN_PASCA_MAK' : 'REVISI_PERMOHONAN';
+                $catatanAudit = $hasMak
+                    ? "Revisi usulan permohonan ke-{$revisiKe} ({$activePermohonan->nomor_surat}) pasca alokasi MAK diteruskan ke Bagian Perencanaan."
+                    : "Revisi usulan permohonan ke-{$revisiKe} ({$activePermohonan->nomor_surat}) oleh {$user->nama}";
+
+                AuditLog::catat(
+                    $user->id_user,
+                    $aksiAudit,
+                    'permohonan_pengadaan',
+                    $activePermohonan->nomor_surat,
+                    $oldNomorSurat !== $activePermohonan->nomor_surat ? $oldNomorSurat : null,
+                    $targetStatus,
+                    $catatanAudit
+                );
+
+                return $activePermohonan;
+            });
+        } catch (DomainException $exception) {
+            // membersihkan file lampiran revisi yang baru diunggah agar gagal validasi saldo/kunci MAK tidak meninggalkan berkas yatim.
+            foreach ($uploadedLampiran as $uploadedDoc) {
+                $uploadedPath = $uploadedDoc['path'] ?? null;
+                if ($uploadedPath && Storage::disk('public')->exists($uploadedPath)) {
+                    Storage::disk('public')->delete($uploadedPath);
+                }
+            }
+
+            return back()->with('error', $exception->getMessage())->withInput();
+        }
 
         foreach ($oldLampiranPaths as $oldPath) {
             if (Storage::disk('public')->exists($oldPath)) {
@@ -270,27 +288,30 @@ final class RevisePermohonanUsulan
     }
 
     /**
-     * Mewarisi persetujuan Wadir II dan PPK apabila surat direvisi setelah penetapan MAK,
-     * atau mereset status tunggu jika belum ber-MAK maupun sebelumnya memberi penolakan/revisi.
+     * Mewarisi persetujuan Wadir II dan PPK apabila surat direvisi pasca-MAK tanpa perubahan nominal,
+     * atau mereset seluruh persetujuan paralel ke `menunggu` apabila nominal berubah (naik maupun turun) atau belum ber-MAK.
      *
      * @param  PermohonanPengadaan  $activePermohonan  Surat aktif hasil revisi.
      * @param  User  $user  Pengguna pengusul revisi.
      * @param  bool  $hasMak  Penanda apakah surat sudah memiliki pos anggaran MAK.
+     * @param  bool  $nominalBerubah  True apabila nominal revisi berbeda dari nominal sebelumnya (naik maupun turun).
      * @param  VerifikasiParalel|null  $oldVerifWadir  Riwayat keputusan Wadir II sebelum revisi.
      * @param  VerifikasiParalel|null  $oldVerifPpk  Riwayat keputusan PPK sebelum revisi.
      * @return void
      *
      * Contoh pemanggilan:
-     * `$this->inheritParalelApprovals($activePermohonan, $user, $hasMak, $oldVerifWadir, $oldVerifPpk);`
+     * `$this->inheritParalelApprovals($activePermohonan, $user, $hasMak, $nominalBerubah, $oldVerifWadir, $oldVerifPpk);`
      */
     private function inheritParalelApprovals(
         PermohonanPengadaan $activePermohonan,
         User $user,
         bool $hasMak,
+        bool $nominalBerubah,
         ?VerifikasiParalel $oldVerifWadir,
         ?VerifikasiParalel $oldVerifPpk
     ): void {
-        if ($hasMak) {
+        // mewajibkan peninjauan ulang Wadir II & PPK setiap kali nominal berubah (naik atau turun) agar persetujuan lama tidak berlaku untuk nilai anggaran berbeda.
+        if ($hasMak && ! $nominalBerubah) {
             if ($oldVerifWadir && $oldVerifWadir->status_keputusan === 'disetujui') {
                 VerifikasiParalel::updateOrCreate(
                     ['nomor_surat' => $activePermohonan->nomor_surat, 'role_verifikator' => VerifikasiParalel::ROLE_WADIR_2],

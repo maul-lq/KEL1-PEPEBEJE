@@ -10,12 +10,12 @@
 
 namespace App\Services\Verifikasi;
 
-use App\Models\AlokasiMAK;
 use App\Models\AnggaranMAK;
 use App\Models\AuditLog;
 use App\Models\PermohonanPengadaan;
 use App\Models\User;
 use App\Models\VerifikasiParalel;
+use DomainException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -99,25 +99,39 @@ class SplitPermohonanMakService
                 ->withInput();
         }
 
-        $createdNumbers = DB::transaction(function () use ($validated, $induk, $user): array {
-            $this->arsipkanIndukDanPulihkanAlokasi($induk, $user->id_user, $validated['alasan_pemecahan']);
+        try {
+            $createdNumbers = DB::transaction(function () use ($validated, $user): array {
+                // mengunci baris permohonan induk agar pemecahan ganda secara paralel tidak dapat memulihkan saldo MAK dua kali.
+                $lockedInduk = PermohonanPengadaan::where('nomor_surat', $validated['nomor_surat_induk'])
+                    ->lockForUpdate()
+                    ->firstOrFail();
 
-            $numbers = [];
-            foreach ($validated['items'] as $item) {
-                $anak = $this->createSplitChild(
-                    $induk,
-                    $item['nomor_surat_pecahan'],
-                    $item['judul_pengadaan'],
-                    $item['kode_mak'],
-                    (float) $item['estimasi_pagu_pecahan'],
-                    $validated['alasan_pemecahan'],
-                    $user->id_user
-                );
-                $numbers[] = $anak->nomor_surat;
-            }
+                if (! $lockedInduk->canAllocateMakByPerencanaan()) {
+                    throw new DomainException("Usulan {$lockedInduk->nomor_surat} sudah ditetapkan pos anggarannya sehingga tidak dapat dipecah kembali.");
+                }
 
-            return $numbers;
-        });
+                $this->arsipkanIndukDanPulihkanAlokasi($lockedInduk, $user->id_user, $validated['alasan_pemecahan']);
+
+                $numbers = [];
+                foreach ($validated['items'] as $item) {
+                    $anak = $this->createSplitChild(
+                        $lockedInduk,
+                        $item['nomor_surat_pecahan'],
+                        $item['judul_pengadaan'],
+                        $item['kode_mak'],
+                        round((float) $item['estimasi_pagu_pecahan'], 2),
+                        $validated['alasan_pemecahan'],
+                        $user->id_user
+                    );
+                    $numbers[] = $anak->nomor_surat;
+                }
+
+                return $numbers;
+            });
+        } catch (DomainException $exception) {
+            return redirect()->route('verifikasi.perencanaan')
+                ->with('error', $exception->getMessage());
+        }
 
         return redirect()->route('verifikasi.perencanaan')->with(
             'success',
@@ -138,31 +152,17 @@ class SplitPermohonanMakService
      */
     private function arsipkanIndukDanPulihkanAlokasi(PermohonanPengadaan $induk, int $actorId, string $alasan): void
     {
-        // memulihkan alokasi MAK lama pada berkas induk (misal pasca revisi) supaya penetapan MAK pada berkas pecahan tidak memotong pagu ganda.
-        $alokasiLamaList = AlokasiMAK::where('nomor_surat', $induk->nomor_surat)->get();
-        foreach ($alokasiLamaList as $alokasiLama) {
-            $makLama = AnggaranMAK::lockForUpdate()->find($alokasiLama->kode_mak);
-            if ($makLama) {
-                $sisaSebelum = (string) $makLama->sisa_pagu_mak;
-                $nominalPulih = (float) $alokasiLama->nominal_alokasi;
-                $makLama->sisa_pagu_mak = (float) $makLama->sisa_pagu_mak + $nominalPulih;
-                $makLama->save();
-
-                AuditLog::catat(
-                    $actorId,
-                    'PULIHKAN_MAK_INDUK_SPLIT',
-                    'anggaran_mak',
-                    $makLama->kode_mak,
-                    $sisaSebelum,
-                    (string) $makLama->sisa_pagu_mak,
-                    'Pengembalian alokasi Rp '.number_format($nominalPulih, 0, ',', '.')." dari berkas induk {$induk->nomor_surat} karena berkas dipecah menjadi sub-berkas."
-                );
-            }
-            $alokasiLama->delete();
-        }
+        // memulihkan alokasi MAK lama pada berkas induk (misal pasca revisi) melalui layanan terpusat supaya penetapan MAK pada berkas pecahan tidak memotong pagu ganda.
+        app(SyncAlokasiMakService::class)->releaseAllForPermohonan(
+            $induk,
+            $actorId,
+            'PULIHKAN_MAK_INDUK_SPLIT',
+            'Pengembalian alokasi berkas induk karena dipecah menjadi sub-berkas'
+        );
 
         $statusLama = $induk->status_permohonan;
         $induk->estimasi_total_pagu = 0;
+        $induk->kode_mak = null;
         $induk->status_permohonan = PermohonanPengadaan::STATUS_DIPECAH_MAK;
         $induk->status_anggaran = 'dipecah';
         $induk->save();

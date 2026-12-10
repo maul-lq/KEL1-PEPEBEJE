@@ -10,8 +10,6 @@
 
 namespace App\Services\Paket;
 
-use App\Models\AlokasiMAK;
-use App\Models\AnggaranMAK;
 use App\Models\AuditLog;
 use App\Models\PaketPengadaan;
 use App\Models\PermohonanPengadaan;
@@ -19,9 +17,13 @@ use App\Models\User;
 use App\Models\Vendor;
 use App\Rules\DokumenUploadRule;
 use App\Services\PengadaanNotificationService;
+use App\Services\Verifikasi\SyncAlokasiMakService;
+use DomainException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 /**
@@ -48,8 +50,11 @@ class StoreAndUpdatePaketService
      * `$service = app(StoreAndUpdatePaketService::class);`
      */
     public function __construct(
-        public PengadaanNotificationService $notificationService
-    ) {}
+        public PengadaanNotificationService $notificationService,
+        public ?SyncAlokasiMakService $syncAlokasiMakService = null
+    ) {
+        $this->syncAlokasiMakService ??= app(SyncAlokasiMakService::class);
+    }
 
     /**
      * Menyimpan paket pengadaan baru, menyinkronkan selisih HPS ke MAK, dan menetapkan jalur serta pejabat pelaksana.
@@ -75,54 +80,41 @@ class StoreAndUpdatePaketService
             'jenis_pengadaan' => ['required', 'string'],
             'metode_pengadaan' => ['required', 'string'],
             'nilai_hps' => ['required', 'numeric', 'min:1'],
-            'nominal_harga_akhir' => ['nullable', 'numeric', 'min:0'],
+            'nominal_harga_akhir' => ['nullable', 'numeric', 'min:0', 'lte:nilai_hps'],
             'nama_vendor' => ['nullable', 'string', 'max:255'],
             'id_vendor' => ['nullable'],
             'nomor_memo_ppbj' => ['nullable', 'string', 'max:100'],
             'id_user_ppk' => ['nullable', 'exists:users,id_user'],
             'id_user_pp' => ['nullable', 'exists:users,id_user'],
             'file_dokumen_pengadaan' => ['nullable', DokumenUploadRule::pdfOrImage()],
-        ], [], [
+        ], [
+            'nominal_harga_akhir.lte' => 'Nominal Harga Akhir tidak boleh melebihi Perkiraan Harga (HPS) paket.',
+        ], [
             'kode_paket' => 'nomor paket',
             'nilai_hps' => 'nilai hps',
         ]);
 
-        $permohonan = PermohonanPengadaan::with('anggaranMak')->findOrFail($validated['nomor_surat']);
-        $hps = (float) $validated['nilai_hps'];
-        $paguAwal = (float) ($permohonan->estimasi_total_pagu ?? 0);
-        $selisih = $hps - $paguAwal;
-        $mak = $permohonan->kode_mak ? AnggaranMAK::find($permohonan->kode_mak) : null;
+        $hps = round((float) $validated['nilai_hps'], 2);
+        $jalur = PaketPengadaan::tentukanRouting($hps);
+        $permohonanAwal = PermohonanPengadaan::findOrFail($validated['nomor_surat']);
 
-        // menyinkronkan sisa pagu MAK terhadap selisih HPS pada permohonan asal.
-        if ($mak) {
-            if ($selisih > 0) {
-                if ((float) $mak->sisa_pagu_mak < $selisih) {
-                    return back()->withErrors([
-                        'nilai_hps' => 'Perkiraan Harga (Rp '.number_format($hps, 0, ',', '.').') melebihi anggaran awal permohonan (Rp '.number_format($paguAwal, 0, ',', '.').') dan sisa pos anggaran '.$mak->kode_mak.' tidak mencukupi (tersisa Rp '.number_format($mak->sisa_pagu_mak, 0, ',', '.').').',
-                    ])->withInput();
-                }
-                $mak->sisa_pagu_mak = max(0, (float) $mak->sisa_pagu_mak - $selisih);
-                $mak->save();
-            } elseif ($selisih < 0) {
-                $mak->sisa_pagu_mak = (float) $mak->sisa_pagu_mak + abs($selisih);
-                $mak->save();
-            }
-
-            $alokasi = AlokasiMAK::where('nomor_surat', $permohonan->nomor_surat)
-                ->where('kode_mak', $mak->kode_mak)
-                ->first();
-            if ($alokasi) {
-                $alokasi->nominal_alokasi = $hps;
-                $alokasi->save();
-            }
+        // memastikan usulan sudah disetujui dan belum pernah dibuatkan paket sebelum menyentuh saldo MAK.
+        if (! in_array($permohonanAwal->status_permohonan, [
+            PermohonanPengadaan::STATUS_DISETUJUI,
+            PermohonanPengadaan::STATUS_DIPROSES_PPBJ,
+        ], true)) {
+            return back()->withErrors([
+                'nomor_surat' => 'Hanya usulan permohonan berstatus Disetujui yang dapat didaftarkan menjadi paket pengadaan.',
+            ])->withInput();
         }
 
-        $permohonan->estimasi_total_pagu = $hps;
-        $permohonan->save();
+        if (PaketPengadaan::where('nomor_surat', $permohonanAwal->nomor_surat)->exists()) {
+            return back()->withErrors([
+                'nomor_surat' => "Usulan {$permohonanAwal->nomor_surat} sudah memiliki paket pengadaan terdaftar.",
+            ])->withInput();
+        }
 
-        $jalur = PaketPengadaan::tentukanRouting($hps);
-        $inheritedPpk = $validated['id_user_ppk'] ?? $permohonan->id_user_ppk_awal;
-
+        $inheritedPpk = $validated['id_user_ppk'] ?? $permohonanAwal->id_user_ppk_awal;
         if ($jalur === PaketPengadaan::ROUTING_PPK && empty($inheritedPpk)) {
             return back()->withErrors(['id_user_ppk' => 'Perkiraan Harga di atas Rp 200 Juta wajib menugaskan salah satu akun PPK aktif.'])->withInput();
         }
@@ -147,52 +139,110 @@ class StoreAndUpdatePaketService
         }
 
         $platform = $this->resolvePlatform($metodePengadaan);
-        $hargaAkhir = isset($validated['nominal_harga_akhir']) ? (float) $validated['nominal_harga_akhir'] : null;
-
-        $idVendor = $validated['id_vendor'] ?? null;
-        if (! empty($validated['nama_vendor'])) {
-            $v = Vendor::firstOrCreate(['nama_vendor' => trim($validated['nama_vendor'])]);
-            $idVendor = $v->id;
-        }
+        $hargaAkhir = isset($validated['nominal_harga_akhir']) ? round((float) $validated['nominal_harga_akhir'], 2) : null;
 
         // jalur 50-200jt masuk ke antrean reviu dokumen PP; jalur lainnya langsung ke antrean persetujuan dokumen PPK.
         $statusAwal = ($jalur === PaketPengadaan::ROUTING_PP)
             ? PaketPengadaan::STATUS_REVIU_DOKUMEN
             : PaketPengadaan::STATUS_MENUNGGU_APPROVAL_PPK;
 
-        $dokumenPengadaanPath = $this->simpanBerkasDokumenPaket($request->file('file_dokumen_pengadaan'));
+        $dokumenPengadaanPath = null;
 
-        $paket = PaketPengadaan::create([
-            'kode_paket' => $validated['kode_paket'],
-            'nomor_paket' => $validated['kode_paket'],
-            'nama_paket' => $validated['nama_paket'],
-            'nomor_surat' => $validated['nomor_surat'],
-            'jenis_pengadaan' => Str::lower(str_replace(' ', '_', $validated['jenis_pengadaan'])),
-            'platform_pengadaan' => $platform,
-            'mekanisme_pengadaan' => $metodePengadaan,
-            'metode_pengadaan' => $metodePengadaan,
-            'nilai_hps' => $hps,
-            'nominal_harga_akhir' => $hargaAkhir,
-            'file_dokumen_pengadaan' => $dokumenPengadaanPath,
-            'id_vendor' => $idVendor,
-            'jalur_routing' => $jalur,
-            'nomor_memo_ppbj' => $nomorMemoPpbj,
-            'id_user_ppbj' => $user->id_user,
-            'id_user_ppk' => $idUserPpk,
-            'id_user_pp' => $idUserPp,
-            'tanggal_registrasi_paket' => now(),
-            'status_paket' => $statusAwal,
-        ]);
+        try {
+            // membungkus validasi ulang status/duplikasi, sinkronisasi MAK, pembuatan vendor, dan registrasi paket dalam satu transaksi atomik.
+            $paket = DB::transaction(function () use (
+                $request,
+                $validated,
+                $user,
+                $hps,
+                $jalur,
+                $metodePengadaan,
+                $platform,
+                $hargaAkhir,
+                $nomorMemoPpbj,
+                $idUserPpk,
+                $idUserPp,
+                $statusAwal,
+                &$dokumenPengadaanPath
+            ): PaketPengadaan {
+                $lockedPermohonan = PermohonanPengadaan::where('nomor_surat', $validated['nomor_surat'])
+                    ->lockForUpdate()
+                    ->firstOrFail();
 
-        AuditLog::catat(
-            $user->id_user,
-            'REGISTRASI_PAKET',
-            'paket_pengadaan',
-            $paket->kode_paket,
-            null,
-            'terdaftar',
-            "PPBJ mendaftarkan paket {$paket->kode_paket} metode {$metodePengadaan} HPS Rp ".number_format($hps)." jalur routing {$jalur}"
-        );
+                if (! in_array($lockedPermohonan->status_permohonan, [
+                    PermohonanPengadaan::STATUS_DISETUJUI,
+                    PermohonanPengadaan::STATUS_DIPROSES_PPBJ,
+                ], true)) {
+                    throw new DomainException('Hanya usulan permohonan berstatus Disetujui yang dapat didaftarkan menjadi paket pengadaan.');
+                }
+
+                if (PaketPengadaan::where('nomor_surat', $lockedPermohonan->nomor_surat)->exists()) {
+                    throw new DomainException("Usulan {$lockedPermohonan->nomor_surat} sudah memiliki paket pengadaan terdaftar.");
+                }
+
+                $this->syncAlokasiMakService->adjustExistingAllocation(
+                    $lockedPermohonan,
+                    $hps,
+                    $user->id_user,
+                    'PENYESUAIAN_MAK_REGISTRASI_PAKET',
+                    "Registrasi paket {$validated['kode_paket']}",
+                    true
+                );
+
+                $lockedPermohonan->estimasi_total_pagu = $hps;
+                $lockedPermohonan->save();
+
+                $idVendor = $validated['id_vendor'] ?? null;
+                if (! empty($validated['nama_vendor'])) {
+                    $v = Vendor::firstOrCreate(['nama_vendor' => trim($validated['nama_vendor'])]);
+                    $idVendor = $v->id;
+                }
+
+                $dokumenPengadaanPath = $this->simpanBerkasDokumenPaket($request->file('file_dokumen_pengadaan'));
+
+                $createdPaket = PaketPengadaan::create([
+                    'kode_paket' => $validated['kode_paket'],
+                    'nomor_paket' => $validated['kode_paket'],
+                    'nama_paket' => $validated['nama_paket'],
+                    'nomor_surat' => $validated['nomor_surat'],
+                    'jenis_pengadaan' => Str::lower(str_replace(' ', '_', $validated['jenis_pengadaan'])),
+                    'platform_pengadaan' => $platform,
+                    'mekanisme_pengadaan' => $metodePengadaan,
+                    'metode_pengadaan' => $metodePengadaan,
+                    'nilai_hps' => $hps,
+                    'nominal_harga_akhir' => $hargaAkhir,
+                    'file_dokumen_pengadaan' => $dokumenPengadaanPath,
+                    'id_vendor' => $idVendor,
+                    'jalur_routing' => $jalur,
+                    'nomor_memo_ppbj' => $nomorMemoPpbj,
+                    'id_user_ppbj' => $user->id_user,
+                    'id_user_ppk' => $idUserPpk,
+                    'id_user_pp' => $idUserPp,
+                    'tanggal_registrasi_paket' => now(),
+                    'status_paket' => $statusAwal,
+                ]);
+
+                AuditLog::catat(
+                    $user->id_user,
+                    'REGISTRASI_PAKET',
+                    'paket_pengadaan',
+                    $createdPaket->kode_paket,
+                    null,
+                    'terdaftar',
+                    "PPBJ mendaftarkan paket {$createdPaket->kode_paket} metode {$metodePengadaan} HPS Rp ".number_format($hps)." jalur routing {$jalur}"
+                );
+
+                return $createdPaket;
+            });
+        } catch (DomainException $exception) {
+            if ($dokumenPengadaanPath && Storage::disk('public')->exists($dokumenPengadaanPath)) {
+                Storage::disk('public')->delete($dokumenPengadaanPath);
+            }
+
+            return back()->withErrors([
+                'nilai_hps' => $exception->getMessage(),
+            ])->withInput();
+        }
 
         $this->notificationService->notifyPendaftaranPaket($paket);
 
@@ -217,10 +267,10 @@ class StoreAndUpdatePaketService
     {
         $paket = PaketPengadaan::with(['permohonan.anggaranMak', 'reviuDokumen'])->where('nomor_paket', $nomorPaket)->firstOrFail();
 
-        // menolak perubahan paket apabila dokumen kontrak/SPK untuk paket ini sudah terbit.
-        if ($paket->kontrakSpk()->exists()) {
+        // menolak perubahan paket apabila sudah berkontrak, sudah selesai Belanja Langsung, sudah ada BAST, sudah ditagihkan, atau selesai.
+        if ($this->isPaketLockedForEditing($paket)) {
             return back()->withErrors([
-                'nilai_hps' => 'Paket pengadaan ini sudah memiliki dokumen kontrak/SPK aktif sehingga tidak dapat diubah.',
+                'nilai_hps' => 'Paket pengadaan ini sudah memasuki tahap perikatan, belanja langsung, serah terima, atau pembayaran sehingga tidak dapat diubah.',
             ])->withInput();
         }
 
@@ -229,108 +279,164 @@ class StoreAndUpdatePaketService
             'jenis_pengadaan' => ['required', 'string'],
             'metode_pengadaan' => ['required', 'string'],
             'nilai_hps' => ['required', 'numeric', 'min:1'],
-            'nominal_harga_akhir' => ['nullable', 'numeric', 'min:0'],
+            'nominal_harga_akhir' => ['nullable', 'numeric', 'min:0', 'lte:nilai_hps'],
             'nama_vendor' => ['nullable', 'string', 'max:255'],
             'id_vendor' => ['nullable'],
             'id_user_ppk' => ['nullable', 'exists:users,id_user'],
             'id_user_pp' => ['nullable', 'exists:users,id_user'],
             'catatan_perbaikan_ppbj' => ['nullable', 'string'],
             'file_dokumen_pengadaan' => ['nullable', DokumenUploadRule::pdfOrImage()],
-        ], [], [
+        ], [
+            'nominal_harga_akhir.lte' => 'Nominal Harga Akhir tidak boleh melebihi Perkiraan Harga (HPS) paket.',
+        ], [
             'nilai_hps' => 'nilai hps',
         ]);
 
-        $hps = (float) $validated['nilai_hps'];
-        $hpsLama = (float) $paket->nilai_hps;
-        $selisih = $hps - $hpsLama;
-        $mak = $paket->permohonan?->kode_mak ? AnggaranMAK::find($paket->permohonan->kode_mak) : null;
-
-        if ($mak && $selisih != 0) {
-            if ($selisih > 0) {
-                if ((float) $mak->sisa_pagu_mak < $selisih) {
-                    return back()->withErrors([
-                        'nilai_hps' => 'Penyesuaian Perkiraan Harga melebihi sisa pos anggaran '.$mak->kode_mak.' yang tersedia (tersisa Rp '.number_format($mak->sisa_pagu_mak, 0, ',', '.').').',
-                    ])->withInput();
-                }
-                $mak->sisa_pagu_mak = max(0, (float) $mak->sisa_pagu_mak - $selisih);
-                $mak->save();
-            } else {
-                $mak->sisa_pagu_mak = (float) $mak->sisa_pagu_mak + abs($selisih);
-                $mak->save();
-            }
-
-            if ($paket->nomor_surat) {
-                $alokasi = AlokasiMAK::where('nomor_surat', $paket->nomor_surat)
-                    ->where('kode_mak', $mak->kode_mak)
-                    ->first();
-                if ($alokasi) {
-                    $alokasi->nominal_alokasi = $hps;
-                    $alokasi->save();
-                }
-            }
-        }
-
+        $hps = round((float) $validated['nilai_hps'], 2);
         $jalur = PaketPengadaan::tentukanRouting($hps);
+        $idUserPpk = $validated['id_user_ppk'] ?? $paket->id_user_ppk ?? $paket->permohonan?->id_user_ppk_awal;
 
-        $idVendor = $validated['id_vendor'] ?? $paket->id_vendor;
-        if (! empty($validated['nama_vendor'])) {
-            $v = Vendor::firstOrCreate(['nama_vendor' => trim($validated['nama_vendor'])]);
-            $idVendor = $v->id;
+        if ($jalur === PaketPengadaan::ROUTING_PPK && empty($idUserPpk)) {
+            return back()->withErrors(['id_user_ppk' => 'Perkiraan Harga di atas Rp 200 Juta wajib menugaskan salah satu akun PPK aktif.'])->withInput();
         }
 
-        $idUserPpk = $validated['id_user_ppk'] ?? $paket->id_user_ppk;
         $idUserPp = ($jalur === PaketPengadaan::ROUTING_PP)
-            ? ($validated['id_user_pp'] ?? $paket->id_user_pp ?? User::withRole(User::ROLE_PP)->where('status_aktif', true)->first()?->id_user)
+            ? ($validated['id_user_pp'] ?? $paket->id_user_pp ?? User::eligibleForPermissions(['reviu.pp'], User::ROLE_PP)->first()?->id_user)
             : null;
 
-        $platform = $this->resolvePlatform($validated['metode_pengadaan']);
+        $metodePengadaan = ($jalur === PaketPengadaan::ROUTING_LANGSUNG)
+            ? PaketPengadaan::METODE_BELANJA_LANGSUNG
+            : $validated['metode_pengadaan'];
+
+        $platform = $this->resolvePlatform($metodePengadaan);
 
         // jalur 50-200jt kembali ke reviu dokumen PP; jalur Belanja Langsung & Tender kembali ke persetujuan dokumen PPK.
         $statusBaru = ($jalur === PaketPengadaan::ROUTING_PP)
             ? PaketPengadaan::STATUS_REVIU_DOKUMEN
             : PaketPengadaan::STATUS_MENUNGGU_APPROVAL_PPK;
 
-        $dokumenPengadaanBaru = $this->simpanBerkasDokumenPaket($request->file('file_dokumen_pengadaan'));
+        $dokumenPengadaanBaru = null;
 
-        $paket->update([
-            'nama_paket' => $validated['nama_paket'],
-            'jenis_pengadaan' => Str::lower(str_replace(' ', '_', $validated['jenis_pengadaan'])),
-            'platform_pengadaan' => $platform,
-            'mekanisme_pengadaan' => $validated['metode_pengadaan'],
-            'metode_pengadaan' => $validated['metode_pengadaan'],
-            'nilai_hps' => $hps,
-            'nominal_harga_akhir' => $validated['nominal_harga_akhir'] ?? null,
-            'file_dokumen_pengadaan' => $dokumenPengadaanBaru ?? $paket->file_dokumen_pengadaan,
-            'id_vendor' => $idVendor,
-            'jalur_routing' => $jalur,
-            'id_user_ppk' => $idUserPpk,
-            'id_user_pp' => $idUserPp,
-            'status_paket' => $statusBaru,
-        ]);
+        try {
+            // membungkus validasi ulang kunci paket, sinkronisasi MAK, dan pembaruan dokumen paket dalam satu transaksi atomik.
+            $paket = DB::transaction(function () use (
+                $request,
+                $nomorPaket,
+                $validated,
+                $user,
+                $hps,
+                $jalur,
+                $idUserPpk,
+                $idUserPp,
+                $metodePengadaan,
+                $platform,
+                $statusBaru,
+                &$dokumenPengadaanBaru
+            ): PaketPengadaan {
+                $lockedPaket = PaketPengadaan::with(['reviuDokumen'])
+                    ->where('nomor_paket', $nomorPaket)
+                    ->lockForUpdate()
+                    ->firstOrFail();
 
-        if ($paket->permohonan) {
-            $paket->permohonan->estimasi_total_pagu = $hps;
-            $paket->permohonan->save();
+                if ($this->isPaketLockedForEditing($lockedPaket)) {
+                    throw new DomainException('Paket pengadaan ini sudah memasuki tahap perikatan, belanja langsung, serah terima, atau pembayaran sehingga tidak dapat diubah.');
+                }
+
+                $lockedPermohonan = $lockedPaket->nomor_surat
+                    ? PermohonanPengadaan::where('nomor_surat', $lockedPaket->nomor_surat)->lockForUpdate()->first()
+                    : null;
+
+                if ($lockedPermohonan) {
+                    $this->syncAlokasiMakService->adjustExistingAllocation(
+                        $lockedPermohonan,
+                        $hps,
+                        $user->id_user,
+                        'PENYESUAIAN_MAK_PERBAIKAN_PAKET',
+                        "Perbaikan dokumen paket {$lockedPaket->nomor_paket}",
+                        true
+                    );
+                    $lockedPermohonan->estimasi_total_pagu = $hps;
+                    $lockedPermohonan->save();
+                }
+
+                $idVendor = $validated['id_vendor'] ?? $lockedPaket->id_vendor;
+                if (! empty($validated['nama_vendor'])) {
+                    $v = Vendor::firstOrCreate(['nama_vendor' => trim($validated['nama_vendor'])]);
+                    $idVendor = $v->id;
+                }
+
+                $dokumenPengadaanBaru = $this->simpanBerkasDokumenPaket($request->file('file_dokumen_pengadaan'));
+                $hargaAkhir = isset($validated['nominal_harga_akhir'])
+                    ? round((float) $validated['nominal_harga_akhir'], 2)
+                    : null;
+
+                $lockedPaket->update([
+                    'nama_paket' => $validated['nama_paket'],
+                    'jenis_pengadaan' => Str::lower(str_replace(' ', '_', $validated['jenis_pengadaan'])),
+                    'platform_pengadaan' => $platform,
+                    'mekanisme_pengadaan' => $metodePengadaan,
+                    'metode_pengadaan' => $metodePengadaan,
+                    'nilai_hps' => $hps,
+                    'nominal_harga_akhir' => $hargaAkhir,
+                    'nomor_memo_ppbj' => ($jalur === PaketPengadaan::ROUTING_PPK) ? null : $lockedPaket->nomor_memo_ppbj,
+                    'file_dokumen_pengadaan' => $dokumenPengadaanBaru ?? $lockedPaket->file_dokumen_pengadaan,
+                    'id_vendor' => $idVendor,
+                    'jalur_routing' => $jalur,
+                    'id_user_ppk' => $idUserPpk,
+                    'id_user_pp' => $idUserPp,
+                    'status_paket' => $statusBaru,
+                ]);
+
+                $putaranBerikut = $lockedPaket->putaranReviuAktif();
+
+                AuditLog::catat(
+                    $user->id_user,
+                    'PERBAIKAN_DOKUMEN_PENGADAAN',
+                    'paket_pengadaan',
+                    $lockedPaket->nomor_paket,
+                    'perlu_perbaikan',
+                    $statusBaru,
+                    "Unit Pengadaan memperbaiki dokumen paket (Putaran ke-{$putaranBerikut}) dengan Perkiraan Harga Rp ".number_format($hps).': '.($validated['catatan_perbaikan_ppbj'] ?? 'Dokumen telah diperbaiki')
+                );
+
+                return $lockedPaket;
+            });
+        } catch (DomainException $exception) {
+            if ($dokumenPengadaanBaru && Storage::disk('public')->exists($dokumenPengadaanBaru)) {
+                Storage::disk('public')->delete($dokumenPengadaanBaru);
+            }
+
+            return back()->withErrors([
+                'nilai_hps' => $exception->getMessage(),
+            ])->withInput();
         }
 
         $putaranBerikut = $paket->putaranReviuAktif();
-
-        AuditLog::catat(
-            $user->id_user,
-            'PERBAIKAN_DOKUMEN_PENGADAAN',
-            'paket_pengadaan',
-            $paket->nomor_paket,
-            'perlu_perbaikan',
-            $statusBaru,
-            "Unit Pengadaan memperbaiki dokumen paket (Putaran ke-{$putaranBerikut}) dengan Perkiraan Harga Rp ".number_format($hps).': '.($validated['catatan_perbaikan_ppbj'] ?? 'Dokumen telah diperbaiki')
-        );
-
         $this->notificationService->notifyPendaftaranPaket($paket);
 
         return redirect()->route('paket.index')->with(
             'success',
             "Dokumen paket {$paket->nomor_paket} berhasil diperbaiki dan diteruskan kembali ke penelaah terkait (Putaran ke-{$putaranBerikut})."
         );
+    }
+
+    /**
+     * Memeriksa apakah paket sudah melewati batas aman penyuntingan (memiliki SPK, kwitansi Belanja Langsung, BAST, pembayaran, atau selesai).
+     *
+     * @param  PaketPengadaan  $paket  Entitas paket yang diperiksa.
+     * @return bool True bila paket sudah terkunci dari perubahan HPS/dokumen.
+     *
+     * Contoh pemanggilan:
+     * `if ($this->isPaketLockedForEditing($paket)) { ... }`
+     */
+    private function isPaketLockedForEditing(PaketPengadaan $paket): bool
+    {
+        return $paket->kontrakSpk()->exists()
+            || $paket->status_paket === PaketPengadaan::STATUS_BELANJA_LANGSUNG_SELESAI
+            || $paket->status_paket === 'selesai'
+            || ! empty($paket->nomor_kwitansi_belanja)
+            || $paket->penerimaanBarang()->exists()
+            || $paket->pembayaran()->exists();
     }
 
     /**

@@ -87,6 +87,19 @@
                             </h4>
 
                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                <div class="sm:col-span-2">
+                                    <label class="block text-xs font-bold text-slate-700 mb-1">Nominal Tagihan Revisi (Rp)</label>
+                                    <x-rupiah-input
+                                        name="nominal_pengajuan"
+                                        :value="$pDitolak->nominal_pengajuan"
+                                        min="1"
+                                        required
+                                        placeholder="Contoh: 150.000.000"
+                                        prefix-class="left-3 text-xs"
+                                        input-class="w-full h-10 rounded-xl border border-slate-200 bg-white pl-9 pr-3 text-xs font-mono font-bold text-slate-800 focus:border-[#0969da] focus:ring-2 focus:ring-[#0969da]/20"
+                                    />
+                                    <p class="text-[11px] text-slate-500 mt-1">Jika nominal diubah, memo Wadir II dan PPK akan ditinjau ulang sesuai nominal baru.</p>
+                                </div>
                                 <div>
                                     <label class="block text-xs font-bold text-slate-700 mb-1">Nomor Kwitansi Baru / Revisi</label>
                                     <input type="text" name="nomor_kwitansi" value="{{ $pDitolak->nomor_kwitansi }}" class="w-full h-10 rounded-xl border border-slate-200 px-3 text-xs font-mono text-slate-800 focus:border-[#0969da] focus:ring-2 focus:ring-[#0969da]/20">

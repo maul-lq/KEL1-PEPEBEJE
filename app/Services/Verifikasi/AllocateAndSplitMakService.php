@@ -10,7 +10,6 @@
 
 namespace App\Services\Verifikasi;
 
-use App\Models\AlokasiMAK;
 use App\Models\AnggaranMAK;
 use App\Models\AuditLog;
 use App\Models\PermohonanPengadaan;
@@ -18,8 +17,10 @@ use App\Models\User;
 use App\Models\VerifikasiParalel;
 use App\Rules\DokumenUploadRule;
 use App\Services\PengadaanNotificationService;
+use DomainException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Layanan Alokasi & Pemecahan Anggaran MAK (Bagian Perencanaan)
@@ -45,8 +46,11 @@ class AllocateAndSplitMakService
      * `$service = app(AllocateAndSplitMakService::class);`
      */
     public function __construct(
-        public PengadaanNotificationService $notificationService
-    ) {}
+        public PengadaanNotificationService $notificationService,
+        public ?SyncAlokasiMakService $syncAlokasiMakService = null
+    ) {
+        $this->syncAlokasiMakService ??= app(SyncAlokasiMakService::class);
+    }
 
     /**
      * Memproses alokasi pos anggaran MAK, penahanan usulan (hold), penentuan PPK awal, dan sinkronisasi persetujuan paralel.
@@ -85,13 +89,6 @@ class AllocateAndSplitMakService
             return $this->holdBudget($permohonan, $mak, $user, $validated['catatan_anggaran'] ?? null);
         }
 
-        // mencegah pembebanan usulan baru ke rekening pos anggaran yang sedang dikunci oleh Perencanaan.
-        if ($mak->is_locked) {
-            return redirect()->back()
-                ->with('error', "Pos anggaran {$mak->kode_mak} sedang terkunci dan tidak dapat dialokasikan.")
-                ->withInput();
-        }
-
         // memvalidasi akun PPK yang dipilih atau mencari fallback kandidat PPK aktif.
         $idPpkAwal = $validated['id_user_ppk_awal']
             ?? $permohonan->id_user_ppk_awal
@@ -105,124 +102,151 @@ class AllocateAndSplitMakService
         }
 
         $nomorMemoMak = $validated['nomor_memo_ketersediaan_mak'] ?? ('MEMO-PRC/MAK/'.date('Ymd').'/'.rand(100, 999));
-        $nominalAlokasi = (float) $validated['nominal_alokasi'];
+        $nominalAlokasi = round((float) $validated['nominal_alokasi'], 2);
+        $fileMemoMakPath = $permohonan->file_memo_ketersediaan_mak;
+        $uploadedFilePath = null;
 
-        // memulihkan saldo pos MAK lama bila usulan sebelumnya dialokasikan ke rekening berbeda.
-        if (! empty($permohonan->kode_mak) && $permohonan->kode_mak !== $mak->kode_mak) {
-            $oldMak = AnggaranMAK::find($permohonan->kode_mak);
-            $oldAlokasi = AlokasiMAK::where('nomor_surat', $permohonan->nomor_surat)
-                ->where('kode_mak', $permohonan->kode_mak)
-                ->first();
-            if ($oldMak && $oldAlokasi) {
-                $oldMak->sisa_pagu_mak = (float) $oldMak->sisa_pagu_mak + (float) $oldAlokasi->nominal_alokasi;
-                $oldMak->save();
-                $oldAlokasi->delete();
-            }
-        }
+        try {
+            // membungkus validasi kunci/saldo MAK, perpindahan pos anggaran, dan pembaruan status dalam satu transaksi atomik agar kegagalan tidak merusak MAK lama.
+            $hasil = DB::transaction(function () use (
+                $request,
+                $validated,
+                $user,
+                $idPpkAwal,
+                $nomorMemoMak,
+                $nominalAlokasi,
+                &$fileMemoMakPath,
+                &$uploadedFilePath
+            ): array {
+                $lockedPermohonan = PermohonanPengadaan::where('nomor_surat', $validated['nomor_surat'])
+                    ->lockForUpdate()
+                    ->firstOrFail();
 
-        $existingAlokasi = AlokasiMAK::where('nomor_surat', $permohonan->nomor_surat)
-            ->where('kode_mak', $mak->kode_mak)
-            ->first();
-        $nominalLamaAlokasi = $existingAlokasi ? (float) $existingAlokasi->nominal_alokasi : 0;
-        $netDeduction = $nominalAlokasi - $nominalLamaAlokasi;
+                if (! $lockedPermohonan->canAllocateMakByPerencanaan()) {
+                    throw new DomainException("Pos anggaran untuk usulan {$lockedPermohonan->nomor_surat} sudah ditetapkan dan tidak dapat diubah kembali.");
+                }
 
-        if ($netDeduction > (float) $mak->sisa_pagu_mak) {
+                $estimasiSebelum = round((float) ($lockedPermohonan->estimasi_total_pagu ?? 0), 2);
+                $mutasi = $this->syncAlokasiMakService->allocateForPermohonan(
+                    $lockedPermohonan,
+                    $validated['kode_mak'],
+                    $nominalAlokasi,
+                    $user->id_user
+                );
+                /** @var AnggaranMAK $lockedMak */
+                $lockedMak = $mutasi['mak'];
+                $nominalBerubah = abs($nominalAlokasi - $estimasiSebelum) >= 0.005
+                    || ($mutasi['nominal_lama'] > 0 && abs($nominalAlokasi - $mutasi['nominal_lama']) >= 0.005);
+
+                if ($request->hasFile('file_memo_ketersediaan_mak')) {
+                    $uploadedFilePath = $request->file('file_memo_ketersediaan_mak')->store('memo_perencanaan', 'public');
+                    $fileMemoMakPath = $uploadedFilePath;
+                }
+
+                $verifPerencanaan = VerifikasiParalel::firstOrCreate(
+                    ['nomor_surat' => $lockedPermohonan->nomor_surat, 'role_verifikator' => VerifikasiParalel::ROLE_PERENCANAAN],
+                    ['id_user' => $user->id_user, 'status_keputusan' => 'menunggu']
+                );
+                $verifPerencanaan->id_user = $user->id_user;
+                $verifPerencanaan->status_keputusan = 'disetujui';
+                $verifPerencanaan->nomor_memo = $nomorMemoMak;
+                if ($fileMemoMakPath) {
+                    $verifPerencanaan->file_memo = $fileMemoMakPath;
+                }
+                $verifPerencanaan->catatan_alasan = $validated['catatan_anggaran'] ?? 'Pos Anggaran tersedia dan Memo Ketersediaan Anggaran diterbitkan ke Bidang 2 & PPK.';
+                $verifPerencanaan->tanggal_keputusan = now();
+                $verifPerencanaan->save();
+
+                $statusLama = $lockedPermohonan->status_permohonan;
+                $lockedPermohonan->kode_mak = $lockedMak->kode_mak;
+                $lockedPermohonan->estimasi_total_pagu = $nominalAlokasi;
+                $lockedPermohonan->status_anggaran = 'tersedia';
+                $lockedPermohonan->id_user_ppk_awal = $idPpkAwal;
+                $lockedPermohonan->nomor_memo_ketersediaan_mak = $nomorMemoMak;
+                if ($fileMemoMakPath) {
+                    $lockedPermohonan->file_memo_ketersediaan_mak = $fileMemoMakPath;
+                }
+                $lockedPermohonan->catatan_memo_ketersediaan_mak = $validated['catatan_anggaran'] ?? 'Pos Anggaran tersedia di anggaran kampus.';
+
+                // mereset persetujuan Wadir II & PPK ke menunggu bila Perencanaan mengubah nominal alokasi dari nilai sebelumnya agar nominal baru ikut diverifikasi.
+                $this->ensureParalelSlots($lockedPermohonan, $user->id_user, $idPpkAwal, $nominalBerubah);
+
+                $wadirAcc = VerifikasiParalel::where('nomor_surat', $lockedPermohonan->nomor_surat)
+                    ->where('role_verifikator', VerifikasiParalel::ROLE_WADIR_2)
+                    ->where('status_keputusan', 'disetujui')
+                    ->exists();
+
+                $ppkAcc = ! $idPpkAwal || VerifikasiParalel::where('nomor_surat', $lockedPermohonan->nomor_surat)
+                    ->where('role_verifikator', VerifikasiParalel::ROLE_PPK)
+                    ->where('status_keputusan', 'disetujui')
+                    ->exists();
+
+                if ($wadirAcc && $ppkAcc) {
+                    $lockedPermohonan->status_permohonan = PermohonanPengadaan::STATUS_DISETUJUI;
+                    $lockedPermohonan->save();
+
+                    AuditLog::catat(
+                        $user->id_user,
+                        'ALOKASI_MAK_DISETUJUI_PENUH',
+                        'permohonan_pengadaan',
+                        $lockedPermohonan->nomor_surat,
+                        $statusLama,
+                        'disetujui',
+                        "Pos Anggaran {$lockedMak->kode_mak} tersedia (Memo: {$nomorMemoMak}), Wadir 2 dan PPK telah menyetujui, diteruskan ke Unit Pengadaan."
+                    );
+
+                    return [
+                        'permohonan' => $lockedPermohonan,
+                        'mak' => $lockedMak,
+                        'disetujui_penuh' => true,
+                        'wadir_acc' => true,
+                        'ppk_acc' => true,
+                    ];
+                }
+
+                $lockedPermohonan->status_permohonan = PermohonanPengadaan::STATUS_MENUNGGU_ACC_WADIR_PPK;
+                $lockedPermohonan->save();
+
+                AuditLog::catat(
+                    $user->id_user,
+                    'MEMO_KETERSEDIAAN_MAK_KE_WADIR2_PPK',
+                    'permohonan_pengadaan',
+                    $lockedPermohonan->nomor_surat,
+                    $statusLama,
+                    PermohonanPengadaan::STATUS_MENUNGGU_ACC_WADIR_PPK,
+                    "Perencanaan menerbitkan Memo Ketersediaan MAK ({$nomorMemoMak}) pada {$lockedMak->kode_mak} ke verifikator terkait."
+                );
+
+                return [
+                    'permohonan' => $lockedPermohonan,
+                    'mak' => $lockedMak,
+                    'disetujui_penuh' => false,
+                    'wadir_acc' => $wadirAcc,
+                    'ppk_acc' => $ppkAcc,
+                ];
+            });
+        } catch (DomainException $exception) {
             return redirect()->back()
-                ->with('error', 'Nominal alokasi melebihi sisa pos anggaran yang tersedia.');
+                ->with('error', $exception->getMessage())
+                ->withInput();
         }
 
-        AlokasiMAK::updateOrCreate(
-            ['nomor_surat' => $permohonan->nomor_surat, 'kode_mak' => $mak->kode_mak],
-            ['nominal_alokasi' => $nominalAlokasi]
-        );
+        $permohonan = $hasil['permohonan'];
+        $mak = $hasil['mak'];
+        $this->notificationService->notifyAlokasiMak($permohonan, $mak, 'setuju', $validated['catatan_anggaran'] ?? null);
 
-        if ($netDeduction != 0) {
-            $mak->sisa_pagu_mak = max(0, (float) $mak->sisa_pagu_mak - $netDeduction);
-            $mak->save();
-        }
-
-        $fileMemoMakPath = $request->hasFile('file_memo_ketersediaan_mak')
-            ? $request->file('file_memo_ketersediaan_mak')->store('memo_perencanaan', 'public')
-            : $permohonan->file_memo_ketersediaan_mak;
-
-        $verifPerencanaan = VerifikasiParalel::firstOrCreate(
-            ['nomor_surat' => $permohonan->nomor_surat, 'role_verifikator' => VerifikasiParalel::ROLE_PERENCANAAN],
-            ['id_user' => $user->id_user, 'status_keputusan' => 'menunggu']
-        );
-        $verifPerencanaan->id_user = $user->id_user;
-        $verifPerencanaan->status_keputusan = 'disetujui';
-        $verifPerencanaan->nomor_memo = $nomorMemoMak;
-        if ($fileMemoMakPath) {
-            $verifPerencanaan->file_memo = $fileMemoMakPath;
-        }
-        $verifPerencanaan->catatan_alasan = $validated['catatan_anggaran'] ?? 'Pos Anggaran tersedia dan Memo Ketersediaan Anggaran diterbitkan ke Bidang 2 & PPK.';
-        $verifPerencanaan->tanggal_keputusan = now();
-        $verifPerencanaan->save();
-
-        $statusLama = $permohonan->status_permohonan;
-        $permohonan->kode_mak = $mak->kode_mak;
-        $permohonan->status_anggaran = 'tersedia';
-        $permohonan->id_user_ppk_awal = $idPpkAwal;
-        $permohonan->nomor_memo_ketersediaan_mak = $nomorMemoMak;
-        if ($fileMemoMakPath) {
-            $permohonan->file_memo_ketersediaan_mak = $fileMemoMakPath;
-        }
-        $permohonan->catatan_memo_ketersediaan_mak = $validated['catatan_anggaran'] ?? 'Pos Anggaran tersedia di anggaran kampus.';
-
-        $this->ensureParalelSlots($permohonan, $user->id_user, $idPpkAwal);
-
-        $wadirAcc = VerifikasiParalel::where('nomor_surat', $permohonan->nomor_surat)
-            ->where('role_verifikator', VerifikasiParalel::ROLE_WADIR_2)
-            ->where('status_keputusan', 'disetujui')
-            ->exists();
-
-        $ppkAcc = ! $idPpkAwal || VerifikasiParalel::where('nomor_surat', $permohonan->nomor_surat)
-            ->where('role_verifikator', VerifikasiParalel::ROLE_PPK)
-            ->where('status_keputusan', 'disetujui')
-            ->exists();
-
-        if ($wadirAcc && $ppkAcc) {
-            $permohonan->status_permohonan = PermohonanPengadaan::STATUS_DISETUJUI;
-            $permohonan->save();
-
-            AuditLog::catat(
-                $user->id_user,
-                'ALOKASI_MAK_DISETUJUI_PENUH',
-                'permohonan_pengadaan',
-                $permohonan->nomor_surat,
-                $statusLama,
-                'disetujui',
-                "Pos Anggaran {$mak->kode_mak} tersedia (Memo: {$nomorMemoMak}), Wadir 2 dan PPK telah menyetujui, diteruskan ke Unit Pengadaan."
-            );
-
-            $this->notificationService->notifyAlokasiMak($permohonan, $mak, 'setuju', $validated['catatan_anggaran'] ?? null);
-
+        if ($hasil['disetujui_penuh']) {
             return redirect()->route('verifikasi.perencanaan')->with(
                 'success',
                 "Pos Anggaran {$mak->kode_mak} berhasil dialokasikan. Wadir 2 dan PPK telah menyetujui, berkas diteruskan ke Unit Pengadaan."
             );
         }
 
-        $permohonan->status_permohonan = PermohonanPengadaan::STATUS_MENUNGGU_ACC_WADIR_PPK;
-        $permohonan->save();
-
-        AuditLog::catat(
-            $user->id_user,
-            'MEMO_KETERSEDIAAN_MAK_KE_WADIR2_PPK',
-            'permohonan_pengadaan',
-            $permohonan->nomor_surat,
-            $statusLama,
-            PermohonanPengadaan::STATUS_MENUNGGU_ACC_WADIR_PPK,
-            "Perencanaan menerbitkan Memo Ketersediaan MAK ({$nomorMemoMak}) pada {$mak->kode_mak} ke verifikator terkait."
-        );
-
-        $this->notificationService->notifyAlokasiMak($permohonan, $mak, 'setuju', $validated['catatan_anggaran'] ?? null);
-
         $pihakMenunggu = [];
-        if (! $wadirAcc) {
+        if (! $hasil['wadir_acc']) {
             $pihakMenunggu[] = 'Wadir II';
         }
-        if (! $ppkAcc) {
+        if (! $hasil['ppk_acc']) {
             $pihakMenunggu[] = 'PPK terpilih';
         }
         $infoTujuan = implode(' serta ', $pihakMenunggu);
@@ -262,36 +286,58 @@ class AllocateAndSplitMakService
      */
     private function holdBudget(PermohonanPengadaan $permohonan, AnggaranMAK $mak, User $user, ?string $catatan): RedirectResponse
     {
-        $verifPerencanaan = VerifikasiParalel::firstOrCreate(
-            ['nomor_surat' => $permohonan->nomor_surat, 'role_verifikator' => VerifikasiParalel::ROLE_PERENCANAAN],
-            ['id_user' => $user->id_user, 'status_keputusan' => 'menunggu']
-        );
-        $verifPerencanaan->id_user = $user->id_user;
-        $verifPerencanaan->status_keputusan = 'pending_anggaran';
-        $verifPerencanaan->catatan_alasan = $catatan ?? 'Anggaran belum tersedia di kampus (Ditahan).';
-        $verifPerencanaan->tanggal_keputusan = now();
-        $verifPerencanaan->save();
+        $nominalDipulihkan = DB::transaction(function () use ($permohonan, $user, $catatan): float {
+            $lockedPermohonan = PermohonanPengadaan::where('nomor_surat', $permohonan->nomor_surat)
+                ->lockForUpdate()
+                ->firstOrFail();
 
-        $statusLama = $permohonan->status_permohonan;
-        $permohonan->status_permohonan = PermohonanPengadaan::STATUS_PENDING_ANGGARAN;
-        $permohonan->status_anggaran = 'hold';
-        $permohonan->save();
+            // melepas alokasi MAK lama bila usulan yang sebelumnya sudah teralokasi (mis. pasca revisi) kini ditahan agar saldo MAK tidak tertahan sia-sia.
+            $pulih = $this->syncAlokasiMakService->releaseAllForPermohonan(
+                $lockedPermohonan,
+                $user->id_user,
+                'PULIHKAN_MAK_TAHAN_ANGGARAN',
+                'Pengembalian alokasi MAK karena usulan ditahan oleh Bagian Perencanaan'
+            );
 
-        AuditLog::catat(
-            $user->id_user,
-            'HOLD_ANGGARAN_PERMOHONAN',
-            'permohonan_pengadaan',
-            $permohonan->nomor_surat,
-            $statusLama,
-            PermohonanPengadaan::STATUS_PENDING_ANGGARAN,
-            'Perencanaan menahan (Hold/Pending) usulan karena anggaran belum tersedia: '.($catatan ?? 'Anggaran belum siap')
-        );
+            $verifPerencanaan = VerifikasiParalel::firstOrCreate(
+                ['nomor_surat' => $lockedPermohonan->nomor_surat, 'role_verifikator' => VerifikasiParalel::ROLE_PERENCANAAN],
+                ['id_user' => $user->id_user, 'status_keputusan' => 'menunggu']
+            );
+            $verifPerencanaan->id_user = $user->id_user;
+            $verifPerencanaan->status_keputusan = 'pending_anggaran';
+            $verifPerencanaan->catatan_alasan = $catatan ?? 'Anggaran belum tersedia di kampus (Ditahan).';
+            $verifPerencanaan->tanggal_keputusan = now();
+            $verifPerencanaan->save();
 
+            $statusLama = $lockedPermohonan->status_permohonan;
+            $lockedPermohonan->status_permohonan = PermohonanPengadaan::STATUS_PENDING_ANGGARAN;
+            $lockedPermohonan->status_anggaran = 'hold';
+            $lockedPermohonan->kode_mak = null;
+            $lockedPermohonan->save();
+
+            AuditLog::catat(
+                $user->id_user,
+                'HOLD_ANGGARAN_PERMOHONAN',
+                'permohonan_pengadaan',
+                $lockedPermohonan->nomor_surat,
+                $statusLama,
+                PermohonanPengadaan::STATUS_PENDING_ANGGARAN,
+                'Perencanaan menahan (Hold/Pending) usulan karena anggaran belum tersedia: '.($catatan ?? 'Anggaran belum siap')
+            );
+
+            return $pulih;
+        });
+
+        $permohonan->refresh();
         $this->notificationService->notifyAlokasiMak($permohonan, $mak, 'tahan', $catatan);
+
+        $infoPulih = $nominalDipulihkan > 0
+            ? ' Saldo alokasi sebelumnya sebesar Rp '.number_format($nominalDipulihkan, 0, ',', '.').' dikembalikan ke pos anggaran.'
+            : '';
 
         return redirect()->route('verifikasi.perencanaan')->with(
             'error',
-            "Usulan {$permohonan->nomor_surat} ditahan sementara karena anggaran belum siap."
+            "Usulan {$permohonan->nomor_surat} ditahan sementara karena anggaran belum siap.{$infoPulih}"
         );
     }
 
@@ -301,13 +347,18 @@ class AllocateAndSplitMakService
      * @param  PermohonanPengadaan  $permohonan  Usulan sasaran alokasi MAK.
      * @param  int  $actorUserId  ID pengguna Perencanaan pelaksana.
      * @param  int|string|null  $idPpkAwal  ID akun PPK terpilih untuk persetujuan awal.
+     * @param  bool  $resetApprovals  True untuk mereset persetujuan Wadir II & PPK ke menunggu bila nominal berubah.
      * @return void Tidak mengembalikan nilai.
      *
      * Contoh pemanggilan:
-     * `$this->ensureParalelSlots($permohonan, $user->id_user, $idPpkAwal);`
+     * `$this->ensureParalelSlots($permohonan, $user->id_user, $idPpkAwal, false);`
      */
-    private function ensureParalelSlots(PermohonanPengadaan $permohonan, int $actorUserId, int|string|null $idPpkAwal): void
-    {
+    private function ensureParalelSlots(
+        PermohonanPengadaan $permohonan,
+        int $actorUserId,
+        int|string|null $idPpkAwal,
+        bool $resetApprovals = false
+    ): void {
         $verifWadir = VerifikasiParalel::where('nomor_surat', $permohonan->nomor_surat)
             ->where('role_verifikator', VerifikasiParalel::ROLE_WADIR_2)
             ->first();
@@ -319,8 +370,14 @@ class AllocateAndSplitMakService
                 'id_user' => $actorUserId,
                 'status_keputusan' => 'menunggu',
             ]);
-        } elseif ($verifWadir->status_keputusan !== 'disetujui') {
+        } elseif ($resetApprovals || $verifWadir->status_keputusan !== 'disetujui') {
             $verifWadir->status_keputusan = 'menunggu';
+            if ($resetApprovals) {
+                $verifWadir->nomor_memo = null;
+                $verifWadir->file_memo = null;
+                $verifWadir->catatan_alasan = null;
+                $verifWadir->tanggal_keputusan = null;
+            }
             $verifWadir->save();
         }
 
@@ -338,8 +395,8 @@ class AllocateAndSplitMakService
                     'id_user' => $idPpkAwal,
                     'status_keputusan' => 'menunggu',
                 ]);
-            } elseif ($isGantiPpk) {
-                // reset status PPK ke 'menunggu' apabila Perencanaan mengganti pejabat PPK penanggung jawab.
+            } elseif ($isGantiPpk || $resetApprovals) {
+                // reset status PPK ke 'menunggu' apabila pejabat PPK diganti atau nominal alokasi berubah dari persetujuan sebelumnya.
                 $verifPpk->id_user = $idPpkAwal;
                 $verifPpk->status_keputusan = 'menunggu';
                 $verifPpk->nomor_memo = null;

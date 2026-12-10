@@ -223,11 +223,20 @@
                         @enderror
 
                         {{-- Alert Kalkulasi Selisih Terhadap MAK --}}
-                        <div x-show="getDeltaMak() !== 0" x-cloak class="mt-2 text-xs p-3 rounded-xl"
-                             :class="getDeltaMak() > 0 ? 'bg-amber-50 text-amber-800 border border-amber-200' : 'bg-emerald-50 text-emerald-800 border border-emerald-200'">
-                            <template x-if="getDeltaMak() > 0">
+                        <div x-show="getDeltaMak() !== 0" x-cloak class="mt-2 text-xs p-3 rounded-xl border"
+                             :class="{
+                                 'bg-emerald-50 text-emerald-800 border-emerald-200': getDeltaMak() < 0,
+                                 'bg-amber-50 text-amber-800 border-amber-200': getDeltaMak() > 0 && getDeltaMak() <= sisaMak,
+                                 'bg-rose-50 text-rose-800 border-rose-200': getDeltaMak() > sisaMak
+                             }">
+                            <template x-if="getDeltaMak() > 0 && getDeltaMak() <= sisaMak">
                                 <div>
-                                    Kenaikan perkiraan harga menambah anggaran sebesar <strong x-text="formatRupiah(getDeltaMak())"></strong>. Sisa pos anggaran: <strong x-text="formatRupiah(sisaMak)"></strong>.
+                                    Kenaikan perkiraan harga menambah anggaran sebesar <strong x-text="formatRupiah(getDeltaMak())"></strong>. Sisa pos anggaran mencukupi (<strong x-text="formatRupiah(sisaMak)"></strong>).
+                                </div>
+                            </template>
+                            <template x-if="getDeltaMak() > sisaMak">
+                                <div>
+                                    <strong>Anggaran Kurang:</strong> Kenaikan perkiraan harga sebesar <strong x-text="formatRupiah(getDeltaMak())"></strong> melebihi sisa pos anggaran (<strong x-text="formatRupiah(sisaMak)"></strong>).
                                 </div>
                             </template>
                             <template x-if="getDeltaMak() < 0">

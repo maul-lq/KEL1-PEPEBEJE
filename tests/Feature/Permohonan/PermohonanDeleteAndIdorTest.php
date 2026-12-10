@@ -363,7 +363,8 @@ it('blocks idor and mid-process delete by regular user while allowing owner dele
         ->and(Reminder::where('id_reminder', $reminder->id_reminder)->exists())->toBeFalse()
         ->and(NotifikasiUser::where('id_reminder', $reminder->id_reminder)->exists())->toBeFalse()
         ->and($anakRevisi->fresh()->nomor_surat_revisi)->toBeNull()
-        ->and((float) AnggaranMAK::findOrFail('MAK-CASCADE-01')->sisa_pagu_mak)->toBe(500000000.0);
+        // dana SP2D telah cair ke penyedia sehingga penghapusan arsip selesai tidak boleh mengembalikan saldo ke MAK.
+        ->and((float) AnggaranMAK::findOrFail('MAK-CASCADE-01')->sisa_pagu_mak)->toBe(350000000.0);
 
     foreach ([
         'permohonan/surat-own.pdf',
@@ -379,4 +380,51 @@ it('blocks idor and mid-process delete by regular user while allowing owner dele
     ] as $path) {
         Storage::disk('public')->assertMissing($path);
     }
+});
+
+/**
+ * Memastikan penghapusan permohonan pra-SP2D oleh Admin tetap mengembalikan penuh saldo alokasi ke MAK.
+ */
+it('restores mak balance when admin deletes an allocated permohonan before any sp2d disbursement', function (): void {
+    $userA = User::where('username', 'user_pengaju')->firstOrFail();
+    $admin = User::factory()->withRole(User::ROLE_ADMIN)->create([
+        'kode_unit' => $userA->kode_unit,
+    ]);
+
+    AnggaranMAK::create([
+        'kode_mak' => 'MAK-CASCADE-PRE-SP2D',
+        'uraian_mak' => 'Belanja Pra Pencairan',
+        'sumber_dana' => 'RM',
+        'tahun_anggaran' => 2026,
+        'pagu_anggaran' => 500000000,
+        'sisa_pagu_mak' => 350000000,
+        'is_locked' => false,
+    ]);
+
+    $usulanAktif = PermohonanPengadaan::create([
+        'nomor_surat' => '016/PL4.TIK/2026',
+        'judul_pengadaan' => 'Pengadaan Batal Sebelum SP2D',
+        'estimasi_total_pagu' => 150000000,
+        'status_permohonan' => PermohonanPengadaan::STATUS_DISETUJUI,
+        'status_anggaran' => 'tersedia',
+        'tanggal_pengajuan' => now(),
+        'kode_unit' => $userA->kode_unit,
+        'id_user' => $userA->id_user,
+        'kode_mak' => 'MAK-CASCADE-PRE-SP2D',
+    ]);
+
+    AlokasiMAK::create([
+        'nomor_surat' => $usulanAktif->nomor_surat,
+        'kode_mak' => 'MAK-CASCADE-PRE-SP2D',
+        'nominal_alokasi' => 150000000,
+        'tanggal_alokasi' => now(),
+    ]);
+
+    $this->actingAs($admin)
+        ->delete(route('permohonan.destroy', $usulanAktif->nomor_surat))
+        ->assertRedirect(route('permohonan.index'))
+        ->assertSessionHas('success');
+
+    expect(AlokasiMAK::where('nomor_surat', $usulanAktif->nomor_surat)->exists())->toBeFalse()
+        ->and((float) AnggaranMAK::findOrFail('MAK-CASCADE-PRE-SP2D')->sisa_pagu_mak)->toBe(500000000.0);
 });

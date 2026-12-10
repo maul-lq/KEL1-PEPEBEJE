@@ -122,9 +122,12 @@ class PengadaanExecutionNotifier
             return;
         }
 
-        $hargaAkhir = number_format((float) ($paket->nominal_harga_akhir ?? 0), 0, ',', '.');
+        // memakai perkiraan harga HPS sebagai acuan bila harga akhir negosiasi belum tercatat agar notifikasi tidak menampilkan Rp 0.
+        $nominalAcuan = (float) (($paket->nominal_harga_akhir && (float) $paket->nominal_harga_akhir > 0) ? $paket->nominal_harga_akhir : ($paket->nilai_hps ?? 0));
+        $labelNominal = ($paket->nominal_harga_akhir && (float) $paket->nominal_harga_akhir > 0) ? 'Harga Akhir' : 'Perkiraan Harga';
+        $nominalTeks = number_format($nominalAcuan, 0, ',', '.');
         $judul = "Permintaan Persetujuan PPK atas Reviu Pejabat Pengadaan: {$paket->nomor_paket}";
-        $pesan = "Pejabat Pengadaan telah memverifikasi kelengkapan paket '{$paket->nama_paket}' (Harga Akhir Rp {$hargaAkhir}). Catatan: ".($catatan ?: 'Berkas lengkap, mohon persetujuan PPK').'.';
+        $pesan = "Pejabat Pengadaan telah memverifikasi kelengkapan paket '{$paket->nama_paket}' ({$labelNominal} Rp {$nominalTeks}). Catatan: ".($catatan ?: 'Berkas lengkap, mohon persetujuan PPK').'.';
 
         $this->dispatcher->kirimKeUser($paket->id_user_ppk, $judul, $pesan, 'verifikasi', $paket->nomor_paket);
     }

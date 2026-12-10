@@ -19,10 +19,12 @@ use App\Rules\DokumenUploadRule;
 use App\Services\PengadaanNotificationService;
 use App\Services\PengadaanRoutingService;
 use Closure;
+use DomainException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 
 /**
  * Layanan Aksi Alur Kerja Paket Pengadaan (Split Jenis, Belanja Langsung, Alih PPK)
@@ -136,21 +138,20 @@ class ManagePaketWorkflowActionsService
             ])->withInput();
         }
 
-        // mewajibkan dokumen pengadaan sudah disetujui PPK sebelum belanja langsung dieksekusi.
+        // mewajibkan dokumen pengadaan sudah disetujui PPK dan belum dieksekusi sebelumnya agar belanja langsung tidak dapat diproses ulang setelah selesai/BAST.
         if (! in_array($paket->status_paket, [
             PaketPengadaan::STATUS_SIAP_UPLOAD_DOKUMEN_PPBJ,
             'disetujui',
-            PaketPengadaan::STATUS_BELANJA_LANGSUNG_SELESAI,
-        ], true)) {
+        ], true) || $paket->penerimaanBarang()->exists() || $paket->pembayaran()->exists()) {
             return back()->withErrors([
-                'nomor_paket' => 'Dokumen paket ini belum disetujui PPK. Unit Pengadaan baru dapat mengunggah kwitansi setelah persetujuan PPK.',
+                'nomor_paket' => 'Paket ini belum disetujui PPK atau sudah selesai dieksekusi Belanja Langsung sehingga tidak dapat diproses ulang.',
             ])->withInput();
         }
 
-        $hpsLama = (float) $paket->nilai_hps;
+        $hpsLama = round((float) $paket->nilai_hps, 2);
         $hargaAkhir = isset($validated['nominal_harga_akhir'])
-            ? (float) $validated['nominal_harga_akhir']
-            : (float) ($paket->nominal_harga_akhir ?: $hpsLama);
+            ? round((float) $validated['nominal_harga_akhir'], 2)
+            : round((float) ($paket->nominal_harga_akhir ?: $hpsLama), 2);
 
         if ($hargaAkhir > 50000000) {
             return back()->withErrors([
@@ -165,59 +166,100 @@ class ManagePaketWorkflowActionsService
             ])->withInput();
         }
 
-        $kwitansiPath = $request->hasFile('file_kwitansi_belanja')
+        $uploadedKwitansiPath = $request->hasFile('file_kwitansi_belanja')
             ? $request->file('file_kwitansi_belanja')->store('kwitansi_belanja', 'public')
-            : ('kwitansi_belanja/kwitansi_'.str_replace(['/', '\\'], '_', $paket->nomor_paket).'.pdf');
+            : null;
+        $kwitansiPath = $uploadedKwitansiPath
+            ?? ('kwitansi_belanja/kwitansi_'.str_replace(['/', '\\'], '_', $paket->nomor_paket).'.pdf');
 
         $legalitasPath = $request->hasFile('file_dokumen_legalitas')
             ? $request->file('file_dokumen_legalitas')->store('vendor_legalitas', 'public')
             : null;
 
-        $selisihEfisiensi = DB::transaction(function () use ($validated, $paket, $user, $hpsLama, $hargaAkhir, $kwitansiPath, $legalitasPath): float {
-            if (! empty($validated['nama_vendor'])) {
-                $vendor = Vendor::firstOrCreate(
-                    ['nama_vendor' => trim($validated['nama_vendor'])],
-                    [
-                        'file_dokumen_legalitas' => $legalitasPath,
-                    ]
-                );
-                if ($legalitasPath && $vendor->file_dokumen_legalitas !== $legalitasPath) {
-                    $vendor->file_dokumen_legalitas = $legalitasPath;
-                    $vendor->save();
+        try {
+            $hasil = DB::transaction(function () use ($validated, $user, $hargaAkhir, $kwitansiPath, $legalitasPath): array {
+                // mengunci baris paket agar eksekusi ganda bersamaan tidak dapat mengembalikan selisih efisiensi dua kali.
+                $lockedPaket = PaketPengadaan::with('permohonan')
+                    ->where('nomor_paket', $validated['nomor_paket'])
+                    ->lockForUpdate()
+                    ->firstOrFail();
+
+                if (! in_array($lockedPaket->status_paket, [
+                    PaketPengadaan::STATUS_SIAP_UPLOAD_DOKUMEN_PPBJ,
+                    'disetujui',
+                ], true) || $lockedPaket->penerimaanBarang()->exists() || $lockedPaket->pembayaran()->exists()) {
+                    throw new DomainException('Paket ini belum disetujui PPK atau sudah selesai dieksekusi Belanja Langsung sehingga tidak dapat diproses ulang.');
                 }
-                $paket->id_vendor = $vendor->id;
-            } elseif (! empty($validated['id_vendor'])) {
-                $paket->id_vendor = $validated['id_vendor'];
+
+                $hpsTerkunci = round((float) $lockedPaket->nilai_hps, 2);
+                if ($hargaAkhir > $hpsTerkunci) {
+                    throw new DomainException('Nominal Harga Akhir (Rp '.number_format($hargaAkhir, 0, ',', '.').') tidak boleh melebihi Perkiraan Harga paket (Rp '.number_format($hpsTerkunci, 0, ',', '.').').');
+                }
+
+                if (! empty($validated['nama_vendor'])) {
+                    $vendor = Vendor::firstOrCreate(
+                        ['nama_vendor' => trim($validated['nama_vendor'])],
+                        [
+                            'file_dokumen_legalitas' => $legalitasPath,
+                        ]
+                    );
+                    if ($legalitasPath && $vendor->file_dokumen_legalitas !== $legalitasPath) {
+                        $vendor->file_dokumen_legalitas = $legalitasPath;
+                        $vendor->save();
+                    }
+                    $lockedPaket->id_vendor = $vendor->id;
+                } elseif (! empty($validated['id_vendor'])) {
+                    $lockedPaket->id_vendor = $validated['id_vendor'];
+                }
+
+                $statusLama = $lockedPaket->status_paket;
+                $lockedPaket->nomor_kwitansi_belanja = $validated['nomor_kwitansi_belanja'];
+                $lockedPaket->file_kwitansi_belanja = $kwitansiPath;
+                $lockedPaket->nominal_harga_akhir = $hargaAkhir;
+                $lockedPaket->dieksekusi_belanja_oleh = $user->id_user;
+                $lockedPaket->tanggal_eksekusi_belanja = now();
+                $lockedPaket->status_paket = PaketPengadaan::STATUS_BELANJA_LANGSUNG_SELESAI;
+
+                $efisiensi = PengadaanRoutingService::terapkanEfisiensiAnggaranAkhir(
+                    $lockedPaket,
+                    $hpsTerkunci,
+                    $hargaAkhir,
+                    $user->id_user
+                );
+
+                $lockedPaket->save();
+
+                $infoEfisiensi = $efisiensi > 0
+                    ? ' (Perkiraan Harga disesuaikan dari Rp '.number_format($hpsTerkunci, 0, ',', '.').' menjadi Rp '.number_format($hargaAkhir, 0, ',', '.').'; efisiensi Rp '.number_format($efisiensi, 0, ',', '.').' dikembalikan ke MAK)'
+                    : '';
+
+                AuditLog::catat(
+                    $user->id_user,
+                    'EKSEKUSI_BELANJA_LANGSUNG_KWITANSI',
+                    'paket_pengadaan',
+                    $lockedPaket->nomor_paket,
+                    $statusLama,
+                    PaketPengadaan::STATUS_BELANJA_LANGSUNG_SELESAI,
+                    "PPBJ mengeksekusi Belanja Langsung paket {$lockedPaket->nomor_paket} dengan Kwitansi {$lockedPaket->nomor_kwitansi_belanja} (tanpa Kontrak/SPK).{$infoEfisiensi}"
+                );
+
+                return ['paket' => $lockedPaket, 'efisiensi' => $efisiensi];
+            });
+        } catch (DomainException $exception) {
+            if ($uploadedKwitansiPath && Storage::disk('public')->exists($uploadedKwitansiPath)) {
+                Storage::disk('public')->delete($uploadedKwitansiPath);
+            }
+            if ($legalitasPath && Storage::disk('public')->exists($legalitasPath)) {
+                Storage::disk('public')->delete($legalitasPath);
             }
 
-            $statusLama = $paket->status_paket;
-            $paket->nomor_kwitansi_belanja = $validated['nomor_kwitansi_belanja'];
-            $paket->file_kwitansi_belanja = $kwitansiPath;
-            $paket->nominal_harga_akhir = $hargaAkhir;
-            $paket->dieksekusi_belanja_oleh = $user->id_user;
-            $paket->tanggal_eksekusi_belanja = now();
-            $paket->status_paket = PaketPengadaan::STATUS_BELANJA_LANGSUNG_SELESAI;
+            return back()->withErrors([
+                'nominal_harga_akhir' => $exception->getMessage(),
+            ])->withInput();
+        }
 
-            $efisiensi = PengadaanRoutingService::terapkanEfisiensiAnggaranAkhir($paket, $hpsLama, $hargaAkhir);
-
-            $paket->save();
-
-            $infoEfisiensi = $efisiensi > 0
-                ? ' (Perkiraan Harga disesuaikan dari Rp '.number_format($hpsLama, 0, ',', '.').' menjadi Rp '.number_format($hargaAkhir, 0, ',', '.').'; efisiensi Rp '.number_format($efisiensi, 0, ',', '.').' dikembalikan ke MAK)'
-                : '';
-
-            AuditLog::catat(
-                $user->id_user,
-                'EKSEKUSI_BELANJA_LANGSUNG_KWITANSI',
-                'paket_pengadaan',
-                $paket->nomor_paket,
-                $statusLama,
-                PaketPengadaan::STATUS_BELANJA_LANGSUNG_SELESAI,
-                "PPBJ mengeksekusi Belanja Langsung paket {$paket->nomor_paket} dengan Kwitansi {$paket->nomor_kwitansi_belanja} (tanpa Kontrak/SPK).{$infoEfisiensi}"
-            );
-
-            return $efisiensi;
-        });
+        $paket = $hasil['paket'];
+        $selisihEfisiensi = $hasil['efisiensi'];
 
         PengadaanRoutingService::generateBelanjaLangsungReminder($paket, $validated['jadwal_pengiriman'] ?? null);
 

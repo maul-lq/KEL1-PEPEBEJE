@@ -171,13 +171,13 @@
                 <label for="modal_nominal_harga_akhir" class="block text-xs font-bold text-slate-700 mb-1">
                     Nominal Harga Akhir Realisasi (Rupiah)
                 </label>
-                {{-- mempertahankan batas atas Rp 50 juta karena jalur belanja langsung dilarang melewati ambang tersebut. --}}
+                {{-- membatasi nominal realisasi maksimal min(50 juta, perkiraan harga paket) sesuai aturan kendali pagu belanja langsung. --}}
                 <x-rupiah-input
                     id="modal_nominal_harga_akhir"
                     name="nominal_harga_akhir"
                     :value="old('nominal_harga_akhir')"
                     min="1"
-                    max="50000000"
+                    bind-max="belanjaMaxNominal"
                     placeholder="Kosongkan jika sama dengan perkiraan harga"
                     prefix-class="left-3 text-xs"
                     :input-class="'w-full h-10 rounded-xl border ' . ($errors->has('nominal_harga_akhir') ? 'border-rose-400 bg-rose-50/40' : 'border-slate-200 bg-white') . ' pl-9 pr-3 text-xs text-slate-800 font-mono focus:border-teal-500 focus:ring-2 focus:ring-teal-500/20'"
@@ -186,7 +186,7 @@
                     <p class="text-[11px] text-rose-600 mt-1 font-medium">{{ $message }}</p>
                 @enderror
                 <p class="text-[11px] text-slate-500 mt-1">
-                    Maksimal Rp 50.000.000 dan tidak melebihi Perkiraan Harga paket; selisih hemat otomatis dikembalikan ke pos anggaran.
+                    Maksimal <span class="font-mono font-semibold text-slate-700" x-text="'Rp ' + Number(belanjaMaxNominal).toLocaleString('id-ID')">Rp 50.000.000</span> (tidak melebihi Perkiraan Harga paket); selisih hemat otomatis dikembalikan ke pos anggaran.
                 </p>
             </div>
 

@@ -52,9 +52,9 @@ final class BuildAnggaranMakReport
             ->latest('updated_at')
             ->get();
 
-        $totalPaguDipa = (float) $makList->sum('pagu_anggaran');
-        $totalSisaMak = (float) $makList->sum('sisa_pagu_mak');
-        $paguTeralokasi = max(0, $totalPaguDipa - $totalSisaMak);
+        $totalPaguDipa = round((float) $makList->sum('pagu_anggaran'), 2);
+        $totalSisaMak = round((float) $makList->sum('sisa_pagu_mak'), 2);
+        $paguTeralokasi = max(0.0, round($totalPaguDipa - $totalSisaMak, 2));
         $lockedCount = $makList->where('is_locked', true)->count();
         $activeCount = $makList->where('is_locked', false)->count();
         $menungguMak = PermohonanPengadaan::withoutArchived()
@@ -74,7 +74,7 @@ final class BuildAnggaranMakReport
         $csvRows = [];
         $no = 1;
         foreach ($makList as $item) {
-            $teralokasi = max(0, (float) $item->pagu_anggaran - (float) $item->sisa_pagu_mak);
+            $teralokasi = max(0.0, round((float) $item->pagu_anggaran - (float) $item->sisa_pagu_mak, 2));
             $uraian = $item->uraian_mak ?: 'Mata Anggaran Kegiatan';
             $kunciLabel = $item->is_locked ? 'Terkunci' : 'Terbuka';
 

@@ -153,12 +153,19 @@
 
                     <!-- Form Alokasi MAK -->
                     @if(Auth::user()?->hasPermission('anggaran.mak_alokasi'))
+                    @php
+                        $alokasiAktif = $p->alokasiMak->first();
+                        $existingMakKode = $alokasiAktif?->kode_mak ?? '';
+                        $existingAlokasiNominal = (float) ($alokasiAktif?->nominal_alokasi ?? 0);
+                    @endphp
                     <form action="{{ route('verifikasi.perencanaan.mak') }}"
                           method="POST"
                           enctype="multipart/form-data"
                           x-data="verifikasiMakForm"
                           data-selected-mak="{{ $p->kode_mak ?? '' }}"
                           data-nominal="{{ (float) ($p->estimasi_total_pagu ?? 0) }}"
+                          data-existing-mak="{{ $existingMakKode }}"
+                          data-existing-alokasi="{{ $existingAlokasiNominal }}"
                           data-keputusan="setuju"
                           class="rounded-xl bg-white p-4 md:p-5 border border-slate-200/80 space-y-4">
                         @csrf
@@ -187,12 +194,12 @@
                                 </select>
                             </div>
 
-                            <template x-if="selectedMak && paguSisa > 0 && nominal > paguSisa">
+                            <template x-if="selectedMak && keputusan === 'setuju' && Number(nominal) > saldoTersedia">
                                 <div class="md:col-span-2 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-900 flex items-start gap-2.5">
                                     <svg class="size-4 text-amber-600 shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
                                     <div>
                                         <strong class="font-bold">Peringatan Ketercukupan Pagu:</strong>
-                                        Nominal usulan (Rp <span x-text="Number(nominal).toLocaleString('id-ID')"></span>) melebihi sisa pagu rekening aktif (Rp <span x-text="Number(paguSisa).toLocaleString('id-ID')"></span>). Disarankan memilih opsi <strong>Tahan Anggaran</strong> atau gunakan fitur <strong>Pecah Anggaran</strong> di bawah.
+                                        Nominal alokasi (Rp <span x-text="Number(nominal).toLocaleString('id-ID')"></span>) melebihi saldo tersedia rekening aktif (Rp <span x-text="Number(saldoTersedia).toLocaleString('id-ID')"></span>). Disarankan memilih opsi <strong>Tahan Anggaran</strong> atau gunakan fitur <strong>Pecah Anggaran</strong> di bawah.
                                     </div>
                                 </div>
                             </template>

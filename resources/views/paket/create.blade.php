@@ -25,7 +25,8 @@
 @php
     // membangun peta permohonan lengkap beserta riwayat MAK dan memo verifikator untuk dibaca paketCreate di klien.
     $permohonanMap = collect($permohonanDisetujui)->mapWithKeys(function ($p) {
-        $paguVal = (float) ($p->anggaran_diajukan ?? $p->estimasi_total_pagu ?? 0);
+        $alokasiSum = (float) ($p->alokasiMak ? $p->alokasiMak->sum('nominal_alokasi') : 0);
+        $paguVal = $alokasiSum > 0 ? $alokasiSum : (float) ($p->estimasi_total_pagu ?? 0);
         $makObj = $p->anggaranMak ?? ($p->alokasiMak?->first()?->anggaranMak ?? null);
         $verifWadir = $p->verifikasiParalel ? $p->verifikasiParalel->where('role_verifikator', 'wadir_2')->first() : null;
         $verifPpk = $p->verifikasiParalel ? $p->verifikasiParalel->where('role_verifikator', 'ppk')->first() : null;

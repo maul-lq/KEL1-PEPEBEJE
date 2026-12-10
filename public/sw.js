@@ -50,12 +50,12 @@ self.addEventListener('activate', function (event) {
  * `// Dipicu otomatis oleh Push API browser saat server mengirim web push ke subscription aktif.`
  */
 self.addEventListener('push', function (event) {
-    // menyiapkan payload fallback agar notifikasi tetap informatif meski server mengirim body kosong.
+    // menyiapkan payload fallback memakai ikon PNG ringan 128px agar sistem operasi tidak menolak ikon berukuran besar.
     let payload = {
         title: 'SIM-PBJ Politeknik Negeri Jakarta',
         body: 'Pemberitahuan pengadaan barang dan jasa baru.',
-        icon: '/favicon.ico',
-        badge: '/favicon.ico',
+        icon: '/images/notification-icon.png',
+        badge: '/images/notification-icon.png',
         url: '/notifikasi',
     };
 
@@ -71,8 +71,8 @@ self.addEventListener('push', function (event) {
 
     const options = {
         body: payload.body,
-        icon: payload.icon || '/favicon.ico',
-        badge: payload.badge || '/favicon.ico',
+        icon: payload.icon || '/images/notification-icon.png',
+        badge: payload.badge || '/images/notification-icon.png',
         data: {
             url: payload.url || '/notifikasi',
         },

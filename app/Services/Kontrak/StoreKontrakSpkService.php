@@ -20,9 +20,11 @@ use App\Services\Notifikasi\ManageReminderScheduleService;
 use App\Services\PengadaanNotificationService;
 use App\Services\PengadaanRoutingService;
 use Carbon\Carbon;
+use DomainException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
@@ -124,7 +126,16 @@ class StoreKontrakSpkService
             ])->withInput();
         }
 
-        $nilaiKontrak = (float) $validated['nilai_kontrak'];
+        $nilaiKontrak = round((float) $validated['nilai_kontrak'], 2);
+        $hpsLama = round($hpsLama, 2);
+
+        // menjaga konsistensi jalur pengadaan: paket jalur >50jt tidak boleh menerbitkan kontrak <= Rp50 juta karena nominal <=50jt merupakan jalur Belanja Langsung.
+        if ($nilaiKontrak <= 50000000) {
+            return back()->withErrors([
+                'nilai_kontrak' => 'Nilai Kontrak Akhir pada paket jalur di atas Rp 50.000.000 harus lebih besar dari Rp 50.000.000 agar konsisten dengan jalur pengadaan.',
+            ])->withInput();
+        }
+
         // menolak nilai kontrak yang melebihi HPS karena pagu MAK tidak boleh terlampaui secara sepihak di tahap perikatan.
         if ($nilaiKontrak > $hpsLama) {
             return back()->withErrors([
@@ -154,7 +165,6 @@ class StoreKontrakSpkService
 
         $fileSpkPath = $request->file('file_spk')->store('spk', 'public');
 
-        $selisihEfisiensi = max(0, $hpsLama - $nilaiKontrak);
         $namaVendor = trim($validated['nama_vendor']);
         $selectedTargetKeys = ! empty($validated['reminder_targets'])
             ? array_values(array_unique($validated['reminder_targets']))
@@ -179,54 +189,95 @@ class StoreKontrakSpkService
             }
         }
 
-        /** @var KontrakSPK $kontrak */
-        $kontrak = DB::transaction(function () use (
-            $validated,
-            $paket,
-            $user,
-            $namaVendor,
-            $legalitasPath,
-            $tipeDokumen,
-            $sifatKontrak,
-            $jadwalPengiriman,
-            $hpsLama,
-            $nilaiKontrak,
-            $fileSpkPath
-        ): KontrakSPK {
-            $vendor = Vendor::firstOrCreate(
-                ['nama_vendor' => $namaVendor],
-                ['file_dokumen_legalitas' => $legalitasPath]
-            );
-            if ($legalitasPath && $vendor->file_dokumen_legalitas !== $legalitasPath) {
-                $vendor->file_dokumen_legalitas = $legalitasPath;
-                $vendor->save();
+        try {
+            $hasil = DB::transaction(function () use (
+                $validated,
+                $user,
+                $namaVendor,
+                $legalitasPath,
+                $tipeDokumen,
+                $sifatKontrak,
+                $jadwalPengiriman,
+                $nilaiKontrak,
+                $fileSpkPath
+            ): array {
+                // mengunci baris paket agar dua permintaan paralel tidak dapat menerbitkan 2 dokumen perikatan atau mengembalikan efisiensi MAK ganda.
+                $lockedPaket = PaketPengadaan::with('permohonan')
+                    ->where('nomor_paket', $validated['kode_paket'])
+                    ->lockForUpdate()
+                    ->firstOrFail();
+
+                if (KontrakSPK::where('nomor_paket', $lockedPaket->nomor_paket)->exists()) {
+                    throw new DomainException('Paket ini sudah memiliki dokumen kontrak. Setiap paket hanya menggunakan satu jenis dokumen kontrak.');
+                }
+
+                $hpsTerkunci = round((float) $lockedPaket->nilai_hps, 2);
+                if ($nilaiKontrak > $hpsTerkunci) {
+                    throw new DomainException('Nilai Kontrak Akhir (Rp '.number_format($nilaiKontrak, 0, ',', '.').') tidak boleh melebihi Perkiraan Harga paket (Rp '.number_format($hpsTerkunci, 0, ',', '.').').');
+                }
+
+                $vendor = Vendor::firstOrCreate(
+                    ['nama_vendor' => $namaVendor],
+                    ['file_dokumen_legalitas' => $legalitasPath]
+                );
+                if ($legalitasPath && $vendor->file_dokumen_legalitas !== $legalitasPath) {
+                    $vendor->file_dokumen_legalitas = $legalitasPath;
+                    $vendor->save();
+                }
+
+                $createdKontrak = KontrakSPK::create([
+                    'nomor_spk' => $validated['nomor_kontrak_spk'],
+                    'nomor_paket' => $lockedPaket->nomor_paket,
+                    'id_user' => $user->id_user,
+                    'tipe_dokumen' => $tipeDokumen,
+                    'sifat_kontrak' => $sifatKontrak,
+                    'status_spk' => 'aktif',
+                    'tanggal_spk' => now(),
+                    'tanggal_mulai' => $validated['tanggal_mulai'],
+                    'tanggal_selesai' => $validated['tanggal_selesai'],
+                    'jadwal_pengiriman' => $jadwalPengiriman,
+                    'nilai_kontrak' => $nilaiKontrak,
+                    'file_spk' => $fileSpkPath,
+                ]);
+
+                $lockedPaket->id_vendor = $vendor->id;
+                $lockedPaket->nominal_harga_akhir = $nilaiKontrak;
+                $lockedPaket->status_paket = 'spk_terbit';
+
+                $efisiensi = PengadaanRoutingService::terapkanEfisiensiAnggaranAkhir(
+                    $lockedPaket,
+                    $hpsTerkunci,
+                    $nilaiKontrak,
+                    $user->id_user
+                );
+
+                $lockedPaket->save();
+
+                return [
+                    'kontrak' => $createdKontrak,
+                    'paket' => $lockedPaket,
+                    'hps_lama' => $hpsTerkunci,
+                    'efisiensi' => $efisiensi,
+                ];
+            });
+        } catch (DomainException $exception) {
+            if ($fileSpkPath && Storage::disk('public')->exists($fileSpkPath)) {
+                Storage::disk('public')->delete($fileSpkPath);
+            }
+            if ($legalitasPath && Storage::disk('public')->exists($legalitasPath)) {
+                Storage::disk('public')->delete($legalitasPath);
             }
 
-            $createdKontrak = KontrakSPK::create([
-                'nomor_spk' => $validated['nomor_kontrak_spk'],
-                'nomor_paket' => $paket->nomor_paket,
-                'id_user' => $user->id_user,
-                'tipe_dokumen' => $tipeDokumen,
-                'sifat_kontrak' => $sifatKontrak,
-                'status_spk' => 'aktif',
-                'tanggal_spk' => now(),
-                'tanggal_mulai' => $validated['tanggal_mulai'],
-                'tanggal_selesai' => $validated['tanggal_selesai'],
-                'jadwal_pengiriman' => $jadwalPengiriman,
-                'nilai_kontrak' => $nilaiKontrak,
-                'file_spk' => $fileSpkPath,
-            ]);
+            return back()->withErrors([
+                'nilai_kontrak' => $exception->getMessage(),
+            ])->withInput();
+        }
 
-            $paket->id_vendor = $vendor->id;
-            $paket->nominal_harga_akhir = $nilaiKontrak;
-            $paket->status_paket = 'spk_terbit';
-
-            PengadaanRoutingService::terapkanEfisiensiAnggaranAkhir($paket, $hpsLama, $nilaiKontrak);
-
-            $paket->save();
-
-            return $createdKontrak;
-        });
+        /** @var KontrakSPK $kontrak */
+        $kontrak = $hasil['kontrak'];
+        $paket = $hasil['paket'];
+        $hpsLama = $hasil['hps_lama'];
+        $selisihEfisiensi = $hasil['efisiensi'];
 
         $paket->refresh();
 

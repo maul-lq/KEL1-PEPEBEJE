@@ -23,6 +23,8 @@ export function pembayaranPengajuan() {
         bastMap: {},
         nominal: '',
         maxNominal: 0,
+        sudahDiajukan: 0,
+        tahapTermin: '1',
         nomorKwitansi: '',
         hasExistingKwitansi: false,
         existingKwitansiUrl: '',
@@ -44,12 +46,14 @@ export function pembayaranPengajuan() {
             this.selectedPaket = cfg.selectedPaket || '';
             this.bastMap = cfg.bastMap || {};
             this.nominal = cfg.nominal ?? '';
+            this.tahapTermin = String(cfg.tahapTermin ?? '1');
             this.nomorKwitansi = cfg.nomorKwitansi || '';
 
             if (this.selectedPaket && this.bastMap[this.selectedPaket]) {
                 // simpan dulu nilai old() sebelum memicu onPaketChange supaya koreksi pengguna tidak tertimpa nilai bawaan BAST.
                 const prevNominal = this.nominal;
                 const prevKwitansi = this.nomorKwitansi;
+                const prevTermin = cfg.tahapTermin;
                 this.onPaketChange();
                 if (prevNominal) {
                     this.nominal = prevNominal;
@@ -57,11 +61,14 @@ export function pembayaranPengajuan() {
                 if (prevKwitansi) {
                     this.nomorKwitansi = prevKwitansi;
                 }
+                if (prevTermin) {
+                    this.tahapTermin = String(prevTermin);
+                }
             }
         },
 
         /**
-         * Mengisi otomatis nominal, nomor kwitansi, URL berkas BAST, dan galeri foto saat paket dipilih.
+         * Mengisi otomatis sisa nominal tagihan, termin berikutnya, nomor kwitansi, URL berkas BAST, dan galeri foto saat paket dipilih.
          *
          * Tujuan: mereset seluruh state menjadi kosong bila pilihan paket dihapus agar tidak
          * menyisakan pratinjau dokumen milik paket lain.
@@ -73,8 +80,10 @@ export function pembayaranPengajuan() {
             const data = this.bastMap[this.selectedPaket];
             if (data) {
                 this.nominal = data.nominal || '';
-                // menyimpan batas nominal paket untuk atribut max input tanpa menimpa old() ketika validasi gagal.
+                // menyimpan sisa batas nominal paket untuk atribut max input tanpa menimpa old() ketika validasi gagal.
                 this.maxNominal = Number(data.nominal) || 0;
+                this.sudahDiajukan = Number(data.sudah_diajukan) || 0;
+                this.tahapTermin = String(data.next_termin || 1);
                 this.nomorKwitansi = data.nomor_kwitansi || '';
                 this.hasExistingKwitansi = !!data.file_kwitansi;
                 this.existingKwitansiUrl = data.file_kwitansi || '';
@@ -84,6 +93,8 @@ export function pembayaranPengajuan() {
             } else {
                 this.nominal = '';
                 this.maxNominal = 0;
+                this.sudahDiajukan = 0;
+                this.tahapTermin = '1';
                 this.nomorKwitansi = '';
                 this.hasExistingKwitansi = false;
                 this.existingKwitansiUrl = '';
@@ -111,6 +122,44 @@ export function pembayaranRejectRow() {
 }
 
 /**
+ * Memperbarui batas maksimum dan teks bantuan pada input `#nominal_cair` agar sesuai nominal SPP terpilih.
+ *
+ * Tujuan: menegakkan batas `nominal_cair <= nominal_pengajuan` secara langsung di browser lewat atribut `data-max`
+ * yang dipantau oleh komponen `rupiahInput`.
+ * Parameter: `{string|number|null} maxNominal` - Batas maksimum nominal tagihan Perintah Bayar.
+ * Nilai kembali: Tidak mengembalikan nilai.
+ * Contoh pemanggilan: `syncNominalCairLimit('45000000');`
+ */
+function syncNominalCairLimit(maxNominal) {
+    const nomInput = document.getElementById('nominal_cair');
+    const hintEl = document.getElementById('nominal_cair_hint');
+    const parsedMax = parseFloat(maxNominal || '0') || 0;
+
+    if (nomInput) {
+        const wrapper = nomInput.closest('[x-data]');
+        if (parsedMax > 0) {
+            nomInput.setAttribute('max', String(parsedMax));
+            if (wrapper) {
+                wrapper.setAttribute('data-max', String(parsedMax));
+            }
+        } else {
+            nomInput.removeAttribute('max');
+            if (wrapper) {
+                wrapper.removeAttribute('data-max');
+            }
+        }
+    }
+
+    if (hintEl) {
+        if (parsedMax > 0) {
+            hintEl.textContent = `Maksimal Rp ${parsedMax.toLocaleString('id-ID')}; bila dicairkan lebih kecil, selisihnya otomatis dikembalikan ke pos anggaran MAK.`;
+        } else {
+            hintEl.textContent = 'Maksimal sebesar nominal Perintah Bayar terpilih; bila dicairkan lebih kecil, selisihnya otomatis dikembalikan ke pos anggaran MAK.';
+        }
+    }
+}
+
+/**
  * Mengisi otomatis select tagihan cair dan input nominal transfer lalu menggulir layar ke form SP2D.
  *
  * Tujuan: memudahkan bendahara Keuangan memproses pencairan langsung dari baris tabel antrean
@@ -124,6 +173,8 @@ function selectPembayaranCair(nomorPembayaran, nominal) {
     if (sel) {
         sel.value = nomorPembayaran || '';
     }
+
+    syncNominalCairLimit(nominal);
 
     const nomInput = document.getElementById('nominal_cair');
     if (nomInput && nominal) {
@@ -153,6 +204,8 @@ export function initPembayaranPencairan() {
         selectSpp.addEventListener('change', function () {
             const opt = this.options[this.selectedIndex];
             const nom = opt?.getAttribute('data-nominal');
+            syncNominalCairLimit(nom);
+
             const nomInput = document.getElementById('nominal_cair');
             if (nom && nomInput) {
                 nomInput.value = nom;

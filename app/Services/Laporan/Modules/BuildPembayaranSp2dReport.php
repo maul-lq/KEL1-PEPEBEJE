@@ -70,9 +70,14 @@ final class BuildPembayaranSp2dReport
         $sppSiap = $items->where('status_pembayaran', Pembayaran::STATUS_PENGAJUAN)->count();
         $sp2dSiap = $items->where('status_pembayaran', Pembayaran::STATUS_PERINTAH_BAYAR)->count();
         $totalCairTx = $items->filter(fn (Pembayaran $p): bool => $p->transaksiPencairan !== null)->count();
-        $totalNominalCair = (float) $items->sum(fn (Pembayaran $p): float => (float) ($p->transaksiPencairan?->nominal_transfer ?? 0));
-        $totalTagihan = (float) $items->sum(fn (Pembayaran $p): float => (float) ($p->nominal_pengajuan ?? 0));
-        $sisaTagihan = max(0, $totalTagihan - $totalNominalCair);
+        $totalNominalCair = round((float) $items->sum(fn (Pembayaran $p): float => (float) ($p->transaksiPencairan?->nominal_transfer ?? 0)), 2);
+
+        // mengecualikan berkas pembayaran ditolak dari akumulasi nilai tagihan masuk dan sisa tagihan aktif agar KPI keuangan tidak tergelembung.
+        $itemsAktif = $items->filter(fn (Pembayaran $p): bool => $p->status_pembayaran !== Pembayaran::STATUS_DITOLAK);
+        $totalTagihan = round((float) $itemsAktif->sum(fn (Pembayaran $p): float => (float) ($p->nominal_pengajuan ?? 0)), 2);
+        $sisaTagihan = round((float) $itemsAktif
+            ->filter(fn (Pembayaran $p): bool => $p->status_pembayaran !== Pembayaran::STATUS_LUNAS && $p->transaksiPencairan === null)
+            ->sum(fn (Pembayaran $p): float => (float) ($p->nominal_pengajuan ?? 0)), 2);
 
         $rows = [];
         $csvRows = [];

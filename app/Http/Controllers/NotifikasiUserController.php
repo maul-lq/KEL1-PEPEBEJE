@@ -13,6 +13,7 @@ namespace App\Http\Controllers;
 use App\Models\Reminder;
 use App\Services\Notifikasi\ManageReminderScheduleService;
 use App\Services\Notifikasi\NotifikasiFeedService;
+use App\Services\ReminderSchedulerService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -119,7 +120,16 @@ class NotifikasiUserController extends Controller
             return response()->json(['status' => 'unauthenticated', 'data' => []], 401);
         }
 
-        $sinceId = $request->filled('since_id') ? (int) $request->query('since_id') : 0;
+        // memicu pengecekan reminder terjadwal berjeda cache (2 menit) agar alarm jatuh tempo tetap muncul meski tab dibiarkan terbuka tanpa reload halaman.
+        if (! app()->runningUnitTests()) {
+            app(ReminderSchedulerService::class)->runIfDueCached();
+        }
+
+        // membedakan ketiadaan parameter since_id (bootstrap awal -> null) dari since_id=0 (pengguna mulai dari kotak masuk kosong) agar notifikasi perdana tetap terkirim.
+        $rawSinceId = $request->query('since_id');
+        $sinceId = ($rawSinceId !== null && $rawSinceId !== '' && is_numeric($rawSinceId))
+            ? max(0, (int) $rawSinceId)
+            : null;
 
         return response()->json($this->feedService->buildPollingPayload($user, $sinceId));
     }

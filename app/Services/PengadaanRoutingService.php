@@ -10,12 +10,13 @@
 
 namespace App\Services;
 
-use App\Models\AlokasiMAK;
-use App\Models\AnggaranMAK;
 use App\Models\KontrakSPK;
 use App\Models\PaketPengadaan;
 use App\Models\Pembayaran;
+use App\Models\PermohonanPengadaan;
 use App\Services\Paket\SyncPengadaanReminderScheduleService;
+use App\Services\Verifikasi\SyncAlokasiMakService;
+use Illuminate\Support\Facades\Auth;
 
 /**
  * Service Penentuan Jalur & Fasad Penjadwalan Reminder (PengadaanRoutingService)
@@ -37,39 +38,45 @@ class PengadaanRoutingService
      * @param  PaketPengadaan  $paket  Paket pengadaan terkait.
      * @param  float  $hpsLama  Plafon perkiraan harga sebelum realisasi akhir dicatat.
      * @param  float  $nilaiRealisasi  Nominal akhir hasil belanja langsung atau kontrak.
+     * @param  int|null  $actorId  ID pengguna pelaksana untuk pencatatan AuditLog pada `anggaran_mak`.
      * @return float Nominal selisih efisiensi yang dikembalikan ke pos anggaran.
      *
      * Contoh pemanggilan:
-     * `$hemat = PengadaanRoutingService::terapkanEfisiensiAnggaranAkhir($paket, $hpsLama, $hargaAkhir);`
+     * `$hemat = PengadaanRoutingService::terapkanEfisiensiAnggaranAkhir($paket, $hpsLama, $hargaAkhir, $user->id_user);`
      */
-    public static function terapkanEfisiensiAnggaranAkhir(PaketPengadaan $paket, float $hpsLama, float $nilaiRealisasi): float
-    {
-        $selisihEfisiensi = max(0.0, $hpsLama - $nilaiRealisasi);
-        if ($selisihEfisiensi <= 0.0) {
-            return 0.0;
+    public static function terapkanEfisiensiAnggaranAkhir(
+        PaketPengadaan $paket,
+        float $hpsLama,
+        float $nilaiRealisasi,
+        ?int $actorId = null
+    ): float {
+        $hpsLama = round($hpsLama, 2);
+        $nilaiRealisasi = round($nilaiRealisasi, 2);
+        $selisihEfisiensi = max(0.0, round($hpsLama - $nilaiRealisasi, 2));
+
+        if ($selisihEfisiensi > 0.0) {
+            $paket->nilai_hps = $nilaiRealisasi;
         }
 
-        $paket->nilai_hps = $nilaiRealisasi;
+        $permohonan = $paket->nomor_surat
+            ? PermohonanPengadaan::where('nomor_surat', $paket->nomor_surat)->lockForUpdate()->first()
+            : null;
 
-        $permohonan = $paket->permohonan;
         if ($permohonan) {
-            $permohonan->estimasi_total_pagu = max(0.0, (float) $permohonan->estimasi_total_pagu - $selisihEfisiensi);
+            // menyelaraskan penuh alokasi MAK dan estimasi permohonan ke nilai realisasi akhir melalui layanan terpusat agar selisih tercatat di AuditLog.
+            $mutasi = app(SyncAlokasiMakService::class)->adjustExistingAllocation(
+                $permohonan,
+                $nilaiRealisasi,
+                $actorId ?? (int) (Auth::id() ?? 1),
+                'EFISIENSI_ANGGARAN_REALISASI',
+                "Efisiensi anggaran realisasi paket {$paket->nomor_paket}",
+                false
+            );
+            $permohonan->estimasi_total_pagu = $nilaiRealisasi;
             $permohonan->save();
 
-            if (! empty($permohonan->kode_mak)) {
-                $mak = AnggaranMAK::lockForUpdate()->find($permohonan->kode_mak);
-                if ($mak) {
-                    $mak->sisa_pagu_mak = (float) $mak->sisa_pagu_mak + $selisihEfisiensi;
-                    $mak->save();
-                }
-
-                $alokasi = AlokasiMAK::where('nomor_surat', $permohonan->nomor_surat)
-                    ->where('kode_mak', $permohonan->kode_mak)
-                    ->first();
-                if ($alokasi) {
-                    $alokasi->nominal_alokasi = max(0.0, (float) $alokasi->nominal_alokasi - $selisihEfisiensi);
-                    $alokasi->save();
-                }
+            if ($mutasi['selisih'] < 0) {
+                return round(abs($mutasi['selisih']), 2);
             }
         }
 

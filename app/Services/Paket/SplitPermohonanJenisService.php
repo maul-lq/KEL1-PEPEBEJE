@@ -12,9 +12,11 @@ namespace App\Services\Paket;
 
 use App\Models\AlokasiMAK;
 use App\Models\AuditLog;
+use App\Models\PaketPengadaan;
 use App\Models\PermohonanPengadaan;
 use App\Models\User;
 use App\Models\VerifikasiParalel;
+use DomainException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -73,7 +75,27 @@ class SplitPermohonanJenisService
         $rawItems = $request->input('items', []);
 
         $induk = PermohonanPengadaan::with(['verifikasiParalel'])->findOrFail($nomorInduk);
-        $paguInduk = (float) ($induk->estimasi_total_pagu ?? $induk->anggaran_diajukan ?? 0);
+
+        // menolak pemecahan jenis apabila surat induk belum berstatus disetujui atau sudah memiliki paket pengadaan terdaftar.
+        if (! in_array($induk->status_permohonan, [
+            PermohonanPengadaan::STATUS_DISETUJUI,
+            PermohonanPengadaan::STATUS_DIPROSES_PPBJ,
+        ], true)) {
+            return back()->withErrors([
+                'nomor_surat_induk' => 'Hanya surat permohonan berstatus Disetujui yang dapat dipecah berdasarkan jenis pengadaan.',
+            ])->withInput();
+        }
+
+        if (PaketPengadaan::where('nomor_surat', $induk->nomor_surat)->exists()) {
+            return back()->withErrors([
+                'nomor_surat_induk' => "Surat induk {$induk->nomor_surat} sudah memiliki paket pengadaan terdaftar sehingga tidak dapat dipecah.",
+            ])->withInput();
+        }
+
+        $alokasiIndukTotal = AlokasiMAK::where('nomor_surat', $induk->nomor_surat)->sum('nominal_alokasi');
+        $paguInduk = $alokasiIndukTotal > 0
+            ? round((float) $alokasiIndukTotal, 2)
+            : round((float) ($induk->estimasi_total_pagu ?? $induk->anggaran_diajukan ?? 0), 2);
 
         $totalSplitAwal = 0.0;
         if (is_array($rawItems)) {
@@ -141,25 +163,59 @@ class SplitPermohonanJenisService
             ])->withInput();
         }
 
-        $createdNumbers = DB::transaction(function () use ($validated, $induk, $paguInduk, $totalSplit, $user): array {
-            $this->potongPaguInduk($induk, $paguInduk, $totalSplit);
+        try {
+            $createdNumbers = DB::transaction(function () use ($validated, $nomorInduk, $totalSplit, $user): array {
+                // mengunci baris induk dan alokasi MAK-nya untuk mencegah pemecahan paralel yang menggandakan baris alokasi anak.
+                $lockedInduk = PermohonanPengadaan::with(['verifikasiParalel'])
+                    ->where('nomor_surat', $nomorInduk)
+                    ->lockForUpdate()
+                    ->firstOrFail();
 
-            $numbers = [];
-            foreach ($validated['items'] as $item) {
-                $anak = $this->buatSubBerkas(
-                    $induk,
-                    $item['nomor_surat_pecahan'],
-                    $item['judul_pengadaan'],
-                    $item['jenis_pengadaan_split'],
-                    (float) $item['estimasi_pagu_pecahan'],
-                    $validated['alasan_pemecahan'],
-                    $user->id_user
-                );
-                $numbers[] = $anak->nomor_surat;
-            }
+                if (! in_array($lockedInduk->status_permohonan, [
+                    PermohonanPengadaan::STATUS_DISETUJUI,
+                    PermohonanPengadaan::STATUS_DIPROSES_PPBJ,
+                ], true)) {
+                    throw new DomainException('Hanya surat permohonan berstatus Disetujui yang dapat dipecah berdasarkan jenis pengadaan.');
+                }
 
-            return $numbers;
-        });
+                if (PaketPengadaan::where('nomor_surat', $lockedInduk->nomor_surat)->exists()) {
+                    throw new DomainException("Surat induk {$lockedInduk->nomor_surat} sudah memiliki paket pengadaan terdaftar sehingga tidak dapat dipecah.");
+                }
+
+                $lockedAlokasiSum = AlokasiMAK::where('nomor_surat', $lockedInduk->nomor_surat)
+                    ->lockForUpdate()
+                    ->sum('nominal_alokasi');
+                $paguIndukTerkunci = $lockedAlokasiSum > 0
+                    ? round((float) $lockedAlokasiSum, 2)
+                    : round((float) ($lockedInduk->estimasi_total_pagu ?? 0), 2);
+
+                if (abs(round($totalSplit, 2) - $paguIndukTerkunci) >= 0.005) {
+                    throw new DomainException('Total alokasi pemecahan paket harus tepat sama dengan pagu alokasi surat induk.');
+                }
+
+                $this->potongPaguInduk($lockedInduk, $paguIndukTerkunci, $totalSplit);
+
+                $numbers = [];
+                foreach ($validated['items'] as $item) {
+                    $anak = $this->buatSubBerkas(
+                        $lockedInduk,
+                        $item['nomor_surat_pecahan'],
+                        $item['judul_pengadaan'],
+                        $item['jenis_pengadaan_split'],
+                        round((float) $item['estimasi_pagu_pecahan'], 2),
+                        $validated['alasan_pemecahan'],
+                        $user->id_user
+                    );
+                    $numbers[] = $anak->nomor_surat;
+                }
+
+                return $numbers;
+            });
+        } catch (DomainException $exception) {
+            return back()->withErrors([
+                'estimasi_total_pagu' => $exception->getMessage(),
+            ])->withInput();
+        }
 
         return redirect()->route('paket.index')->with(
             'success',

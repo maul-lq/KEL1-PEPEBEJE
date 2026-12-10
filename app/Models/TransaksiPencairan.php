@@ -108,27 +108,44 @@ class TransaksiPencairan extends Model
                 $pembayaran->save();
                 PengadaanRoutingService::deactivateForPembayaran($pembayaran->nomor_pembayaran);
 
-                // merambatkan penutupan status ke paket, kontrak perikatan, dan surat permohonan supaya siklus pengadaan tuntas di tahap 8 (Selesai).
+                // hanya menutup paket, kontrak, dan surat permohonan menjadi selesai saat akumulasi termin lunas telah memenuhi nilai perikatan penuh (mendukung multi-termin).
                 $paket = $pembayaran->paket;
                 if ($paket) {
-                    $paket->status_paket = 'selesai';
-                    $paket->save();
-
-                    // menyelaraskan status kontrak terkait menjadi selesai saat pencairan SP2D menutup siklus paket agar filter dan pelaporan kontrak akurat.
                     $kontrakSpk = $paket->kontrakSpk;
-                    if ($kontrakSpk && $kontrakSpk->status_spk !== KontrakSPK::STATUS_SELESAI) {
-                        $kontrakSpk->status_spk = KontrakSPK::STATUS_SELESAI;
-                        $kontrakSpk->save();
-                    }
+                    $batasPaket = round((float) ($kontrakSpk?->nilai_kontrak ?: ($paket->nominal_harga_akhir ?: ($paket->nilai_hps ?: 0))), 2);
+                    $totalTerminLunas = round((float) Pembayaran::where('nomor_paket', $paket->nomor_paket)
+                        ->where('status_pembayaran', Pembayaran::STATUS_LUNAS)
+                        ->sum('nominal_pengajuan'), 2);
 
-                    PengadaanRoutingService::deactivateForPaket($paket->nomor_paket);
+                    $isLunasPenuh = $batasPaket <= 0.0 || ($totalTerminLunas + 0.005 >= $batasPaket);
 
-                    if ($paket->permohonan) {
-                        $paket->permohonan->status_permohonan = PermohonanPengadaan::STATUS_SELESAI;
-                        $paket->permohonan->save();
+                    if ($isLunasPenuh) {
+                        $paket->status_paket = 'selesai';
+                        $paket->save();
 
-                        // merambatkan status selesai ke berkas induk pemecahan apabila seluruh berkas saudara pecahannya sudah selesai.
-                        self::sinkronkanSelesaiKeIndukSplit($paket->permohonan, (int) ($cair->id_user ?: 1));
+                        // menyelaraskan status kontrak terkait menjadi selesai saat pencairan SP2D menutup siklus paket agar filter dan pelaporan kontrak akurat.
+                        if ($kontrakSpk && $kontrakSpk->status_spk !== KontrakSPK::STATUS_SELESAI) {
+                            $kontrakSpk->status_spk = KontrakSPK::STATUS_SELESAI;
+                            $kontrakSpk->save();
+                        }
+
+                        PengadaanRoutingService::deactivateForPaket($paket->nomor_paket);
+
+                        if ($paket->permohonan) {
+                            $paket->permohonan->status_permohonan = PermohonanPengadaan::STATUS_SELESAI;
+                            $paket->permohonan->save();
+
+                            // merambatkan status selesai ke berkas induk pemecahan apabila seluruh berkas saudara pecahannya sudah selesai.
+                            self::sinkronkanSelesaiKeIndukSplit($paket->permohonan, (int) ($cair->id_user ?: 1));
+                        }
+                    } else {
+                        // mempertahankan paket tetap terbuka agar termin pembayaran berikutnya dapat diajukan oleh Unit Pengadaan.
+                        $adaTerminBerjalan = Pembayaran::where('nomor_paket', $paket->nomor_paket)
+                            ->whereNotIn('status_pembayaran', [Pembayaran::STATUS_LUNAS, Pembayaran::STATUS_DITOLAK])
+                            ->exists();
+
+                        $paket->status_paket = $adaTerminBerjalan ? 'pengajuan_pembayaran' : 'penerimaan_selesai';
+                        $paket->save();
                     }
                 }
             }

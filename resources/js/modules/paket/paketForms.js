@@ -313,9 +313,20 @@ function getKwitansiValidationError(file) {
 export function paketIndexPage() {
     return {
         selectedPaket: '',
+        selectedPaketHps: 0,
         kwitansiFileError: '',
         kwitansiTouched: false,
         isDraggingKwitansi: false,
+
+        /**
+         * Menghitung batas maksimum harga akhir Belanja Langsung (nilai terkecil antara Rp50 juta dan HPS paket).
+         */
+        get belanjaMaxNominal() {
+            if (this.selectedPaketHps > 0) {
+                return Math.min(50000000, this.selectedPaketHps);
+            }
+            return 50000000;
+        },
 
         /**
          * Membaca parameter kueri `?selected=` saat halaman indeks paket dimuat.
@@ -343,8 +354,9 @@ export function paketIndexPage() {
          * Nilai kembali: Tidak mengembalikan nilai.
          * Contoh pemanggilan: `@click="openBelanjaModal('PKT/2026/005')"`
          */
-        openBelanjaModal(nomorPaket) {
+        openBelanjaModal(nomorPaket, nilaiHps = 0) {
             this.selectedPaket = nomorPaket;
+            this.selectedPaketHps = parseFloat(nilaiHps || 0) || 0;
             this.kwitansiFileError = '';
             this.kwitansiTouched = true;
             this.isDraggingKwitansi = false;

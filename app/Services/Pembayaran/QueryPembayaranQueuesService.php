@@ -41,12 +41,38 @@ class QueryPembayaranQueuesService
      */
     public function indexViewData(?User $user): array
     {
-        // 1. paket dengan BAST selesai yang siap diajukan berkas pembayaran oleh PPBJ.
-        $bastSiapBayar = PenerimaanBarang::with(['paket.kontrakSpk.vendor', 'paket.vendor', 'fotoDokumentasi'])
+        // 1. paket dengan BAST selesai yang masih memiliki sisa plafon pembayaran (mendukung multi-termin hingga 100% nilai kontrak).
+        $bastSiapBayar = PenerimaanBarang::with(['paket.kontrakSpk.vendor', 'paket.vendor', 'paket.pembayaran', 'fotoDokumentasi'])
             ->where('status_fisik', 'terima')
-            ->whereDoesntHave('paket.pembayaran')
             ->latest('tanggal_penerimaan')
-            ->get();
+            ->get()
+            ->unique('nomor_paket')
+            ->map(function (PenerimaanBarang $bast): PenerimaanBarang {
+                $pkt = $bast->paket;
+                $batasTotal = round((float) ($pkt?->kontrakSpk?->nilai_kontrak ?: ($pkt?->nominal_harga_akhir ?: ($pkt?->nilai_hps ?: 0))), 2);
+                $pembayaranAktif = $pkt
+                    ? $pkt->pembayaran->where('status_pembayaran', '!=', Pembayaran::STATUS_DITOLAK)
+                    : collect();
+                $sudahDiajukan = round((float) $pembayaranAktif->sum('nominal_pengajuan'), 2);
+                $sisaBatas = max(0.0, round($batasTotal - $sudahDiajukan, 2));
+                $nextTermin = ((int) ($pembayaranAktif->max('tahap_termin') ?? 0)) + 1;
+
+                $bast->setAttribute('batas_total_paket', $batasTotal);
+                $bast->setAttribute('sudah_diajukan_nominal', $sudahDiajukan);
+                $bast->setAttribute('sisa_batas_nominal', $sisaBatas);
+                $bast->setAttribute('tahap_termin_berikutnya', $nextTermin);
+
+                return $bast;
+            })
+            ->filter(function (PenerimaanBarang $bast): bool {
+                if ($bast->paket === null || (float) $bast->getAttribute('sisa_batas_nominal') < 0.01) {
+                    return false;
+                }
+
+                // menyembunyikan paket dari Panel 1 selama masih ada berkas pembayaran berstatus ditolak agar PPBJ memperbaikinya di Panel Ditolak tanpa membuat pengajuan ganda.
+                return ! $bast->paket->pembayaran->contains('status_pembayaran', Pembayaran::STATUS_DITOLAK);
+            })
+            ->values();
 
         // 2. jumlah seluruh pengajuan pembayaran untuk kartu KPI tanpa memuat relasi berat yang tidak dirender.
         $totalTagihan = Pembayaran::count();

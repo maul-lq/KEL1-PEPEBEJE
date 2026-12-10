@@ -143,23 +143,27 @@ class NotifikasiFeedService
      * menyusun payload polling JSON notifikasi terbaru untuk lonceng header dan toast desktop browser.
      *
      * @param  User  $user  pengguna aktif.
-     * @param  int  $sinceId  kursor ID terakhir yang sudah diterima browser.
+     * @param  int|null  $sinceId  kursor ID terakhir yang sudah diterima browser (`null` untuk inisialisasi awal, `>= 0` untuk polling lanjutan termasuk pengguna yang mulai dari 0 notifikasi).
      * @return array<string, mixed> payload JSON siap dikirim oleh NotifikasiUserController.
      *
      * Contoh pemanggilan:
      * `$payload = $this->feedService->buildPollingPayload($user, $sinceId);`
      */
-    public function buildPollingPayload(User $user, int $sinceId): array
+    public function buildPollingPayload(User $user, ?int $sinceId = null): array
     {
         $baseQuery = NotifikasiUser::where('id_user', $user->id_user)
             ->with(['reminder.paket.permohonan', 'user.roleEntity.permissions']);
 
         $latestId = (int) (NotifikasiUser::where('id_user', $user->id_user)->max('id') ?? 0);
-        $unreadCount = NotifikasiUser::where('id_user', $user->id_user)->where('is_read', false)->count();
+        // menyelaraskan perhitungan badge belum dibaca dengan topbar SSR (is_dismissed = false) agar angka lonceng tidak meloncat saat polling.
+        $unreadCount = NotifikasiUser::where('id_user', $user->id_user)
+            ->where('is_dismissed', false)
+            ->where('is_read', false)
+            ->count();
 
         $newItems = collect();
-        // hanya mengisi 'data' saat klien mengirim since_id > 0 agar muat halaman awal tidak memicu toast/notifikasi OS berulang untuk riwayat lama.
-        if ($sinceId > 0) {
+        // mengizinkan since_id = 0 pada polling lanjutan agar pengguna yang awalnya memiliki 0 notifikasi tetap menerima notifikasi baru (id > 0); hanya bootstrap awal (null) yang mengembalikan data kosong.
+        if ($sinceId !== null && $sinceId >= 0) {
             $newItems = (clone $baseQuery)
                 ->where('is_read', false)
                 ->where('is_dismissed', false)

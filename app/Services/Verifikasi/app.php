@@ -13,6 +13,7 @@ namespace App\Services\Verifikasi;
 return [
     'query_queues' => QueryVerifikasiQueuesService::class,
     'manage_mak' => ManageMakPerencanaanService::class,
+    'sync_alokasi_mak' => SyncAlokasiMakService::class,
     'allocate_split_mak' => AllocateAndSplitMakService::class,
     'split_mak' => SplitPermohonanMakService::class,
     'paralel_decision' => ProcessParalelDecisionService::class,

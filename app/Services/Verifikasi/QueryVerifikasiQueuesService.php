@@ -125,7 +125,7 @@ class QueryVerifikasiQueuesService
     public function perencanaanViewData(): array
     {
         // memuat usulan baru, revisi, ditahan, maupun berkas pecahan (cek_mak_perencanaan) yang menunggu penetapan pos anggaran, PPK, dan memo.
-        $permohonanAntrean = PermohonanPengadaan::with(['unit', 'ppkAwal', 'verifikasiParalel'])
+        $permohonanAntrean = PermohonanPengadaan::with(['unit', 'ppkAwal', 'verifikasiParalel', 'alokasiMak'])
             ->withoutArchived()
             ->where('estimasi_total_pagu', '>', 0)
             ->where(function ($q) {
