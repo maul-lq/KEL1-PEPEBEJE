@@ -11,5 +11,5 @@ Before planning or editing, find the row whose globs match the file's path and r
 | app/**, routes/**, database/**, resources/**, tests/** | .ai/rules/pbj-domain-workflow.md |
 | resources/views/permohonan/** | .ai/rules/permohonan.md |
 | resources/** | .ai/rules/resources.md |
-| 1Jorking/**, 1DokumenPendukungMahPBL/**, sql/** | .ai/rules/source-of-truth-revisions.md |
+| 1Jorking/**, 1DokumenPendukungMahPBL/**, sql/**, database/migrations/**, app/** | .ai/rules/source-of-truth-revisions.md |
 | app/**, resources/views/**, app/**, bootstrap/app.php, routes/**, resources/views/**, tests/Feature/** | .ai/rules/views.md |

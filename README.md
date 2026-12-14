@@ -531,6 +531,11 @@ Seluruh fungsionalitas aplikasi terpetakan ke 11 area modul utama berikut berdas
 
 </details>
 
+## Dokumentasi Proyek
+
+- [Dokumentasi Kode](<Dokumentasi\Dokumentasi Kode (Revisi).docx.md>)
+- [User Manual](<Dokumentasi\User Manual SIM - PBJ.md>)
+
 ## Lisensi
 
 Proyek ini dirilis di bawah lisensi [GNU General Public License v3.0 (GPL-3.0)](LICENSE).
