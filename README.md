@@ -533,8 +533,8 @@ Seluruh fungsionalitas aplikasi terpetakan ke 11 area modul utama berikut berdas
 
 ## Dokumentasi Proyek
 
-- [Dokumentasi Kode](<Dokumentasi\Dokumentasi Kode (Revisi).docx.md>)
-- [User Manual](<Dokumentasi\User Manual SIM - PBJ.md>)
+- [Dokumentasi Kode](<Dokumentasi/Dokumentasi Kode (Revisi).docx.md>)
+- [User Manual](<Dokumentasi/User Manual SIM - PBJ.md>)
 
 ## Lisensi
 
